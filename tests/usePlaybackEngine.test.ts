@@ -282,3 +282,24 @@ describe('usePlaybackEngine — default owned factory (regresyon)', () => {
     await flushMicrotasks()
   })
 })
+
+describe('usePlaybackEngine: clear expose', () => {
+  it('clear engine e delege edilir ve load options iletilir', () => {
+    const { engine } = makeEngine(100)
+    const loadSpy = vi.spyOn(engine, 'load')
+    const clearSpy = vi.spyOn(engine, 'clear')
+
+    const { result } = renderHook(() => usePlaybackEngine(engine))
+
+    act(() => {
+      result.current.load(TRACK, { autoplay: true })
+    })
+    expect(loadSpy).toHaveBeenCalledWith(TRACK, { autoplay: true })
+
+    act(() => {
+      result.current.clear()
+    })
+    expect(clearSpy).toHaveBeenCalledTimes(1)
+    expect(result.current.state.status).toBe('idle')
+  })
+})

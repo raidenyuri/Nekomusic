@@ -8,11 +8,16 @@ NekoMusic, kullanıcıların bilgisayarlarındaki MP3 dosyalarını basit ve hı
 
 ## Mevcut Durum
 
-**Stage 3 (oynatma motoru altyapısı) tamamlandı. Kullanıcıya açık dosya erişimi ve uçtan uca MP3 çalma henüz yok.**
+**Stage 4 (dosya erişimi ve çalma kuyruğu) tamamlandı: MP3 dosya/klasör seçme, sürükle-bırak, kuyruk (arama, sıralama, çıkarma), önceki/sonraki ve parça bitince otomatik geçiş çalışır durumda.**
 
-- Arayüz kabuğu (Stage 2) kullanım hazır: üst başlık çubuğu, "Şimdi Çalınan" ve "Çalma Kuyruğu" panelleri.
-- Renderer tarafında framework-bağımsız bir playback engine var (`src/renderer/src/playback/engine.ts`): idle/loading/ready/playing/paused/ended/error durumları, load/play/pause/togglePlay/seek/setVolume/setMuted/destroy. Engine, her `load` çağrısında per-track bir HTMLAudioElement adapter'ı oluşturur (adapter fabrikası modeli) ve aynı anda yalnızca tek bir aktif adapter tutar; track değişiminde eski adapter duraklatılır ve media kaynağı bırakılır. Engine, fake adapter ile birim testlerle doğrulandı; gerçek MP3 kod çözme ve ses çıkışı henüz doğrulanmadı (dosya erişimi eklenince laptop kabul testine ait).
-- Uygulamada henüz track kaynağı olmadığı için arayüz dürüst boş durumunu gösterir ve kontroller disabled'dır; demo şarkı veya sahte çalıyor görünümü yok.
+- Dosya ve klasör seçimi native Electron dialog ile main process'te yapılır. Main, seçim başına allowlist'li bir kayıt tutar; renderer yalnızca `selectionId + fileId` çifti ile **seçilmiş** dosyaların byte'larını dosya bazlı okuyabilir; keyfi path ile okuma yapılamaz. Klasör taraması recursive, deterministic sıralı ve symlink takipsizdir.
+- Sürükle-bırak dosya ve klasör destekler; renderer web dosya API'si (webkitGetAsEntry + File.arrayBuffer) ile okur, IPC gerektirmez.
+- Medya kaynağı Blob/object URL'dir (`src/renderer/src/queue/object-urls.ts` registry). Her URL bir kuyruk girdisine aittir; girdi kuyruktan çıktığında (current ise önce engine `clear()` ile ayrıştırılarak) tam olarak bir kez revoke edilir; unmount'ta önce engine temizlenir sonra tüm URL'ler revoke edilir.
+- Preload API'si minimal ve typed'dır (`window.neko.files`: selectFiles/selectFolder/readFile/releaseSelection; `version: 'stage-4'`). Electron güvenlik varsayılanları (`sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, `webSecurity: true`) ve merkezi navigation/window-open korumaları değişmedi.
+- CSP: production `index.html` ve development CSP'de yalnızca `media-src`'ye `blob:` eklendi; `script-src`, `style-src`, `connect-src` gevşetilmedi. `blob:` medya kaynağı gerçek playback ile CI'da doğrulanır.
+- Kalıcılık (persistence), temalar, klavye kısayolları ve Yardım içeriği henüz uygulanmadı (kapsam dışı).
+
+**Kanıt notları:** Windows CI'da sentetik MP3 fixture'ları ile gerçek Electron + gerçek HTMLAudioElement üzerinden metadata duration, currentTime ilerlemesi, pause ve önceki/sonraki akışı doğrulanır (fixture üretim yöntemi `tests-runtime/fixtures.ts` içinde belgeli; tamamen sentetiktir). **Duyulabilir speaker çıktısı doğrulanmadı** — bu doğrulama laptop kabul testine aittir. Native dosya dialog'ları da gerçek Windows laptop'ta manuel kabul testiyle ayrıca doğrulanacaktır (CI'da otomasyon kilitlenmesin diye native dialog otomasyon testi çalıştırılmaz).
 
 ## Teknolojiler
 
@@ -46,22 +51,24 @@ Proje, Electron'un üç süreç katmanına ayrılır:
 
 ```
 src/
-├── main/       # Electron main süreci: pencere yönetimi, güvenlik politikaları
-├── preload/    # contextBridge ile renderer'a güvenli, minimal API köprüsü
+├── main/       # Electron main süreci: pencere yönetimi, güvenlik politikaları,
+│               #   native dosya/klasör dialog'ları ve scoped seçim registry'si
+├── preload/    # contextBridge ile renderer'a güvenli, minimal files API köprüsü
 └── renderer/   # React arayüzü (Vite ile derlenir)
     └── src/playback/  # Oynatma motoru: engine, HTML audio adapter, React hook
+        └── src/queue/ # Kuyruk mantığı, object URL registry, sürükle-bırak
 ```
 
-- **main**: Pencere oluşturma ve uygulama yaşam döngüsü. Güvenlik varsayılanları: `nodeIntegration: false`, `contextIsolation: true`, `sandbox: true`, `webSecurity` açık. Yeni pencere açma ve uygulama dışına navigasyon varsayılan olarak engellenir. Production içeriği için `index.html` içinde bir Content Security Policy tanımlıdır.
-- **preload**: Şu an yalnızca minimal bir sürüm bilgisi expose eder; dosya sistemi veya kabuk komutu erişimi yoktur. İleride dosya seçici ve medya API'leri buradan güvenli şekilde eklenecektir.
-- **renderer**: React bileşenleri. Yalnızca preload üzerinden expose edilen API'ye erişebilir.
+- **main**: Pencere oluşturma ve uygulama yaşam döngüsü. Güvenlik varsayılanları: `nodeIntegration: false`, `contextIsolation: true`, `sandbox: true`, `webSecurity` açık. Yeni pencere açma ve uygulama dışına navigasyon varsayılan olarak engellenir. Production içeriği için `index.html` içinde bir Content Security Policy tanımlıdır. Ayrıca native dosya/klasör dialog'larını açar, recursive klasör taraması yapar ve seçim başına allowlist'li bir kayıt tutar; renderer yalnızca seçilmiş dosyaların byte'larını `selectionId + fileId` ile okuyabilir ve seçim bittiğinde release eder (`src/main/files.ts`).
+- **preload**: `window.neko` üzerinden minimal ve typed API expose eder: `version` ve `files` (`selectFiles`, `selectFolder`, `readFile`, `releaseSelection`). Dosya sistemi path'i, kabuk komutu veya doğrudan `ipcRenderer` erişimi yoktur.
+- **renderer**: React bileşenleri. Yalnızca preload üzerinden expose edilen API'ye erişebilir. Medya kaynağı Blob/object URL'dir ve kuyruk girdilerine ait URL'ler exactly-once revoke edilir.
 
 ## CI
 
 `.github/workflows/ci.yml`, her pull request'te ve `main` branch'ine yapılan push'larda çalışır:
 
 - **check (ubuntu-latest):** `.nvmrc` dosyasındaki Node sürümüyle `npm ci`, lint, typecheck, test ve build adımlarını sırayla çalıştırır.
-- **runtime-smoke (windows-latest):** build sonrası `npm run test:runtime` ile gerçek Electron uygulamasını başlatır, arayüz kabuğunu, preload API'sini, 1280×720 ve 1024×768 çözünürlüklerinde yatay taşma olmadığını doğrular ve ekran görüntülerini `nekomusic-stage2-screenshots` adlı artifact olarak yükler.
+- **runtime-smoke (windows-latest):** build sonrası `npm run test:runtime` ile gerçek Electron uygulamasını başlatır, arayüz kabuğunu, preload API'sini, 1280×720 ve 1024×768 çözünürlüklerinde yatay taşma olmadığını doğrular ve ekran görüntülerini `nekomusic-stage4-screenshots` adlı artifact olarak yükler.
 
 Windows portable exe derlemesi Stage 6'da eklenecektir.
 

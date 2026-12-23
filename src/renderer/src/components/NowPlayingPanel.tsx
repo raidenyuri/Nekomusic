@@ -42,12 +42,17 @@ function VolumeIcon(): JSX.Element {
 }
 
 export interface NowPlayingPanelProps {
-  track?: Track | null
+  /** Panel yalnızca id/title kullanır; src playback state içinde kalır. */
+  track?: Pick<Track, 'id' | 'title'> | null
   playback?: PlaybackState | null
   onTogglePlay?: () => void
   onSeek?: (seconds: number) => void
   onVolumeChange?: (value: number) => void
   onMuteToggle?: () => void
+  onPrevious?: () => void
+  onNext?: () => void
+  canGoPrevious?: boolean
+  canGoNext?: boolean
 }
 
 function formatTime(seconds: number): string {
@@ -66,7 +71,11 @@ export default function NowPlayingPanel({
   onTogglePlay,
   onSeek,
   onVolumeChange,
-  onMuteToggle
+  onMuteToggle,
+  onPrevious,
+  onNext,
+  canGoPrevious = false,
+  canGoNext = false
 }: NowPlayingPanelProps): JSX.Element {
   const hasTrack = track !== null
   const status = playback?.status ?? 'idle'
@@ -111,7 +120,7 @@ export default function NowPlayingPanel({
       {hasTrack ? (
         <p className="empty-hint">{formatTime(currentTime)} / {formatTime(duration)}</p>
       ) : (
-        <p className="empty-hint">Henüz hiçbir şarkı seçilmedi. Dosya ve klasör ekleme ilerleyen aşamalarda kullanıma açılacak.</p>
+        <p className="empty-hint">Henüz hiçbir şarkı seçilmedi. Dosya eklemek için üstteki Dosya Aç ya da Klasör Aç düğmelerini kullan veya dosyaları sağdaki kuyruğa sürükle.</p>
       )}
       {hasTrack && playback?.error ? (
         <p className="empty-hint" role="alert">
@@ -142,7 +151,18 @@ export default function NowPlayingPanel({
       </div>
 
       <div className="transport-row">
-        <button type="button" className="transport-button" disabled aria-label="Önceki şarkı" title="Önceki şarkı (henüz uygulanmadı)">
+        <button
+          type="button"
+          className="transport-button"
+          disabled={!(onPrevious !== undefined && canGoPrevious)}
+          aria-label="Önceki şarkı"
+          title={onPrevious !== undefined && canGoPrevious ? 'Önceki şarkı' : 'Önceki şarkı (kuyruğun başındasınız)'}
+          onClick={() => {
+            if (onPrevious && canGoPrevious) {
+              onPrevious()
+            }
+          }}
+        >
           <SkipBackIcon />
         </button>
         <button
@@ -159,7 +179,18 @@ export default function NowPlayingPanel({
         >
           {isPlaying ? <PauseIcon /> : <PlayIcon />}
         </button>
-        <button type="button" className="transport-button" disabled aria-label="Sonraki şarkı" title="Sonraki şarkı (henüz uygulanmadı)">
+        <button
+          type="button"
+          className="transport-button"
+          disabled={!(onNext !== undefined && canGoNext)}
+          aria-label="Sonraki şarkı"
+          title={onNext !== undefined && canGoNext ? 'Sonraki şarkı' : 'Sonraki şarkı (kuyruğun sonundasınız)'}
+          onClick={() => {
+            if (onNext && canGoNext) {
+              onNext()
+            }
+          }}
+        >
           <SkipForwardIcon />
         </button>
       </div>

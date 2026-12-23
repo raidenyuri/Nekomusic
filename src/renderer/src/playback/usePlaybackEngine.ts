@@ -5,13 +5,14 @@ import { createHtmlAudioAdapter } from './html-audio-adapter'
 
 export interface UsePlaybackEngineResult {
   state: PlaybackState
-  load: (track: Track) => void
+  load: (track: Track, options?: { autoplay?: boolean }) => void
   play: () => void
   pause: () => void
   togglePlay: () => void
   seek: (seconds: number) => void
   setVolume: (value: number) => void
   setMuted: (muted: boolean) => void
+  clear: () => void
 }
 
 // Modül seviyesinde sabit default factory: her render'da yeni fonksiyon
@@ -84,8 +85,8 @@ export function usePlaybackEngine(
   return {
     state,
     load: useCallback(
-      (track: Track) => {
-        engineRef.current?.load(track)
+      (track: Track, options?: { autoplay?: boolean }) => {
+        engineRef.current?.load(track, options)
       },
       []
     ),
@@ -109,6 +110,9 @@ export function usePlaybackEngine(
         engineRef.current?.setMuted(muted)
       },
       []
-    )
+    ),
+    clear: useCallback(() => {
+      engineRef.current?.clear()
+    }, [])
   }
 }

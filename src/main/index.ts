@@ -1,6 +1,7 @@
 import { app, BrowserWindow } from 'electron'
 import { join } from 'node:path'
 import { isNavigationAllowed } from './navigation-policy'
+import { FileSelectionRegistry, disposeFileIpcSelections, registerFileIpcHandlers } from './files'
 
 function currentDevOrigin(): string | null {
   if (app.isPackaged) {
@@ -39,7 +40,10 @@ function createWindow(): void {
   }
 }
 
+const fileSelectionRegistry = new FileSelectionRegistry()
+
 void app.whenReady().then(() => {
+  registerFileIpcHandlers(fileSelectionRegistry)
   createWindow()
 
   app.on('activate', () => {
@@ -47,6 +51,11 @@ void app.whenReady().then(() => {
       createWindow()
     }
   })
+})
+
+// Uygulama kapanışında seçim registry'si temizlenir (sızıntı olmaz).
+app.on('will-quit', () => {
+  disposeFileIpcSelections(fileSelectionRegistry)
 })
 
 app.on('window-all-closed', () => {

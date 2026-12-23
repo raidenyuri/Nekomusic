@@ -229,7 +229,7 @@ test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async 
     const version = await page.evaluate(() => {
       return (window as unknown as NekoGlobal).neko?.version
     })
-    expect(version).toBe('stage-1')
+    expect(version).toBe('stage-4')
 
     mkdirSync(SCREENSHOT_DIR, { recursive: true })
 

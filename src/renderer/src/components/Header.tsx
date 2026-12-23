@@ -60,22 +60,43 @@ function HelpIcon(): JSX.Element {
   )
 }
 
+export interface HeaderProps {
+  onOpenFiles?: () => void
+  onOpenFolder?: () => void
+  busy?: boolean
+}
+
 interface HeaderButtonProps {
   label: string
   title: string
   icon: ReactElement
+  disabled: boolean
+  ariaBusy?: boolean
+  onClick?: () => void
 }
 
-function HeaderButton({ label, title, icon }: HeaderButtonProps): JSX.Element {
+function HeaderButton({ label, title, icon, disabled, ariaBusy, onClick }: HeaderButtonProps): JSX.Element {
   return (
-    <button type="button" className="icon-button" disabled aria-label={label} title={title}>
+    <button
+      type="button"
+      className="icon-button"
+      disabled={disabled}
+      aria-label={label}
+      aria-busy={ariaBusy ?? false}
+      title={title}
+      onClick={() => {
+        if (!disabled && onClick) {
+          onClick()
+        }
+      }}
+    >
       {icon}
       <span aria-hidden="true">{label}</span>
     </button>
   )
 }
 
-export default function Header(): JSX.Element {
+export default function Header({ onOpenFiles, onOpenFolder, busy = false }: HeaderProps): JSX.Element {
   return (
     <header className="header">
       <div className="header-brand">
@@ -83,10 +104,25 @@ export default function Header(): JSX.Element {
         <h1 className="header-title">NekoMusic</h1>
       </div>
       <div className="header-actions">
-        <HeaderButton label="Dosya Aç" title="Dosya aç (henüz uygulanmadı)" icon={<FileIcon />} />
-        <HeaderButton label="Klasör Aç" title="Klasör aç (henüz uygulanmadı)" icon={<FolderIcon />} />
-        <HeaderButton label="Tema" title="Tema seçimi (henüz uygulanmadı)" icon={<PaletteIcon />} />
-        <HeaderButton label="Yardım" title="Yardım (henüz uygulanmadı)" icon={<HelpIcon />} />
+        <HeaderButton
+          label="Dosya Aç"
+          title={onOpenFiles && !busy ? 'MP3 dosyalarını seç' : 'Dosya açma şu an meşgul'}
+          icon={<FileIcon />}
+          disabled={onOpenFiles === undefined || busy}
+          ariaBusy={busy}
+          onClick={onOpenFiles}
+        />
+        <HeaderButton
+          label="Klasör Aç"
+          title={onOpenFolder && !busy ? 'Klasördeki MP3 dosyalarını ekle' : 'Klasör açma şu an meşgul'}
+          icon={<FolderIcon />}
+          disabled={onOpenFolder === undefined || busy}
+          ariaBusy={busy}
+          onClick={onOpenFolder}
+        />
+        {/* Tema ve Yardım Stage 4 kapsamı dışı: callback yok, disabled kalır. */}
+        <HeaderButton label="Tema" title="Tema seçimi (henüz uygulanmadı)" icon={<PaletteIcon />} disabled />
+        <HeaderButton label="Yardım" title="Yardım (henüz uygulanmadı)" icon={<HelpIcon />} disabled />
       </div>
     </header>
   )

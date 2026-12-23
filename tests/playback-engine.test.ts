@@ -500,3 +500,145 @@ describe('PlaybackEngine', () => {
     expect(harness.adapters.length).toBe(0)
   })
 })
+
+describe('PlaybackEngine: clear() ve autoplay', () => {
+  let harness: TestEngine
+
+  beforeEach(() => {
+    harness = createTestEngine()
+  })
+
+  it('clear state i sıfırlar, volume/muted korur ve aboneleri bilgilendirir', () => {
+    const engine = harness.engine
+    const seen: PlaybackState[] = []
+    engine.subscribe((s) => seen.push(s))
+
+    harness.durationAtCreation = 100
+    engine.load(TRACK_A)
+    engine.play()
+    engine.setVolume(0.6)
+    engine.setMuted(true)
+
+    seen.length = 0
+    engine.clear()
+
+    expect(engine.state.status).toBe('idle')
+    expect(engine.state.track).toBeNull()
+    expect(engine.state.currentTime).toBe(0)
+    expect(engine.state.duration).toBe(0)
+    expect(engine.state.error).toBeNull()
+    expect(engine.state.volume).toBe(0.6)
+    expect(engine.state.muted).toBe(true)
+    expect(seen.map((s) => s.status)).toContain('idle')
+  })
+
+  it('clear sonrası engine yeniden kullanılabilir; sonraki load çalışır', () => {
+    const engine = harness.engine
+
+    harness.durationAtCreation = 100
+    engine.load(TRACK_A)
+    engine.play()
+    engine.clear()
+
+    harness.durationAtCreation = 200
+    engine.load(TRACK_B)
+    expect(engine.state.status).toBe('ready')
+    expect(engine.state.track?.id).toBe('b')
+    expect(engine.state.duration).toBe(200)
+    expect(harness.adapters.length).toBe(2)
+    expect(harness.adapters[0].resetCount).toBe(1)
+
+    engine.play()
+    expect(engine.state.status).toBe('playing')
+  })
+
+  it('clear tekrar çağrıldığında güvenlidir', () => {
+    const engine = harness.engine
+    harness.durationAtCreation = 100
+    engine.load(TRACK_A)
+    engine.clear()
+    engine.clear()
+
+    expect(engine.state.status).toBe('idle')
+    expect(harness.adapters[0].resetCount).toBe(1)
+  })
+
+  it('clear sonrası eski adapterın olayları yoksayılır', () => {
+    const engine = harness.engine
+    harness.durationAtCreation = 100
+    engine.load(TRACK_A)
+    const adapterA = harness.adapters[0]
+
+    engine.clear()
+    adapterA.emit('timeupdate')
+    adapterA.emit('loadedmetadata')
+    adapterA.emit('error')
+
+    expect(engine.state.status).toBe('idle')
+    expect(engine.state.error).toBeNull()
+
+    // Yeni load hâlâ çalışır (destroy edilmemiş).
+    engine.load(TRACK_B)
+    expect(engine.state.status).toBe('loading')
+  })
+
+  it('autoplay true ile metadata sonrası gerçek play tetiklenir', () => {
+    const engine = harness.engine
+    engine.load(TRACK_A, { autoplay: true })
+    expect(engine.state.status).toBe('loading')
+
+    harness.adapters[0].duration = 100
+    harness.adapters[0].emit('loadedmetadata')
+    // Autoplay gerçek play tetikler; fake adapter play olayını senkron
+    // ulaştırdığı için durum doğrudan 'playing' olur.
+    expect(harness.adapters[0].playCount).toBe(1)
+    expect(engine.state.status).toBe('playing')
+  })
+
+  it('autoplay senkron metadata yolunda da çalışır', () => {
+    const engine = harness.engine
+    harness.durationAtCreation = 100
+    engine.load(TRACK_A, { autoplay: true })
+    expect(harness.adapters[0].playCount).toBe(1)
+    expect(engine.state.status).toBe('playing')
+  })
+
+  it('autoplay play rejection ında error durumuna geçer', async () => {
+    const engine = harness.engine
+    engine.load(TRACK_A, { autoplay: true })
+
+    harness.adapters[0].rejectPlay = true
+    harness.adapters[0].duration = 100
+    harness.adapters[0].emit('loadedmetadata')
+
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(engine.state.status).toBe('error')
+    expect(engine.state.error).toBe('Oynatma başlatılamadı.')
+  })
+
+  it('autoplay eski generation a aitse yeni track state ini bozmaz', () => {
+    const engine = harness.engine
+    engine.load(TRACK_A, { autoplay: true })
+    const adapterA = harness.adapters[0]
+
+    // Başka track yüklenir (autoplay yok): A nın metadata sı geç gelir.
+    engine.load(TRACK_B)
+
+    adapterA.duration = 100
+    adapterA.emit('loadedmetadata')
+
+    expect(engine.state.status).toBe('loading')
+    expect(engine.state.track?.id).toBe('b')
+    expect(adapterA.playCount).toBe(0)
+    expect(harness.adapters[1].playCount).toBe(0)
+  })
+
+  it('varsayılan load davranışı (autoplay yok) Stage 3 ile aynı kalır', () => {
+    const engine = harness.engine
+    harness.durationAtCreation = 100
+    engine.load(TRACK_A)
+    expect(engine.state.status).toBe('ready')
+    expect(harness.adapters[0].playCount).toBe(0)
+  })
+})
