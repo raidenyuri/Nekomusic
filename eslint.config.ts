@@ -1,4 +1,3 @@
-import js from '@eslint/js'
 import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
@@ -8,7 +7,7 @@ export default tseslint.config(
   { ignores: ['out', 'dist', 'release', 'node_modules', 'coverage'] },
   {
     extends: [tseslint.configs.recommended],
-    files: ['src/**/*.{ts,tsx}', 'tests/**/*.{ts,tsx}'],
+    files: ['src/**/*.{ts,tsx}', 'tests/**/*.{ts,tsx}', 'tests-runtime/**/*.ts', '*.config.ts'],
     plugins: {
       'react-hooks': reactHooks,
       'react-refresh': reactRefresh

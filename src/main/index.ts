@@ -1,11 +1,12 @@
 import { app, BrowserWindow } from 'electron'
 import { join } from 'node:path'
+import { isNavigationAllowed } from './navigation-policy'
 
-const DEV_SERVER_URLS = ['http://localhost:5173', 'http://localhost:5174']
-
-function isAllowedNavigationTarget(url: string): boolean {
-  if (url.startsWith('file://')) return true
-  return DEV_SERVER_URLS.some((base) => url.startsWith(base))
+function currentDevOrigin(): string | null {
+  if (app.isPackaged) {
+    return null
+  }
+  return process.env.ELECTRON_RENDERER_URL ?? null
 }
 
 function createWindow(): void {
@@ -16,7 +17,7 @@ function createWindow(): void {
     autoHideMenuBar: true,
     title: 'NekoMusic',
     webPreferences: {
-      preload: join(__dirname, '../preload/index.js'),
+      preload: join(__dirname, '../preload/index.cjs'),
       sandbox: true,
       nodeIntegration: false,
       contextIsolation: true,
@@ -26,14 +27,6 @@ function createWindow(): void {
 
   win.on('ready-to-show', () => {
     win.show()
-  })
-
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-
-  win.webContents.on('will-navigate', (event, url) => {
-    if (!isAllowedNavigationTarget(url)) {
-      event.preventDefault()
-    }
   })
 
   const devUrl = process.env.ELECTRON_RENDERER_URL
@@ -60,10 +53,12 @@ app.on('window-all-closed', () => {
   }
 })
 
+// Tüm webContents için tek ve merkezi güvenlik uygulaması.
 app.on('web-contents-created', (_event, contents) => {
   contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+
   contents.on('will-navigate', (event, url) => {
-    if (!isAllowedNavigationTarget(url)) {
+    if (!isNavigationAllowed(url, { devOrigin: currentDevOrigin() })) {
       event.preventDefault()
     }
   })

@@ -180,3 +180,8 @@ coverage/
 
 # Vite build output (renderer)
 dist/
+
+# Playwright artifacts
+test-results/
+playwright-report/
+.blob-storage/
