@@ -32,8 +32,8 @@ Favoriler PR #6, çalma listeleri PR #7 ve dinleme istatistikleri PR #8 ile main
 
 1. **Çalma listeleri:** oluşturma, yeniden adlandırma, onaylı silme, içerik kimliğiyle şarkı ekleme/çıkarma, yerel kalıcılık ve ayrı görünüm filtresi. **Tamamlandı, PR #7.**
 2. **Dinleme istatistikleri:** oynatma olaylarından şarkı bazında çalma sayısı, dinleme süresi ve son çalma zamanı. **Tamamlandı, PR #8.** Pause/resume yeni çalma sayılmaz, süre gerçek currentTime ilerlemesinden ölçülür ve büyük seek sıçramaları eklenmez.
-3. **Kuyruk ve ayar kalıcılığı:** Electron güvenlik modeli korunarak tam process restart sonrası kuyruk, current/sort, ses düzeyi ve sessize alma durumu. **Bu PR'ın kapsamıdır.** MP3 kopyaları main process userData deposunda opak ID'lerle tutulur; renderer'a path açılmaz ve restore'da SHA-256 doğrulanır.
-4. **Üç tema:** mevcut koyu tema ve iki alternatif.
+3. **Kuyruk ve ayar kalıcılığı:** Electron güvenlik modeli korunarak tam process restart sonrası kuyruk, current/sort, ses düzeyi ve sessize alma durumu. **Tamamlandı, PR #9.** MP3 kopyaları main process userData deposunda opak ID'lerle tutulur; renderer'a path açılmaz ve restore'da SHA-256 doğrulanır.
+4. **Üç tema:** **Bu PR'ın kapsamıdır.** Neko Koyu (`dark`), Gece Mavisi (`midnight`) ve Açık (`light`) gerçek semantik CSS değişkenleriyle uygulanır. Tema `nekomusic.settings.v1` içinde ses ayarlarıyla kalıcıdır; eski kayıtlar `dark` sayılır. Electron runtime testi her temayı 1280×720 ve 1024×768'de kontrol eder ve alternatif temaların process restart sonrası korunduğunu doğrular.
 5. **Klavye kısayolları.**
 6. **Yardım içeriği.**
 7. **Dalga animasyonu / görselleştirici:** yalnızca çalarken hareket eden, duraklatınca duran ve azaltılmış hareket tercihine uyan mor dalga çubukları.
