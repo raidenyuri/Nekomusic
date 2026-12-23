@@ -1,5 +1,7 @@
 import type { CSSProperties, JSX } from 'react'
 import { canSeekPlayback, type PlaybackState, type Track } from '../playback/engine'
+import type { ListeningStatistic } from '../statistics/statistics'
+import StatisticsPanel from './StatisticsPanel'
 
 function SkipBackIcon(): JSX.Element {
   return (
@@ -84,6 +86,7 @@ export interface NowPlayingPanelProps {
   canGoNext?: boolean
   isFavorite?: boolean
   onToggleFavorite?: () => void
+  statistics?: ListeningStatistic[]
 }
 
 function formatTime(seconds: number): string {
@@ -127,7 +130,8 @@ export default function NowPlayingPanel({
   canGoPrevious = false,
   canGoNext = false,
   isFavorite = false,
-  onToggleFavorite
+  onToggleFavorite,
+  statistics = []
 }: NowPlayingPanelProps): JSX.Element {
   const hasTrack = track !== null
   const status = playback?.status ?? 'idle'
@@ -313,6 +317,8 @@ export default function NowPlayingPanel({
           {muted ? 'Kapalı' : `${Math.round(volume * 100)}%`}
         </span>
       </div>
+
+      <StatisticsPanel records={statistics} />
     </section>
   )
 }

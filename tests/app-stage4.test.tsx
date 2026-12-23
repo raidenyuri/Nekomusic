@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '@renderer/App'
 import type { Playlist } from '@renderer/playlists/playlists'
+import type { ListeningStatistic } from '@renderer/statistics/statistics'
 import type { PlaybackEngine } from '@renderer/playback/engine'
 import { createPlaybackEngine, type AudioAdapter } from '@renderer/playback/engine'
 import type { NekoFileSelection, NekoFilesApi } from '@renderer/env'
@@ -886,6 +887,50 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Silmeyi Onayla' }))
     expect(JSON.parse(window.localStorage.getItem('nekomusic.playlists.v1') ?? '[]')).toEqual([])
     expect((screen.getByLabelText('Çalma listesi') as HTMLSelectElement).value).toBe('')
+  })
+
+  it('gerçek engine olaylarından dinleme istatistiği üretir ve yeniden mount sonrası korur', async () => {
+    const { engine, adapter } = makeEngine()
+    installNeko({ selectFiles: async () => fakeSelection([{ id: 'file-ahmet', name: 'ahmet.mp3' }]) })
+    const first = render(<App engine={engine} />)
+    const readStored = (): ListeningStatistic[] => JSON.parse(
+      window.localStorage.getItem('nekomusic.statistics.v1') ?? '[]'
+    ) as ListeningStatistic[]
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
+    await waitForQueueItem('ahmet')
+    fireEvent.click(screen.getByRole('button', { name: 'Oynat' }))
+    await waitFor(() => {
+      expect(readStored()[0]?.playCount).toBe(1)
+    })
+
+    for (const currentTime of [0.25, 0.5, 0.75, 1]) {
+      adapter.currentTime = currentTime
+      fireEvent(adapter.element, new Event('timeupdate'))
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Duraklat' }))
+    await waitFor(() => {
+      expect(readStored()[0]?.listenedMs).toBe(1000)
+    })
+    expect(readStored()[0]?.libraryId).toMatch(/^[a-f0-9]{64}$/)
+    expect(readStored()[0]?.lastPlayedAt).toBeGreaterThan(0)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Oynat' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Duraklat' }))
+    await waitFor(() => {
+      expect(readStored()[0]?.playCount).toBe(1)
+    })
+    first.unmount()
+    engine.destroy()
+
+    const second = makeEngine()
+    const remounted = render(<App engine={second.engine} />)
+    fireEvent.click(document.querySelector('.statistics-panel summary') as HTMLElement)
+    expect(screen.getByText('Toplam 1 çalma, 1 sn dinleme')).toBeDefined()
+    expect(screen.getByText('1 sn dinleme')).toBeDefined()
+    expect(screen.getByText('ahmet', { selector: '.statistics-item-title' })).toBeDefined()
+    remounted.unmount()
+    second.engine.destroy()
   })
 
   it('window.neko.version stage-4 olur', () => {

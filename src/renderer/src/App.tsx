@@ -4,6 +4,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type DragEvent,
   type JSX
 } from 'react'
@@ -47,6 +48,11 @@ import {
   writePlaylists,
   type Playlist
 } from './playlists/playlists'
+import {
+  createStatisticsStore,
+  readStatistics,
+  type PlaybackSample
+} from './statistics/statistics'
 import Header from './components/Header'
 import NowPlayingPanel from './components/NowPlayingPanel'
 import QueuePanel from './components/QueuePanel'
@@ -85,6 +91,12 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const [playlistActionError, setPlaylistActionError] = useState<string | null>(null)
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null)
   const [playlistFilterActive, setPlaylistFilterActive] = useState(false)
+  const [statisticsStore] = useState(() => createStatisticsStore(readStatistics()))
+  const statisticsSnapshot = useSyncExternalStore(
+    statisticsStore.subscribe,
+    statisticsStore.getSnapshot,
+    statisticsStore.getSnapshot
+  )
 
   const registry = useMemo(() => new ObjectUrlRegistry(), [])
   const favoritesRef = useRef(favorites)
@@ -120,6 +132,37 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     queueRef.current = next
     setQueueState(next)
   }, [])
+
+  // İstatistikler engine'in gerçek durum örneklerinden üretilir. Kuyruk ID'si
+  // yalnızca o anki içerik kimliğini bulmak için kullanılır, saklanmaz.
+  useEffect(() => {
+    const trackId = engineState.track?.id ?? null
+    const item = trackId === null
+      ? undefined
+      : queueRef.current.items.find((candidate) => candidate.id === trackId)
+    const sample: PlaybackSample = {
+      trackId,
+      libraryId: item?.libraryId ?? null,
+      title: item?.title ?? engineState.track?.title ?? '',
+      status: engineState.status,
+      currentTime: engineState.currentTime,
+      observedAt: Date.now()
+    }
+    statisticsStore.record(sample)
+  }, [engineState, statisticsStore])
+
+  // Kısa dinleme parçalarını kaybetmemek için sayfadan çıkışta ve unmount'ta
+  // son bellek içi kaydı da yaz. Normal zaman güncellemelerinde yazma seyreltilir.
+  useEffect(() => {
+    const handlePageHide = (): void => {
+      statisticsStore.flush()
+    }
+    window.addEventListener('pagehide', handlePageHide)
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide)
+      statisticsStore.flush()
+    }
+  }, [statisticsStore])
 
   // Ekleme akışları serileştirilir: eşzamanlı eklemeler birbirinin
   // kuyruk güncellemesini ezemez ve yetim object URL oluşmaz.
@@ -506,7 +549,8 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
       favoritesSaveError,
       initialPlaylists.error,
       playlistsSaveError,
-      playlistActionError
+      playlistActionError,
+      statisticsSnapshot.error
     ].filter((value) => value !== null).join(' ') || null
 
   return (
@@ -526,6 +570,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
           canGoNext={canGoNext(queue)}
           isFavorite={currentIsFavorite}
           onToggleFavorite={handleToggleCurrentFavorite}
+          statistics={statisticsSnapshot.records}
         />
         <QueuePanel
           items={visibleItems}

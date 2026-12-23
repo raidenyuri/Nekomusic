@@ -26,12 +26,12 @@
 - Yuvarlatılmış paneller
 - Solda oynatıcı, sağda çalma kuyruğu
 
-## Onaylanan Kalan Plan
+## Onaylanan Dokuz Aşamalık Plan
 
-Favoriler PR #6 ile main dalına eklendi. Kullanıcı kalan işi dokuz ayrı stage ve PR olarak onayladı. Sıra şöyledir:
+Favoriler PR #6 ve çalma listeleri PR #7 ile main dalına eklendi. Kullanıcı kalan işi dokuz ayrı stage ve PR olarak onayladı. Sıra şöyledir:
 
-1. **Çalma listeleri:** oluşturma, yeniden adlandırma, onaylı silme, içerik kimliğiyle şarkı ekleme/çıkarma, yerel kalıcılık ve ayrı görünüm filtresi. Bu PR'ın kapsamıdır.
-2. **Dinleme istatistikleri:** oynatma olaylarından şarkı bazında çalma sayısı, dinleme süresi ve son çalma zamanı.
+1. **Çalma listeleri:** oluşturma, yeniden adlandırma, onaylı silme, içerik kimliğiyle şarkı ekleme/çıkarma, yerel kalıcılık ve ayrı görünüm filtresi. **Tamamlandı, PR #7.**
+2. **Dinleme istatistikleri:** oynatma olaylarından şarkı bazında çalma sayısı, dinleme süresi ve son çalma zamanı. **Bu PR'ın kapsamıdır.** Pause/resume yeni çalma sayılmaz, süre gerçek currentTime ilerlemesinden ölçülür ve büyük seek sıçramaları eklenmez.
 3. **Kuyruk ve ayar kalıcılığı:** Electron güvenlik modeli korunarak yeniden açma akışı.
 4. **Üç tema:** mevcut koyu tema ve iki alternatif.
 5. **Klavye kısayolları.**
