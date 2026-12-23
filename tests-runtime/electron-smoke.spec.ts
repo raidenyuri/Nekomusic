@@ -7,8 +7,9 @@ interface NekoGlobal {
   neko?: { version: string }
 }
 
-interface BrowserWindowHandle {
-  setBounds: (bounds: { width: number; height: number }) => Promise<void>
+interface BrowserWindowBounds {
+  width: number
+  height: number
 }
 
 interface RendererErrorCollector {
@@ -71,16 +72,22 @@ test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async 
 
     mkdirSync(SCREENSHOT_DIR, { recursive: true })
 
-    const windowHandle = (await app.browserWindow(page)) as unknown as BrowserWindowHandle
+    const windowHandle = await app.browserWindow(page)
+
+    async function resizeWindow(bounds: BrowserWindowBounds): Promise<void> {
+      await windowHandle.evaluate((win, b) => {
+        win.setBounds(b)
+      }, bounds)
+    }
 
     // 1280x720: iki sütunlu düzen, yatay taşma yok
-    await windowHandle.setBounds({ width: 1280, height: 720 })
+    await resizeWindow({ width: 1280, height: 720 })
     await page.waitForTimeout(300)
     await assertNoHorizontalOverflow(page)
     await page.screenshot({ path: join(SCREENSHOT_DIR, '1280x720.png') })
 
     // 1024x768: tek sütun, yatay taşma yok
-    await windowHandle.setBounds({ width: 1024, height: 768 })
+    await resizeWindow({ width: 1024, height: 768 })
     await page.waitForTimeout(300)
     await assertNoHorizontalOverflow(page)
     await page.screenshot({ path: join(SCREENSHOT_DIR, '1024x768.png') })
