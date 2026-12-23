@@ -61,6 +61,7 @@ import { readSettings, writeSettings, type ThemeId } from './settings/settings'
 import Header from './components/Header'
 import NowPlayingPanel from './components/NowPlayingPanel'
 import QueuePanel from './components/QueuePanel'
+import HelpDialog from './components/HelpDialog'
 
 export interface AppProps {
   /**
@@ -90,6 +91,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const [searchQuery, setSearchQuery] = useState('')
   const [summaryError, setSummaryError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
   const [dragActive, setDragActive] = useState(false)
   const [initialFavorites] = useState(() => readFavorites())
   const [favorites, setFavorites] = useState<FavoriteTrack[]>(initialFavorites.favorites)
@@ -114,13 +116,15 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const settingsRef = useRef(initialSettings.settings)
   const engineStateRef = useRef(engineState)
   const busyRef = useRef(busy)
+  const helpOpenRef = useRef(helpOpen)
 
   // Klavye dinleyicisi timeupdate sırasında yeniden bağlanmaz; en güncel
   // playback ve dialog durumunu bu referanslardan okur.
   useEffect(() => {
     engineStateRef.current = engineState
     busyRef.current = busy
-  }, [busy, engineState])
+    helpOpenRef.current = helpOpen
+  }, [busy, engineState, helpOpen])
 
   // Tema boyamadan önce uygulanır; kayıtlı açık tema açılışta koyu flash oluşturmaz.
   useLayoutEffect(() => {
@@ -754,6 +758,15 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     setSettingsSaveError(writeSettings(next))
   }, [engineSetMuted])
 
+  const handleOpenHelp = useCallback((): void => {
+    helpOpenRef.current = true
+    setHelpOpen(true)
+  }, [])
+  const handleCloseHelp = useCallback((): void => {
+    helpOpenRef.current = false
+    setHelpOpen(false)
+  }, [])
+
   const shortcutActionsRef = useRef({
     togglePlay: engineTogglePlay,
     seek: engineSeek,
@@ -781,7 +794,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
       const currentQueue = queueRef.current
       const currentId = currentQueue.currentId
       const action = resolveShortcutAction(event, {
-        busy: busyRef.current,
+        busy: busyRef.current || helpOpenRef.current,
         hasCurrentTrack: currentId !== null && playback.track?.id === currentId,
         canSeek: canSeekPlayback(playback),
         currentTime: playback.currentTime,
@@ -850,6 +863,8 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
         busy={busy}
         theme={theme}
         onThemeChange={handleThemeChange}
+        onHelp={handleOpenHelp}
+        helpOpen={helpOpen}
       />
       <main className="content">
         <NowPlayingPanel
@@ -903,6 +918,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
           onDrop={handleDrop}
         />
       </main>
+      {helpOpen ? <HelpDialog onClose={handleCloseHelp} /> : null}
     </div>
   )
 }

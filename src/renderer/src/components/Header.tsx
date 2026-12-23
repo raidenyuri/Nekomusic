@@ -67,6 +67,8 @@ export interface HeaderProps {
   busy?: boolean
   theme?: ThemeId
   onThemeChange?: (theme: ThemeId) => void
+  onHelp?: () => void
+  helpOpen?: boolean
 }
 
 interface HeaderButtonProps {
@@ -75,10 +77,12 @@ interface HeaderButtonProps {
   icon: ReactElement
   disabled: boolean
   ariaBusy?: boolean
+  ariaHaspopup?: 'dialog'
+  ariaExpanded?: boolean
   onClick?: () => void
 }
 
-function HeaderButton({ label, title, icon, disabled, ariaBusy, onClick }: HeaderButtonProps): JSX.Element {
+function HeaderButton({ label, title, icon, disabled, ariaBusy, ariaHaspopup, ariaExpanded, onClick }: HeaderButtonProps): JSX.Element {
   return (
     <button
       type="button"
@@ -86,6 +90,8 @@ function HeaderButton({ label, title, icon, disabled, ariaBusy, onClick }: Heade
       disabled={disabled}
       aria-label={label}
       aria-busy={ariaBusy ?? false}
+      aria-haspopup={ariaHaspopup}
+      aria-expanded={ariaExpanded}
       title={title}
       onClick={() => {
         if (!disabled && onClick) {
@@ -104,7 +110,9 @@ export default function Header({
   onOpenFolder,
   busy = false,
   theme = 'dark',
-  onThemeChange
+  onThemeChange,
+  onHelp,
+  helpOpen = false
 }: HeaderProps): JSX.Element {
   const themeDisabled = onThemeChange === undefined
   return (
@@ -153,8 +161,15 @@ export default function Header({
               ))}
             </select>
           </div>
-          {/* Yardım 6. aşamada uygulanacak; o zamana kadar dürüst biçimde disabled. */}
-          <HeaderButton label="Yardım" title="Yardım (henüz uygulanmadı)" icon={<HelpIcon />} disabled />
+          <HeaderButton
+            label="Yardım"
+            title={onHelp && !busy ? 'NekoMusic kullanım yardımını aç' : 'Yardım şu an kullanılamıyor'}
+            icon={<HelpIcon />}
+            disabled={onHelp === undefined || busy}
+            ariaHaspopup="dialog"
+            ariaExpanded={helpOpen}
+            onClick={onHelp}
+          />
         </div>
       </div>
     </header>

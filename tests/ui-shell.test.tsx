@@ -45,13 +45,13 @@ describe('Header', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'NekoMusic' })).toBeDefined()
   })
 
-  it('callback verilirse dosya kontrolleri ve Tema etkin, Yardım disabled kalır', () => {
-    render(<Header onOpenFiles={noop} onOpenFolder={noop} onThemeChange={noop} />)
+  it('callback verilirse dosya kontrolleri, Tema ve Yardım etkin olur', () => {
+    render(<Header onOpenFiles={noop} onOpenFolder={noop} onThemeChange={noop} onHelp={noop} />)
 
     expect((screen.getByRole('button', { name: 'Dosya Aç' }) as HTMLButtonElement).disabled).toBe(false)
     expect((screen.getByRole('button', { name: 'Klasör Aç' }) as HTMLButtonElement).disabled).toBe(false)
     expect((screen.getByRole('combobox', { name: 'Tema' }) as HTMLSelectElement).disabled).toBe(false)
-    expect((screen.getByRole('button', { name: 'Yardım' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Yardım' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('callback yoksa tüm üst kontroller disabled kalır', () => {
@@ -77,14 +77,15 @@ describe('Header', () => {
     expect(onThemeChange).toHaveBeenCalledWith('midnight')
   })
 
-  it('busy durumunda dosya kontrolleri disabled ve aria-busy olur; tema bağımsız kalır', () => {
-    render(<Header onOpenFiles={noop} onOpenFolder={noop} onThemeChange={noop} busy />)
+  it('busy durumunda dosya ve Yardım kontrolleri disabled olur; tema bağımsız kalır', () => {
+    render(<Header onOpenFiles={noop} onOpenFolder={noop} onThemeChange={noop} onHelp={noop} busy />)
 
     for (const label of ['Dosya Aç', 'Klasör Aç']) {
       const button = screen.getByRole('button', { name: label }) as HTMLButtonElement
       expect(button.disabled).toBe(true)
       expect(button.getAttribute('aria-busy')).toBe('true')
     }
+    expect((screen.getByRole('button', { name: 'Yardım' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('combobox', { name: 'Tema' }) as HTMLSelectElement).disabled).toBe(false)
   })
 
@@ -94,6 +95,19 @@ describe('Header', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
     expect(onOpenFiles).toHaveBeenCalledTimes(1)
+  })
+
+  it('Yardım callback çalışır ve dialog durumunu aria-expanded ile taşır', () => {
+    const onHelp = vi.fn()
+    const { rerender } = render(<Header onHelp={onHelp} />)
+    const help = screen.getByRole('button', { name: 'Yardım' })
+    expect(help.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(help.getAttribute('aria-expanded')).toBe('false')
+
+    fireEvent.click(help)
+    expect(onHelp).toHaveBeenCalledTimes(1)
+    rerender(<Header onHelp={onHelp} helpOpen />)
+    expect(screen.getByRole('button', { name: 'Yardım' }).getAttribute('aria-expanded')).toBe('true')
   })
 })
 
