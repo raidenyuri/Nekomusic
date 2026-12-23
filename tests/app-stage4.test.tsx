@@ -432,7 +432,7 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     expect(lastClear).toBeLessThan(lastRevoke)
   })
 
-  it('üç deferred işlem serileştirilir: maxActive === 1, sıra korunur, rejection sonrası işlem çalışır', async () => {
+  it('üç deferred işlem serileştirilir: maxActive === 1 ve sıra korunur (b rejection dosya bazlı catch içinde yakalanır)', async () => {
     installNeko()
     render(<App />)
 
@@ -477,7 +477,8 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     })
     completed.push('a')
 
-    // b reddedilir → c yine de çalışır (zincir hatası sonrakini engellemez).
+    // b'nin arrayBuffer reddi processDrop'un dosya bazlı try/catch'inde
+    // yakalanır; task (drop işlemi) redsetmez. Görev sırası yine de korunur.
     deferreds.get('b.mp3')?.reject(new Error('okunamadı'))
     await waitFor(() => {
       expect(started).toEqual(['a.mp3', 'b.mp3', 'c.mp3'])
@@ -493,10 +494,45 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     if (!spies) {
       throw new Error('URL spies bulunamadı')
     }
-    // Yetim URL yok: yalnız başarılı iki ekleme URL oluşturdu.
+    // Ölçülen gerçek: yalnız başarılı iki ekleme URL oluşturdu ve hiçbir
+    // URL revoke edilmedi (başarısız ekleme URL üretmedi). Exactly-once
+    // revoke davranışı object-urls.test.ts ve unmount testlerinde ayrıca
+    // doğrulanır.
     expect(spies.createSpy).toHaveBeenCalledTimes(2)
     expect(spies.revokeSpy).not.toHaveBeenCalled()
     void completed
+  })
+
+  it('task-level zincir rejection: ilk görev reddedilse de sonraki drop eklenir', async () => {
+    installNeko()
+    render(<App />)
+
+    const queuePanel = screen.getByRole('region', { name: 'Çalma Kuyruğu' })
+
+    // İlk drop'un KENDİSİ (koleksiyon aşaması) reddeder: entry.file hata verir
+    // ve collectDroppedFiles task'ı redseder. Bu, dosya bazlı catch'in
+    // kapsamı DIŞINDADIR (task-level rejection).
+    const brokenEntry = {
+      isFile: true,
+      isDirectory: false,
+      name: 'bozuk-gorev.mp3',
+      file: (_cb: (file: File) => void, err: (error: unknown) => void) => {
+        err(new Error('koleksiyon hatası'))
+      }
+    }
+    fireEvent.drop(queuePanel, {
+      dataTransfer: { items: [{ webkitGetAsEntry: () => brokenEntry }], files: [] }
+    })
+
+    // Türkçe hata mesajı gösterilir.
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('başarısız')
+    })
+
+    // Zincir bozulmadı: hemen sonraki drop başarılı şekilde eklenir.
+    const goodFile = new File([new Uint8Array([1])], 'iyi.mp3', { type: 'audio/mpeg' })
+    fireEvent.drop(queuePanel, { dataTransfer: { items: [], files: [goodFile] } })
+    await waitForQueueItem('iyi')
   })
 
   it('zincir meşgulken yapılan dropun dosyaları kaybolmaz', async () => {
