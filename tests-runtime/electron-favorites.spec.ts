@@ -60,7 +60,7 @@ test('favoriler gerçek Electron yeniden yüklemesinde içerik kimliğiyle kalı
     await expect(queueItemLocator(page, FIXTURE_B.title)).toBeVisible()
 
     await page.getByRole('button', { name: `${FIXTURE_A.title} parçasını favorilere ekle` }).click()
-    await expect(page.getByRole('button', { name: 'Favorilerden çıkar' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Favorilerden çıkar', exact: true })).toBeVisible()
     await expect(page.locator('.favorites-count')).toHaveText('1')
 
     await page.getByRole('button', { name: 'Favorileri göster' }).click()
@@ -81,7 +81,7 @@ test('favoriler gerçek Electron yeniden yüklemesinde içerik kimliğiyle kalı
     await expect(page.getByRole('button', { name: `${FIXTURE_A.title} parçasını favorilerden çıkar` })).toBeVisible()
     await expect(page.getByRole('button', { name: `${FIXTURE_B.title} parçasını favorilere ekle` })).toBeVisible()
 
-    await page.getByRole('button', { name: 'Favorilerden çıkar' }).click()
+    await page.getByRole('button', { name: 'Favorilerden çıkar', exact: true }).click()
     await expect(page.locator('.favorites-count')).toHaveText('0')
     await expect(page.getByRole('button', { name: `${FIXTURE_A.title} parçasını favorilere ekle` })).toBeVisible()
     expect(pageErrors).toEqual([])
