@@ -62,15 +62,17 @@ test('dinleme istatistikleri gerçek Electron audio olayları ve reload ile çal
     await page.evaluate(() => window.localStorage.clear())
     await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: 'NekoMusic' })).toBeVisible()
-    await dropFile(page, FIXTURE.name, toBase64(generateSilentMp3(12)))
+    // 400 frame yaklaşık 10,4 saniye sessizlik üretir; istatistik ölçümü için yeterince uzun.
+    await dropFile(page, FIXTURE.name, toBase64(generateSilentMp3(400)))
     await expect(page.locator('.queue-item-title', { hasText: FIXTURE.title })).toBeVisible()
 
     const play = page.getByRole('button', { name: 'Oynat', exact: true })
     const pause = page.getByRole('button', { name: 'Duraklat', exact: true })
     await expect(play).toBeEnabled()
+    await page.getByRole('button', { name: 'Sessize al' }).click()
     await play.click()
     await expect(pause).toBeVisible()
-    await expect.poll(async () => page.locator('#seek').inputValue().then((value) => Number(value))).toBeGreaterThan(0.2)
+    await expect.poll(async () => page.locator('#seek').inputValue().then((value) => Number(value)), { timeout: 15000 }).toBeGreaterThan(0.2)
     await pause.click()
     await expect(page.locator('.track-status')).toHaveText('Duraklatıldı')
 
