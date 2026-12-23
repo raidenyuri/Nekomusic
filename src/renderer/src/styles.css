@@ -411,6 +411,7 @@ button {
 }
 
 .cover-placeholder {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -428,6 +429,81 @@ button {
 .cover-placeholder svg {
   width: 38%;
   height: 38%;
+}
+
+/* Dekoratif çalma göstergesi; ses frekansı ölçmez. */
+.playback-wave {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 76px;
+  height: 30px;
+  transform: translateX(-50%);
+  color: var(--accent);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.playback-wave--active {
+  opacity: 0.95;
+}
+
+.playback-wave-bar {
+  display: block;
+  width: 6px;
+  height: 26px;
+  border-radius: 999px;
+  background: currentColor;
+  transform: scaleY(var(--wave-rest));
+  transform-origin: center;
+}
+
+.playback-wave-bar:nth-child(1) {
+  --wave-rest: 0.35;
+  --wave-duration: 680ms;
+  --wave-delay: -120ms;
+}
+
+.playback-wave-bar:nth-child(2) {
+  --wave-rest: 0.55;
+  --wave-duration: 820ms;
+  --wave-delay: -420ms;
+}
+
+.playback-wave-bar:nth-child(3) {
+  --wave-rest: 0.75;
+  --wave-duration: 740ms;
+  --wave-delay: -240ms;
+}
+
+.playback-wave-bar:nth-child(4) {
+  --wave-rest: 0.45;
+  --wave-duration: 900ms;
+  --wave-delay: -600ms;
+}
+
+.playback-wave-bar:nth-child(5) {
+  --wave-rest: 0.3;
+  --wave-duration: 700ms;
+  --wave-delay: -340ms;
+}
+
+.playback-wave--active .playback-wave-bar {
+  animation: neko-wave var(--wave-duration) ease-in-out var(--wave-delay) infinite alternate;
+}
+
+@keyframes neko-wave {
+  from {
+    transform: scaleY(0.2);
+  }
+
+  to {
+    transform: scaleY(1);
+  }
 }
 
 .track-meta {
@@ -1476,5 +1552,9 @@ button {
   *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .playback-wave--active .playback-wave-bar {
+    animation: none;
   }
 }

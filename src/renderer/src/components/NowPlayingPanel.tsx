@@ -2,6 +2,7 @@ import type { CSSProperties, JSX } from 'react'
 import { canSeekPlayback, type PlaybackState, type Track } from '../playback/engine'
 import type { ListeningStatistic } from '../statistics/statistics'
 import StatisticsPanel from './StatisticsPanel'
+import PlaybackWave from './PlaybackWave'
 
 function SkipBackIcon(): JSX.Element {
   return (
@@ -168,6 +169,7 @@ export default function NowPlayingPanel({
 
       <div className="cover-placeholder" aria-hidden="true">
         <MusicNoteIcon />
+        {hasTrack ? <PlaybackWave active={isPlaying} /> : null}
       </div>
 
       <div className="track-meta">
