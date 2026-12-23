@@ -143,7 +143,7 @@ describe('Kuyruk çalma listesi kontrolleri', () => {
     expect(remove.getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('yeniden başlatma sonrası boş kuyrukta kalıcı kuyruk sınırını açıklar', () => {
+  it('boş kuyrukta kayıtlı liste şarkılarının neden görünmediğini açıklar', () => {
     render(
       <QueuePanel
         {...queueProps}
@@ -155,6 +155,6 @@ describe('Kuyruk çalma listesi kontrolleri', () => {
       />
     )
     expect(screen.getByText('Kayıtlı çalma listen burada')).toBeDefined()
-    expect(screen.getByText(/listedeki dosyaları tekrar eklediğinde/)).toBeDefined()
+    expect(screen.getByText(/Dosyaları kuyruğa eklediğinde burada görünürler/)).toBeDefined()
   })
 })

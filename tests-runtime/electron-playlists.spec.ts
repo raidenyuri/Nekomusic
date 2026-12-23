@@ -57,7 +57,10 @@ test('çalma listeleri gerçek Electron reload ve içerik kimliğiyle çalışı
       }
     })
 
-    await page.evaluate(() => window.localStorage.clear())
+    await page.evaluate(async () => {
+      await window.neko.queue.clear()
+      window.localStorage.clear()
+    })
     await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: 'NekoMusic' })).toBeVisible()
 
@@ -100,20 +103,17 @@ test('çalma listeleri gerçek Electron reload ve içerik kimliğiyle çalışı
     await page.screenshot({ path: screenshotPath, scale: 'css' })
     expect(readPngSize(screenshotPath)).toEqual({ width: 1280, height: 720 })
 
-    // Renderer reload: kuyruk sıfırlanır, liste ve üyelik kaydı kalır.
+    // Renderer reload: kuyruk ve ses byte'ları geri gelir, liste üyeliği korunur.
     await page.reload()
-    await expect(page.getByText('Müziklerini buraya bırak')).toBeVisible()
+    await expect(queueItemLocator(page, FIXTURE_A.title)).toBeVisible()
+    await expect(queueItemLocator(page, FIXTURE_B.title)).toBeVisible()
     await expect(playlistSelect).toHaveValue('')
     await expect(page.getByRole('option', { name: `${PLAYLIST_NAME} (1)`, exact: true })).toHaveCount(1)
     await playlistSelect.selectOption(playlistId)
     await page.getByRole('button', { name: 'Listeyi Filtrele', exact: true }).click()
-    await expect(page.getByText('Kayıtlı çalma listen burada')).toBeVisible()
-    await page.getByRole('button', { name: 'Liste Filtresini Kapat', exact: true }).click()
-
-    await dropFile(page, FIXTURE_A.name, toBase64(bytesA))
     await expect(queueItemLocator(page, FIXTURE_A.title)).toBeVisible()
-    await dropFile(page, FIXTURE_B.name, toBase64(bytesB))
-    await expect(queueItemLocator(page, FIXTURE_B.title)).toBeVisible()
+    await expect(queueItemLocator(page, FIXTURE_B.title)).toHaveCount(0)
+    await page.getByRole('button', { name: 'Liste Filtresini Kapat', exact: true }).click()
     await expect(page.getByRole('button', { name: `${FIXTURE_A.title} parçasını ${PLAYLIST_NAME} listesinden çıkar`, exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: `${FIXTURE_B.title} parçasını ${PLAYLIST_NAME} listesine ekle`, exact: true })).toBeVisible()
 

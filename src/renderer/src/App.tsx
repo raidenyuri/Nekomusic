@@ -9,6 +9,7 @@ import {
   type JSX
 } from 'react'
 import type { PlaybackEngine, Track } from './playback/engine'
+import { parseQueueStateDto } from '../../shared/queue-persistence'
 import { usePlaybackEngine } from './playback/usePlaybackEngine'
 import {
   addItem,
@@ -53,6 +54,7 @@ import {
   readStatistics,
   type PlaybackSample
 } from './statistics/statistics'
+import { readSettings, writeSettings } from './settings/settings'
 import Header from './components/Header'
 import NowPlayingPanel from './components/NowPlayingPanel'
 import QueuePanel from './components/QueuePanel'
@@ -77,6 +79,10 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   } = usePlaybackEngine(injectedEngine)
 
   const [queue, setQueueState] = useState<QueueState>(() => createQueueState())
+  const [queueRestoreError, setQueueRestoreError] = useState<string | null>(null)
+  const [queueSaveError, setQueueSaveError] = useState<string | null>(null)
+  const [initialSettings] = useState(() => readSettings())
+  const [settingsSaveError, setSettingsSaveError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [summaryError, setSummaryError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -101,6 +107,14 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const registry = useMemo(() => new ObjectUrlRegistry(), [])
   const favoritesRef = useRef(favorites)
   const playlistsRef = useRef(playlists)
+  const settingsRef = useRef(initialSettings.settings)
+
+  // Kayıtlı ses ayarları yalnızca açılışta engine'e uygulanır; bu effect
+  // varsayılanları kullanıcının kaydının üzerine yazmaz.
+  useEffect(() => {
+    engineSetVolume(initialSettings.settings.volume)
+    engineSetMuted(initialSettings.settings.muted)
+  }, [engineSetMuted, engineSetVolume, initialSettings.settings])
 
   // Favori değişiklikleri event handler içinde senkron yazılır; effect
   // gecikmesi veya StrictMode çift çalıştırması depolamayı etkilemez.
@@ -128,10 +142,52 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   // Kuyruk referansı her geçişte senkron güncellenir: async akışlar bir
   // render'ı beklemeden art arda çalışsa bile hep güncel kuyruğu okur.
   const queueRef = useRef(queue)
+  const pendingQueueBytesRef = useRef<Map<string, Uint8Array>>(new Map())
+  const persistenceChainRef = useRef<Promise<void>>(Promise.resolve())
+
+  /** UI'ı bekletmeden sıralı kalıcı yazma; hata kullanıcıya açıkça gösterilir. */
+  const persistQueue = useCallback((next: QueueState): Promise<boolean> => {
+    const api = window.neko?.queue
+    if (!api) {
+      setQueueSaveError('Kuyruk depolaması kullanılamıyor; değişiklikler yalnızca bu oturumda geçerli.')
+      return Promise.resolve(false)
+    }
+
+    const nextIds = new Set(next.items.map((item) => item.id))
+    for (const id of [...pendingQueueBytesRef.current.keys()]) {
+      if (!nextIds.has(id)) {
+        pendingQueueBytesRef.current.delete(id)
+      }
+    }
+    const files = [...pendingQueueBytesRef.current.entries()]
+      .filter(([id]) => nextIds.has(id))
+      .map(([id, bytes]) => ({ id, bytes }))
+
+    const operation = persistenceChainRef.current.then(() => api.sync(next, files))
+    const tracked = operation.then((saved) => {
+      if (!saved) {
+        throw new Error('Kuyruk kaydedilemedi')
+      }
+      for (const [id, bytes] of files) {
+        if (pendingQueueBytesRef.current.get(id) === bytes) {
+          pendingQueueBytesRef.current.delete(id)
+        }
+      }
+      setQueueSaveError(null)
+      return true
+    }).catch(() => {
+      setQueueSaveError('Kuyruk kalıcı olarak kaydedilemedi; değişiklikler yeniden açıldığında geri gelmeyebilir.')
+      return false
+    })
+    persistenceChainRef.current = tracked.then(() => undefined)
+    return tracked
+  }, [])
+
   const setQueue = useCallback((next: QueueState): void => {
     queueRef.current = next
     setQueueState(next)
-  }, [])
+    void persistQueue(next)
+  }, [persistQueue])
 
   // İstatistikler engine'in gerçek durum örneklerinden üretilir. Kuyruk ID'si
   // yalnızca o anki içerik kimliğini bulmak için kullanılır, saklanmaz.
@@ -171,6 +227,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   // Unmount sonrası tamamlanan okumalar yeni object URL oluşturamaz,
   // kuyruğu veya engine'i güncelleyemez.
   const mountedRef = useRef(true)
+  const restoreGenerationRef = useRef(0)
   useEffect(() => {
     mountedRef.current = true
     return () => {
@@ -203,6 +260,119 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     [engineLoad, registry]
   )
 
+  // Tam uygulama yeniden başlatmasında kuyruk meta verisini ve ses byte'larını
+  // geri yükle. Her içerik hash'i yeniden doğrulanır; otomatik çalma yapılmaz.
+  useEffect(() => {
+    const api = window.neko?.queue
+    if (!api) {
+      return undefined
+    }
+    const generation = ++restoreGenerationRef.current
+    let cancelled = false
+    const createdIds = new Set<string>()
+    const isCurrent = (): boolean => !cancelled && mountedRef.current && restoreGenerationRef.current === generation
+    const revokeCreated = (): void => {
+      for (const id of createdIds) {
+        registry.revoke(id)
+      }
+      createdIds.clear()
+    }
+    const stopIfStale = (): boolean => {
+      if (isCurrent()) {
+        return false
+      }
+      revokeCreated()
+      return true
+    }
+
+    const restore = async (): Promise<void> => {
+      setBusy(true)
+      try {
+        const loaded = await api.load()
+        if (stopIfStale()) {
+          return
+        }
+        const parsed = parseQueueStateDto(loaded.state)
+        if (!parsed) {
+          throw new Error('Geçersiz kayıtlı kuyruk')
+        }
+        const warnings: string[] = []
+        if (loaded.error) {
+          warnings.push(loaded.error)
+        }
+        const items: QueueItem[] = []
+        let skipped = false
+        for (const candidate of parsed.items) {
+          const bytes = await api.read(candidate.id)
+          if (stopIfStale()) {
+            return
+          }
+          if (!bytes) {
+            skipped = true
+            continue
+          }
+          const actualLibraryId = await createTrackIdentity(bytes)
+          if (stopIfStale()) {
+            return
+          }
+          if (candidate.libraryId && candidate.libraryId !== actualLibraryId) {
+            skipped = true
+            continue
+          }
+          registry.create(candidate.id, bytes)
+          createdIds.add(candidate.id)
+          items.push({ ...candidate, libraryId: actualLibraryId })
+        }
+        if (stopIfStale()) {
+          return
+        }
+        if (skipped) {
+          warnings.push('Bazı kuyruk şarkıları okunamadı veya içerik doğrulaması geçemedi; atlandı.')
+        }
+        setQueueRestoreError(warnings.join(' ') || null)
+
+        const currentId = parsed.currentId && items.some((item) => item.id === parsed.currentId)
+          ? parsed.currentId
+          : items[0]?.id ?? null
+        const next: QueueState = {
+          items,
+          currentId,
+          sort: parsed.sort,
+          nextAddedAt: parsed.nextAddedAt
+        }
+        queueRef.current = next
+        setQueueState(next)
+        // Sağlıklı restore gereksiz yazma yapmaz. Yalnızca atlanan kayıtları
+        // ve eksik libraryId alanlarını depoda da temizle.
+        const needsCleanup = skipped || parsed.items.some((item) => !item.libraryId)
+        if (needsCleanup) {
+          await persistQueue(next)
+        }
+        if (stopIfStale()) {
+          return
+        }
+        const current = items.find((item) => item.id === currentId)
+        if (current) {
+          loadQueueItem(current, false)
+        }
+      } catch {
+        if (isCurrent()) {
+          setQueueRestoreError('Kayıtlı kuyruk geri yüklenemedi; yeni bir kuyruk başlatıldı.')
+        }
+      } finally {
+        if (isCurrent()) {
+          setBusy(false)
+        }
+      }
+    }
+
+    void enqueueAdd(restore)
+    return () => {
+      cancelled = true
+      revokeCreated()
+    }
+  }, [enqueueAdd, loadQueueItem, persistQueue, registry])
+
   const buildSummaryError = useCallback((rejectedFormats: string[], unreadable: string[]): string | null => {
     const parts: string[] = []
     if (rejectedFormats.length > 0) {
@@ -229,6 +399,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
       }
       const id = createQueueItemId()
       const result = addItem(queueRef.current, id, title, libraryId)
+      pendingQueueBytesRef.current.set(id, bytes)
       registry.create(id, bytes)
       setQueue(result.state)
       if (result.becameCurrent) {
@@ -539,12 +710,26 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
       updateFavorites(item)
     }
   }, [updateFavorites])
-  const handleMuteToggle = useCallback(() => {
-    engineSetMuted(!engineState.muted)
-  }, [engineSetMuted, engineState.muted])
+  const handleVolumeChange = useCallback((volume: number): void => {
+    engineSetVolume(volume)
+    const next = { ...settingsRef.current, volume }
+    settingsRef.current = next
+    setSettingsSaveError(writeSettings(next))
+  }, [engineSetVolume])
+  const handleMuteToggle = useCallback((): void => {
+    const muted = !settingsRef.current.muted
+    engineSetMuted(muted)
+    const next = { ...settingsRef.current, muted }
+    settingsRef.current = next
+    setSettingsSaveError(writeSettings(next))
+  }, [engineSetMuted])
   const panelError =
     [
       summaryError,
+      queueRestoreError,
+      queueSaveError,
+      initialSettings.error,
+      settingsSaveError,
       initialFavorites.error,
       favoritesSaveError,
       initialPlaylists.error,
@@ -562,7 +747,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
           playback={engineState}
           onTogglePlay={engineTogglePlay}
           onSeek={engineSeek}
-          onVolumeChange={engineSetVolume}
+          onVolumeChange={handleVolumeChange}
           onMuteToggle={handleMuteToggle}
           onPrevious={handlePrevious}
           onNext={handleNext}

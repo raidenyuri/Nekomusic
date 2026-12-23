@@ -7,6 +7,7 @@ import type { PlaybackEngine } from '@renderer/playback/engine'
 import { createPlaybackEngine, type AudioAdapter } from '@renderer/playback/engine'
 import type { NekoFileSelection, NekoFilesApi } from '@renderer/env'
 import { createObjectUrlStub, restoreObjectUrl, getObjectUrlSpies } from './helpers/object-url-stub'
+import { createQueueApiMock, type QueueApiMock } from './helpers/queue-api-mock'
 
 class FakeAudioAdapter implements AudioAdapter {
   readonly element = document.createElement('audio')
@@ -56,6 +57,7 @@ interface NekoMocks {
   selectFolder: ReturnType<typeof vi.fn>
   readFile: ReturnType<typeof vi.fn>
   releaseSelection: ReturnType<typeof vi.fn>
+  queue: QueueApiMock
 }
 
 function installNeko(overrides: Partial<NekoFilesApi> = {}): NekoMocks {
@@ -80,8 +82,9 @@ function installNeko(overrides: Partial<NekoFilesApi> = {}): NekoMocks {
   }
 
   const files: NekoFilesApi = { selectFiles, selectFolder, readFile, releaseSelection }
-  window.neko = { version: 'stage-4', files }
-  return { selectFiles, selectFolder, readFile, releaseSelection }
+  const queue = createQueueApiMock()
+  window.neko = { version: 'stage-5', files, queue: queue.api }
+  return { selectFiles, selectFolder, readFile, releaseSelection, queue }
 }
 
 function queueList(): HTMLElement {
@@ -765,13 +768,15 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     expect(queueItem('burak')).toBeDefined()
     first.unmount()
 
-    // Yeni App ve yeni geçici kuyruk ID'leri: favori içerik hash'i ile geri gelmeli.
+    // Yeni App kuyruğu ve ses byte'larını depodan geri yükler; favori hash ile eşleşir.
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
     await waitForQueueItem('ahmet')
     await waitForQueueItem('burak')
     expect(screen.getByRole('button', { name: 'ahmet parçasını favorilerden çıkar' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'burak parçasını favorilere ekle' })).toBeDefined()
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Favorilerden çıkar' })).toBeDefined()
+    })
 
     fireEvent.click(screen.getByRole('button', { name: 'Favorilerden çıkar' }))
     expect(screen.getByRole('button', { name: 'ahmet parçasını favorilere ekle' })).toBeDefined()
@@ -831,16 +836,17 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Liste Filtresini Kapat' }))
     first.unmount()
 
-    // Yeni App ve yeni geçici kuyruk ID'leri: liste kaydı ve üyelik korunur.
+    // Yeni App kuyruğu geri yükler; liste seçimi oturumluk kalır, üyelik korunur.
     render(<App />)
-    fireEvent.change(screen.getByLabelText('Çalma listesi'), { target: { value: playlistId } })
-    fireEvent.click(screen.getByRole('button', { name: 'Listeyi Filtrele' }))
-    expect(screen.getByText('Kayıtlı çalma listen burada')).toBeDefined()
-    fireEvent.click(screen.getByRole('button', { name: 'Liste Filtresini Kapat' }))
-
-    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
     await waitForQueueItem('ahmet')
     await waitForQueueItem('burak')
+    expect((screen.getByLabelText('Çalma listesi') as HTMLSelectElement).value).toBe('')
+    fireEvent.change(screen.getByLabelText('Çalma listesi'), { target: { value: playlistId } })
+    fireEvent.click(screen.getByRole('button', { name: 'Listeyi Filtrele' }))
+    expect(queueItem('ahmet')).toBeDefined()
+    expect(within(queueList()).queryByText('burak')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Liste Filtresini Kapat' }))
+
     expect(screen.getByRole('button', { name: 'ahmet parçasını Akşam sürüşü listesinden çıkar' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'burak parçasını Akşam sürüşü listesine ekle' })).toBeDefined()
 
@@ -925,6 +931,7 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
 
     const second = makeEngine()
     const remounted = render(<App engine={second.engine} />)
+    await waitForQueueItem('ahmet')
     fireEvent.click(document.querySelector('.statistics-panel summary') as HTMLElement)
     expect(screen.getByText('Toplam 1 çalma, 1 sn dinleme')).toBeDefined()
     expect(screen.getByText('1 sn dinleme')).toBeDefined()
@@ -933,10 +940,10 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     second.engine.destroy()
   })
 
-  it('window.neko.version stage-4 olur', () => {
+  it('window.neko.version stage-5 olur', () => {
     installNeko()
     render(<App />)
-    expect(window.neko.version).toBe('stage-4')
+    expect(window.neko.version).toBe('stage-5')
   })
 })
 

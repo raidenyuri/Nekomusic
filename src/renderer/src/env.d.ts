@@ -1,3 +1,5 @@
+import type { NekoQueueApi } from '../../shared/queue-persistence'
+
 export {}
 
 export interface NekoSelectedFile {
@@ -24,6 +26,7 @@ declare global {
     neko: Readonly<{
       version: string
       files: NekoFilesApi
+      queue: NekoQueueApi
     }>
   }
 }

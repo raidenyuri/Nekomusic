@@ -59,7 +59,10 @@ test('dinleme istatistikleri gerçek Electron audio olayları ve reload ile çal
       }
     })
 
-    await page.evaluate(() => window.localStorage.clear())
+    await page.evaluate(async () => {
+      await window.neko.queue.clear()
+      window.localStorage.clear()
+    })
     await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: 'NekoMusic' })).toBeVisible()
     // 400 frame yaklaşık 10,4 saniye sessizlik üretir; istatistik ölçümü için yeterince uzun.

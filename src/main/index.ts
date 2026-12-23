@@ -2,6 +2,7 @@ import { app, BrowserWindow } from 'electron'
 import { join } from 'node:path'
 import { isNavigationAllowed } from './navigation-policy'
 import { FileSelectionRegistry, disposeFileIpcSelections, registerFileIpcHandlers } from './files'
+import { QueueStore, registerQueueIpcHandlers } from './queue-store'
 
 function currentDevOrigin(): string | null {
   if (app.isPackaged) {
@@ -44,6 +45,8 @@ const fileSelectionRegistry = new FileSelectionRegistry()
 
 void app.whenReady().then(() => {
   registerFileIpcHandlers(fileSelectionRegistry)
+  const queueStore = new QueueStore(join(app.getPath('userData'), 'queue-v1'))
+  registerQueueIpcHandlers(queueStore)
   createWindow()
 
   app.on('activate', () => {

@@ -139,11 +139,17 @@ test('sentetik MP3 ile gerçek oynatma, kuyruk ve navigasyon', async () => {
   try {
     const page = await app.firstWindow()
     const errors = collectRendererErrors(page)
+    await page.evaluate(async () => {
+      await window.neko.queue.clear()
+      window.localStorage.clear()
+    })
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1, name: 'NekoMusic' })).toBeVisible()
 
     const version = await page.evaluate(() => {
       return (window as unknown as NekoGlobal).neko?.version
     })
-    expect(version).toBe('stage-4')
+    expect(version).toBe('stage-5')
 
     mkdirSync(SCREENSHOT_DIR, { recursive: true })
 

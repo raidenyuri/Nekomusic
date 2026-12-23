@@ -16,21 +16,25 @@ NekoMusic, kullanıcıların bilgisayarlarındaki MP3 dosyalarını basit ve hı
 
 **Dinleme istatistikleri eklendi: gerçek playback olaylarından şarkı bazında çalma sayısı, dinleme süresi ve son çalma zamanı ölçülür ve yerel olarak korunur.**
 
+**Kuyruk ve ses ayarları kalıcıdır: uygulama tamamen kapatılıp açıldığında şarkılar, current seçim, sıralama, ses düzeyi ve sessize alma durumu geri yüklenir; current şarkı otomatik çalmadan hazırlanır.**
+
 - Dosya ve klasör seçimi native Electron dialog ile main process'te yapılır. Main, seçim başına allowlist'li bir kayıt tutar; renderer yalnızca `selectionId + fileId` çifti ile **seçilmiş** dosyaların byte'larını dosya bazlı okuyabilir; keyfi path ile okuma yapılamaz. Klasör taraması recursive, deterministic sıralı ve symlink takipsizdir.
-- Sürükle-bırak dosya ve klasör destekler; renderer web dosya API'si (webkitGetAsEntry + File.arrayBuffer) ile okur, IPC gerektirmez.
+- Sürükle-bırak dosya ve klasör destekler; dosya okuması renderer web API'siyle (webkitGetAsEntry + File.arrayBuffer) yapılır. Kalıcı kuyruk yazması aynı typed queue IPC akışını kullanır.
 - Favoriler `nekomusic.favorites.v1` yerel depolama anahtarında tutulur. Kalıcı şarkı kimliği dosya yolundan değil, byte içeriğinin SHA-256 hash'inden üretilir; aynı içerik dialog veya sürükle-bırak ile eklense de aynı favoriyi kullanır ve dosya yolu renderer'a sızmaz.
 - Favoriler filtresi yalnızca görünür satırları değiştirir; kuyruğu, current track'i veya oynatma sırasını değiştirmez. Şarkı kuyruktan çıkarılsa favori kaydı silinmez.
 - Çalma listeleri `nekomusic.playlists.v1` yerel depolama anahtarında tutulur. Liste adları, opak SHA-256 şarkı kimlikleri, başlıklar ve zamanlar saklanır; dosya yolu veya ham ses byte'ları yazılmaz. Aynı içerik bir listeye iki kez eklenemez.
 - Liste seçimi filtreyi otomatik açmaz; satırlardaki liste düğmesiyle şarkı ekleme/çıkarma yapılır. Ayrı filtre yalnızca görünür satırları değiştirir. Favori ve liste filtreleri birbirini kapatır, arama her ikisiyle birlikte çalışır. Şarkının kuyruktan çıkarılması liste üyeliğini silmez.
 - Dinleme istatistikleri `nekomusic.statistics.v1` anahtarında opak SHA-256 içerik kimliği, başlık, çalma sayısı, milisaniye ve son çalma zamanı olarak saklanır; dosya yolu veya ham ses verisi yazılmaz. Süre yalnızca ardışık `playing` durumlarındaki gerçek `currentTime` ilerlemesinden ölçülür. Duraklatma sayılmaz, büyük seek sıçramaları eklenmez, pause/resume yeni çalma sayılmaz, ended sonrası tekrar çalma sayılır.
 - İstatistik yazmaları 5 saniyeye seyreltilir; oynatma başlangıcı, segment sonu, `pagehide` ve unmount sırasında son kayıt yazılır. Şimdi Çalınan panelindeki açılır bölüm toplamları ve şarkı bazında kayıtları gösterir.
-- **Kuyruk henüz kalıcı değildir.** Uygulama yeniden başlatıldığında favori, çalma listesi ve dinleme istatistikleri korunur; şarkıları listeleyip çalmak için dosyaların tekrar eklenmesi gerekir. Arayüz bu sınırı ilgili boş durumlarda açıkça gösterir.
+- **Kuyruk kalıcılığı main process'teki `QueueStore` ile sağlanır.** Kuyruk meta verisi ve her kuyruk satırının MP3 kopyası Electron `userData` altındaki `queue-v1` klasöründe tutulur. Bu, orijinal dosyaların değişmesinden bağımsız bir anlık görüntüdür; aynı içerik ayrı satırlarda tekrar eklendiyse her satır için ayrı kopya bulunur. Şarkı kuyruktan çıkarılınca kopyası da silinir. Depolama alanı kullanımı bu nedenle kuyruktaki toplam MP3 boyutu kadar artabilir.
+- Renderer'a orijinal veya önbellek dosya yolu verilmez. Preload yalnızca opak kuyruk ID'siyle `load/read/sync/clear` işlemlerine izin verir; main rastgele dosya adları, allowlist, sıkı DTO doğrulaması, sıralı işlemler ve atomik metadata yazımı kullanır. Restore sırasında her MP3'ün SHA-256 içeriği yeniden doğrulanır; okunamayan veya hash uyuşmayan kayıt atlanır ve Türkçe uyarı gösterilir.
+- Ses düzeyi ve sessize alma `nekomusic.settings.v1` altında, kuyruk sırası/current/sort ise main deposunda korunur. Arama, favori/liste filtresi ve seçili çalma listesi oturuma özgüdür. Yeniden açılışta current şarkının çalma konumu sıfırdır ve otomatik oynatma yapılmaz. Kalıcı yazma hatası durumunda oturum içi çalma sürer ancak uyarı bunun yeniden açıldığında geri gelmeyebileceğini açıkça belirtir.
 - Medya kaynağı Blob/object URL'dir (`src/renderer/src/queue/object-urls.ts` registry). Her URL bir kuyruk girdisine aittir; girdi kuyruktan çıktığında (current ise önce engine `clear()` ile ayrıştırılarak) tam olarak bir kez revoke edilir; unmount'ta önce engine temizlenir sonra tüm URL'ler revoke edilir.
-- Preload API'si minimal ve typed'dır (`window.neko.files`: selectFiles/selectFolder/readFile/releaseSelection; `version: 'stage-4'`). Electron güvenlik varsayılanları (`sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, `webSecurity: true`) ve merkezi navigation/window-open korumaları değişmedi.
+- Preload API'si minimal ve typed'dır (`window.neko.files`: selectFiles/selectFolder/readFile/releaseSelection; `window.neko.queue`: load/read/sync/clear; `version: 'stage-5'`). Electron güvenlik varsayılanları (`sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, `webSecurity: true`) ve merkezi navigation/window-open korumaları değişmedi.
 - CSP: production `index.html` ve development CSP'de yalnızca `media-src`'ye `blob:` eklendi; `script-src`, `style-src`, `connect-src` gevşetilmedi. `blob:` medya kaynağı gerçek playback ile CI'da doğrulanır.
-- Favoriler, çalma listeleri ve dinleme istatistiklerinin kendi yerel kayıtları uygulanmıştır; kuyruk/ayar kalıcılığı, temalar, klavye kısayolları ve Yardım içeriği henüz uygulanmadı. Ek oynatma modları ve dalga animasyonu onaylanmış sonraki ayrı stage'lerdir. Windows exe derlemesi dokuz aşamalık planın en sonundadır.
+- Favoriler, çalma listeleri, dinleme istatistikleri ve kuyruk/ayar kalıcılığı uygulanmıştır. Temalar, klavye kısayolları ve Yardım içeriği henüz uygulanmadı. Ek oynatma modları ve dalga animasyonu onaylanmış sonraki ayrı stage'lerdir. Windows exe derlemesi dokuz aşamalık planın en sonundadır.
 
-**Kanıt notları:** Windows CI'da sentetik MP3 fixture'ları ile gerçek Electron + gerçek HTMLAudioElement üzerinden metadata duration, currentTime ilerlemesi, pause ve önceki/sonraki akışı doğrulanır (fixture üretim yöntemi `tests-runtime/fixtures.ts` içinde belgeli; tamamen sentetiktir). **Duyulabilir speaker çıktısı doğrulanmadı**, bu doğrulama laptop kabul testine aittir. Native dosya dialog'ları da gerçek Windows laptop'ta manuel kabul testiyle ayrıca doğrulanacaktır (CI'da otomasyon kilitlenmesin diye native dialog otomasyon testi çalıştırılmaz). Favori filtresi ve renderer reload'u sonrası kalıcılık ayrıca gerçek Electron runtime testiyle doğrulanır. Çalma listesi oluşturma, üyelik, filtre, reload sonrası tekrar dosya ekleme ve üyelikten çıkarma akışı da ayrı bir gerçek Electron runtime testiyle doğrulanır. Dinleme istatistikleri için gerçek audio ilerlemesi, pause sırasında süreyi dondurma, resume sonrası çalma sayısını koruma ve reload kalıcılığı ayrı runtime testiyle doğrulanır.
+**Kanıt notları:** Windows CI'da sentetik MP3 fixture'ları ile gerçek Electron + gerçek HTMLAudioElement üzerinden metadata duration, currentTime ilerlemesi, pause ve önceki/sonraki akışı doğrulanır (fixture üretim yöntemi `tests-runtime/fixtures.ts` içinde belgeli; tamamen sentetiktir). **Duyulabilir speaker çıktısı doğrulanmadı**, bu doğrulama laptop kabul testine aittir. Native dosya dialog'ları da gerçek Windows laptop'ta manuel kabul testiyle ayrıca doğrulanacaktır (CI'da otomasyon kilitlenmesin diye native dialog otomasyon testi çalıştırılmaz). Favori filtresi ve renderer reload'u sonrası kuyruk/favori kalıcılığı gerçek Electron runtime testiyle doğrulanır. Çalma listesi oluşturma, üyelik, filtre, reload sonrası geri yüklenen kuyrukta üyelikten çıkarma akışı ayrı runtime testiyle doğrulanır. Dinleme istatistikleri için gerçek audio ilerlemesi, pause sırasında süreyi dondurma, resume sonrası çalma sayısını koruma ve reload kalıcılığı ayrı runtime testiyle doğrulanır. Kuyruk/ayar kabul testi Electron'u tamamen kapatıp yeniden başlatır; iki MP3'ün, current/sort/volume/muted değerlerinin geri geldiğini, restore edilen sesin gerçekten çaldığını ve silmenin üçüncü açılışta da kalıcı olduğunu doğrular.
 
 ## Teknolojiler
 
@@ -64,9 +68,10 @@ Proje, Electron'un üç süreç katmanına ayrılır:
 
 ```
 src/
-├── main/       # Electron main süreci: pencere yönetimi, güvenlik politikaları,
-│               #   native dosya/klasör dialog'ları ve scoped seçim registry'si
-├── preload/    # contextBridge ile renderer'a güvenli, minimal files API köprüsü
+├── main/       # Pencere/güvenlik, native dialog'lar, scoped seçim registry'si,
+│               #   QueueStore kalıcı kuyruk ve MP3 önbelleği
+├── preload/    # contextBridge ile typed files ve queue API köprüleri
+├── shared/     # Main/preload/renderer arasında kuyruk DTO'ları ve doğrulama
 └── renderer/   # React arayüzü (Vite ile derlenir)
     └── src/
         ├── playback/  # Oynatma motoru: engine, HTML audio adapter, React hook
@@ -74,12 +79,13 @@ src/
         ├── library/   # Dosya içeriğinden kalıcı şarkı kimliği
         ├── favorites/  # Favori veri modeli ve yerel depolama
         ├── playlists/  # Çalma listesi veri modeli ve yerel depolama
-        └── statistics/ # Playback örneklerinden dinleme istatistikleri
+        ├── statistics/ # Playback örneklerinden dinleme istatistikleri
+        └── settings/  # Ses düzeyi ve sessize alma kalıcılığı
 ```
 
-- **main**: Pencere oluşturma ve uygulama yaşam döngüsü. Güvenlik varsayılanları: `nodeIntegration: false`, `contextIsolation: true`, `sandbox: true`, `webSecurity` açık. Yeni pencere açma ve uygulama dışına navigasyon varsayılan olarak engellenir. Production içeriği için `index.html` içinde bir Content Security Policy tanımlıdır. Ayrıca native dosya/klasör dialog'larını açar, recursive klasör taraması yapar ve seçim başına allowlist'li bir kayıt tutar; renderer yalnızca seçilmiş dosyaların byte'larını `selectionId + fileId` ile okuyabilir ve seçim bittiğinde release eder (`src/main/files.ts`).
-- **preload**: `window.neko` üzerinden minimal ve typed API expose eder: `version` ve `files` (`selectFiles`, `selectFolder`, `readFile`, `releaseSelection`). Dosya sistemi path'i, kabuk komutu veya doğrudan `ipcRenderer` erişimi yoktur.
-- **renderer**: React bileşenleri. Yalnızca preload üzerinden expose edilen API'ye erişebilir. Medya kaynağı Blob/object URL'dir ve kuyruk girdilerine ait URL'ler exactly-once revoke edilir. Favoriler, çalma listeleri ve dinleme istatistikleri yalnızca opak içerik hash'i, şarkı başlığı ve gerekli ölçüm/zaman meta verisini saklar; dosya yolu veya ham ses byte'ları yerel depolamaya yazılmaz.
+- **main**: Pencere oluşturma ve uygulama yaşam döngüsü. Güvenlik varsayılanları: `nodeIntegration: false`, `contextIsolation: true`, `sandbox: true`, `webSecurity` açık. Yeni pencere açma ve uygulama dışına navigasyon varsayılan olarak engellenir. Production içeriği için `index.html` içinde bir Content Security Policy tanımlıdır. Native dosya/klasör dialog'ları ve recursive tarama `selectionId + fileId` allowlist'i kullanır (`src/main/files.ts`). `QueueStore` ise kuyruk meta verisini atomik yazar, MP3 kopyalarını yalnızca kendi `userData/queue-v1/items` klasöründeki rastgele adlarla tutar ve renderer'a path açmaz (`src/main/queue-store.ts`).
+- **preload**: `window.neko` üzerinden minimal ve typed API expose eder: `version`, `files` (`selectFiles`, `selectFolder`, `readFile`, `releaseSelection`) ve `queue` (`load`, `read`, `sync`, `clear`). Dosya sistemi path'i, kabuk komutu veya doğrudan `ipcRenderer` erişimi yoktur.
+- **renderer**: React bileşenleri. Yalnızca preload üzerinden expose edilen API'ye erişebilir. Medya kaynağı Blob/object URL'dir ve kuyruk girdilerine ait URL'ler exactly-once revoke edilir. Favoriler, çalma listeleri, dinleme istatistikleri ve ses ayarları localStorage'da yalnızca gerekli meta veriyi saklar; orijinal dosya yolu yazılmaz. Ham MP3 kopyaları localStorage'da değil, main process'in kuyruk deposundadır.
 
 ## CI
 
