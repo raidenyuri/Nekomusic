@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { collectDroppedFiles, isMp3FileName, titleFromFileName } from '@renderer/queue/drop-utils'
+import { captureDataTransfer, collectDroppedFiles, isMp3FileName, titleFromFileName } from '@renderer/queue/drop-utils'
 
 interface FakeFileEntryLike {
   isFile: boolean
@@ -52,7 +52,7 @@ function fakeDataTransfer(entries: FakeFileEntryLike[], files: File[] = []): Dat
 describe('collectDroppedFiles: köken takibi', () => {
   it('yalnızca TXT içeren klasör: sessizce atlanır, rejected listesi boş kalır', async () => {
     const folder = fakeDirEntry('klasor', [fakeFileEntry('notlar.txt', 'text')])
-    const result = await collectDroppedFiles(fakeDataTransfer([folder]))
+    const result = await collectDroppedFiles(captureDataTransfer(fakeDataTransfer([folder])))
 
     expect(result.accepted).toHaveLength(0)
     expect(result.rejected).toEqual([])
@@ -65,7 +65,7 @@ describe('collectDroppedFiles: köken takibi', () => {
       fakeFileEntry('iki.mp3'),
       fakeFileEntry('resim.png', 'png')
     ])
-    const result = await collectDroppedFiles(fakeDataTransfer([txt, folder]))
+    const result = await collectDroppedFiles(captureDataTransfer(fakeDataTransfer([txt, folder])))
 
     expect(result.rejected).toEqual(['okunmayacak.txt'])
     expect(result.accepted.map((file) => file.name).sort()).toEqual(['bir.mp3', 'iki.mp3'])
@@ -73,7 +73,7 @@ describe('collectDroppedFiles: köken takibi', () => {
 
   it('MP3 ve MP3 dışı dosyaların karışık düşürülmesi (top-level)', async () => {
     const result = await collectDroppedFiles(
-      fakeDataTransfer([fakeFileEntry('a.mp3'), fakeFileEntry('b.txt', 'text'), fakeFileEntry('c.MP3')])
+      captureDataTransfer(fakeDataTransfer([fakeFileEntry('a.mp3'), fakeFileEntry('b.txt', 'text'), fakeFileEntry('c.MP3')]))
     )
 
     expect(result.accepted.map((file) => file.name)).toEqual(['a.mp3', 'c.MP3'])
@@ -83,7 +83,7 @@ describe('collectDroppedFiles: köken takibi', () => {
   it('recursive klasör koleksiyonu deterministic sıralanır', async () => {
     const inner = fakeDirEntry('ic', [fakeFileEntry('z.mp3'), fakeFileEntry('a.mp3')])
     const outer = fakeDirEntry('dis', [fakeFileEntry('m.mp3'), inner])
-    const result = await collectDroppedFiles(fakeDataTransfer([outer]))
+    const result = await collectDroppedFiles(captureDataTransfer(fakeDataTransfer([outer])))
 
     // Sıralama: dis altında ada göre — 'ic' klasörü 'm.mp3'ten önce gelir.
     expect(result.accepted.map((file) => file.name)).toEqual(['a.mp3', 'z.mp3', 'm.mp3'])
@@ -92,7 +92,7 @@ describe('collectDroppedFiles: köken takibi', () => {
   it('entry API yoksa dosyalar top-level kabul edilir', async () => {
     const fileA = new File(['x'], 'a.mp3', { type: 'audio/mpeg' })
     const fileB = new File(['x'], 'b.txt', { type: 'text/plain' })
-    const result = await collectDroppedFiles({ items: [], files: [fileA, fileB] } as unknown as DataTransfer)
+    const result = await collectDroppedFiles(captureDataTransfer({ items: [], files: [fileA, fileB] } as unknown as DataTransfer))
 
     expect(result.accepted.map((file) => file.name)).toEqual(['a.mp3'])
     expect(result.rejected).toEqual(['b.txt'])
@@ -100,7 +100,7 @@ describe('collectDroppedFiles: köken takibi', () => {
 
   it('klasör içi MP3 dışı dosya rejected listesine girmez (sessizce atlanır)', async () => {
     const folder = fakeDirEntry('klasor', [fakeFileEntry('a.mp3'), fakeFileEntry('gizli.doc', 'doc')])
-    const result = await collectDroppedFiles(fakeDataTransfer([folder]))
+    const result = await collectDroppedFiles(captureDataTransfer(fakeDataTransfer([folder])))
 
     expect(result.accepted.map((file) => file.name)).toEqual(['a.mp3'])
     expect(result.rejected).toEqual([])
@@ -131,7 +131,7 @@ describe('drop-utils yardımcıları', () => {
         err(new Error('okunamadı'))
       }
     }
-    await expect(collectDroppedFiles(fakeDataTransfer([broken]))).rejects.toThrow()
+    await expect(collectDroppedFiles(captureDataTransfer(fakeDataTransfer([broken])))).rejects.toThrow()
   })
 })
 
@@ -141,7 +141,7 @@ describe('Entry API kenar durumları', () => {
       items: [{ webkitGetAsEntry: () => null }],
       files: [new File(['x'], 'fallback.mp3', { type: 'audio/mpeg' })]
     } as unknown as DataTransfer
-    const result = await collectDroppedFiles(dt)
+    const result = await collectDroppedFiles(captureDataTransfer(dt))
     // Entry yok + items boş küme → files fallback çalışır.
     expect(result.accepted.map((file) => file.name)).toEqual(['fallback.mp3'])
   })

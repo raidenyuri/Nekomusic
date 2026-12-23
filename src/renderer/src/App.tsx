@@ -26,7 +26,7 @@ import {
   type SortMode
 } from './queue/queue'
 import { ObjectUrlRegistry } from './queue/object-urls'
-import { collectDroppedFiles, readDroppedFile, titleFromFileName } from './queue/drop-utils'
+import { captureDataTransfer, collectDroppedFiles, readDroppedFile, titleFromFileName, type CapturedDropData } from './queue/drop-utils'
 import Header from './components/Header'
 import NowPlayingPanel from './components/NowPlayingPanel'
 import QueuePanel from './components/QueuePanel'
@@ -68,7 +68,30 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
 
   // Ekleme akışları serileştirilir: eşzamanlı eklemeler birbirinin
   // kuyruk güncellemesini ezemez ve yetim object URL oluşmaz.
-  const addChainRef = useRef<Promise<unknown>>(Promise.resolve())
+  const addChainRef = useRef<Promise<void>>(Promise.resolve())
+
+  // Unmount sonrası tamamlanan okumalar yeni object URL oluşturamaz,
+  // kuyruğu veya engine'i güncelleyemez.
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  /**
+   * Ekleme işlemini kuyruğa alır. Yeni zincir ataması await'ten ÖNCE ve
+   * senkron yapılır; önceki işlemin rejection'ı sonraki işlemleri
+   * engellemez. Dönen promise reddedebilir; çağıran yakalayıp Türkçe
+   * mesaj gösterir.
+   */
+  const enqueueAdd = useCallback((task: () => Promise<void>): Promise<void> => {
+    const next = addChainRef.current.then(task)
+    // Zincirin kendisi asla reddetmez: sonraki işlemler her zaman çalışır.
+    addChainRef.current = next.catch(() => undefined)
+    return next
+  }, [])
 
   const loadQueueItem = useCallback(
     (item: QueueItem, autoplay: boolean): void => {
@@ -96,6 +119,11 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   /** Tek bir dosyayı okunan byte'larla kuyruğa ekler. */
   const appendOne = useCallback(
     (title: string, bytes: Uint8Array): void => {
+      // Unmount sonrası tamamlanan okuma: URL oluşturma, kuyruk ve engine
+      // güncellemesi yapılmaz.
+      if (!mountedRef.current) {
+        return
+      }
       const id = createQueueItemId()
       const result = addItem(queueRef.current, id, title)
       registry.create(id, bytes)
@@ -111,6 +139,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const addFromSelection = useCallback(
     async (selection: { id: string; files: { id: string; name: string }[]; rejected: string[] }): Promise<void> => {
       const unreadable: string[] = []
+      const releaseErrors: string[] = []
       try {
         // Dosyalar tek tek işlenir: büyük seçimlerin tüm byte'ları aynı anda
         // renderer belleğinde birikmez.
@@ -129,13 +158,24 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
       } finally {
         // Bütün okumalar tamamlandığında (hata durumlarında da) seçim
         // kapsamı serbest bırakılır; eski ID'lerle tekrar okuma yapılamaz.
-        await window.neko.files.releaseSelection(selection.id)
+        try {
+          await window.neko.files.releaseSelection(selection.id)
+        } catch {
+          releaseErrors.push('Seçim kaydı serbest bırakılamadı.')
+        }
       }
 
-      setSummaryError(buildSummaryError(selection.rejected, unreadable))
+      const summary = buildSummaryError(selection.rejected, unreadable)
+      setSummaryError(
+        summary ? [summary, ...releaseErrors].join(' ') : releaseErrors.join(' ') || null
+      )
     },
     [appendOne, buildSummaryError]
   )
+
+  const showAddError = useCallback((): void => {
+    setSummaryError('Dosya ekleme işlemi başarısız oldu. Lütfen tekrar deneyin.')
+  }, [])
 
   const handleOpenFiles = useCallback(async (): Promise<void> => {
     if (busy) {
@@ -143,18 +183,22 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     }
     setBusy(true)
     try {
-      // Dialog iptali no-op'tir: null döner, kuyruk değişmez, hata üretilmez.
-      const selection = await window.neko.files.selectFiles()
+      let selection: Awaited<ReturnType<typeof window.neko.files.selectFiles>>
+      try {
+        // Dialog iptali no-op'tir: null döner, kuyruk değişmez, hata üretilmez.
+        selection = await window.neko.files.selectFiles()
+      } catch {
+        showAddError()
+        return
+      }
       if (!selection) {
         return
       }
-      await addChainRef.current
-      addChainRef.current = addFromSelection(selection)
-      await addChainRef.current
+      await enqueueAdd(() => addFromSelection(selection)).catch(showAddError)
     } finally {
       setBusy(false)
     }
-  }, [addFromSelection, busy])
+  }, [addFromSelection, busy, enqueueAdd, showAddError])
 
   const handleOpenFolder = useCallback(async (): Promise<void> => {
     if (busy) {
@@ -162,25 +206,33 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     }
     setBusy(true)
     try {
-      const selection = await window.neko.files.selectFolder()
+      let selection: Awaited<ReturnType<typeof window.neko.files.selectFolder>>
+      try {
+        selection = await window.neko.files.selectFolder()
+      } catch {
+        showAddError()
+        return
+      }
       if (!selection) {
         return
       }
-      await addChainRef.current
-      addChainRef.current = addFromSelection(selection)
-      await addChainRef.current
+      await enqueueAdd(() => addFromSelection(selection)).catch(showAddError)
     } finally {
       setBusy(false)
     }
-  }, [addFromSelection, busy])
+  }, [addFromSelection, busy, enqueueAdd, showAddError])
 
   const handleDrop = useCallback(
-    async (event: DragEvent<HTMLElement>): Promise<void> => {
+    (event: DragEvent<HTMLElement>): void => {
       event.preventDefault()
       setDragActive(false)
 
+      // DataTransfer, event handler çalışırken (senkron) yakalanır; async
+      // okuma ve ekleme işleri bu anlık görüntü üzerinden sıraya alınır.
+      const captured: CapturedDropData = captureDataTransfer(event.dataTransfer)
+
       const run = async (): Promise<void> => {
-        const result = await collectDroppedFiles(event.dataTransfer)
+        const result = await collectDroppedFiles(captured)
         const unreadable: string[] = []
 
         // Dosyalar tek tek okunur ve eklenir; bir dosya okunamazsa diğerleri
@@ -197,11 +249,9 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
         setSummaryError(buildSummaryError(result.rejected, unreadable))
       }
 
-      await addChainRef.current
-      addChainRef.current = run()
-      await addChainRef.current
+      void enqueueAdd(run).catch(showAddError)
     },
-    [appendOne, buildSummaryError]
+    [appendOne, buildSummaryError, enqueueAdd, showAddError]
   )
 
   const stepTo = useCallback(

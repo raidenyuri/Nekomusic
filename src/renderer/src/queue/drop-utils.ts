@@ -75,9 +75,20 @@ export interface DropResult {
   rejected: string[]
 }
 
-export async function collectDroppedFiles(dataTransfer: DataTransfer): Promise<DropResult> {
-  const tracked: TrackedFile[] = []
+/**
+ * Drop verisini event handler çalışırken (senkron) yakalar.
+ * DataTransfer nesnesi dispatch sonrasında geçersizleşebileceği için
+ * entry ve File referansları burada toplanır; async işler bu anlık görüntü
+ * üzerinden yürür.
+ */
+export interface CapturedDropData {
+  entries: FileSystemEntry[]
+  files: File[]
+}
+
+export function captureDataTransfer(dataTransfer: DataTransfer): CapturedDropData {
   const entries: FileSystemEntry[] = []
+  const files: File[] = []
 
   if (dataTransfer.items && dataTransfer.items.length > 0) {
     for (const item of Array.from(dataTransfer.items)) {
@@ -87,6 +98,17 @@ export async function collectDroppedFiles(dataTransfer: DataTransfer): Promise<D
       }
     }
   }
+  if (dataTransfer.files) {
+    for (const file of Array.from(dataTransfer.files)) {
+      files.push(file)
+    }
+  }
+  return { entries, files }
+}
+
+export async function collectDroppedFiles(captured: CapturedDropData): Promise<DropResult> {
+  const tracked: TrackedFile[] = []
+  const entries = captured.entries
 
   if (entries.length > 0) {
     for (const entry of entries) {
@@ -102,9 +124,9 @@ export async function collectDroppedFiles(dataTransfer: DataTransfer): Promise<D
         await collectFromEntry(entry, tracked)
       }
     }
-  } else if (dataTransfer.files) {
+  } else if (captured.files.length > 0) {
     // Entry API'si yoksa tüm dosyalar top-level kabul edilir.
-    for (const file of Array.from(dataTransfer.files)) {
+    for (const file of captured.files) {
       tracked.push({ name: file.name, file, topLevel: true })
     }
   }

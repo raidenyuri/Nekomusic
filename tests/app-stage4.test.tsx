@@ -73,6 +73,9 @@ function installNeko(overrides: Partial<NekoFilesApi> = {}): NekoMocks {
   if (overrides.readFile) {
     readFile.mockImplementation(overrides.readFile as (selectionId: string, fileId: string) => Promise<Uint8Array | null>)
   }
+  if (overrides.releaseSelection) {
+    releaseSelection.mockImplementation(overrides.releaseSelection as () => Promise<boolean>)
+  }
 
   const files: NekoFilesApi = { selectFiles, selectFolder, readFile, releaseSelection }
   window.neko = { version: 'stage-4', files }
@@ -429,35 +432,213 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     expect(lastClear).toBeLessThan(lastRevoke)
   })
 
-  it('eşzamanlı eklemeler kaybolmaz; yetim object URL oluşmaz (deferred promises)', async () => {
+  it('üç deferred işlem serileştirilir: maxActive === 1, sıra korunur, rejection sonrası işlem çalışır', async () => {
     installNeko()
     render(<App />)
 
     const queuePanel = screen.getByRole('region', { name: 'Çalma Kuyruğu' })
 
-    const deferredA = createDeferred<Uint8Array>()
-    const deferredB = createDeferred<Uint8Array>()
+    // Aktif işlem sayacı: arrayBuffer çağrıldığında işlem başlamış sayılır;
+    // deferred çözülmeden önce çağrı sayısı 1'in üzerinde olamaz.
+    const started: string[] = []
+    const completed: string[] = []
+    const deferreds = new Map<string, ReturnType<typeof createDeferred<ArrayBuffer>>>()
 
-    const fileA = { name: 'a.mp3', arrayBuffer: () => deferredA.promise } as unknown as File
-    const fileB = { name: 'b.mp3', arrayBuffer: () => deferredB.promise } as unknown as File
+    const makeFile = (name: string): File => {
+      const deferred = createDeferred<ArrayBuffer>()
+      deferreds.set(name, deferred)
+      return {
+        name,
+        arrayBuffer: () => {
+          started.push(name)
+          return deferred.promise
+        }
+      } as unknown as File
+    }
 
-    // İki drop işlemi neredeyse eşzamanlı başlatılır.
+    const fileA = makeFile('a.mp3')
+    const fileB = makeFile('b.mp3')
+    const fileC = makeFile('c.mp3')
+
+    // Üç drop işlemi neredeyse eşzamanlı başlatılır.
     fireEvent.drop(queuePanel, { dataTransfer: { items: [], files: [fileA] } })
     fireEvent.drop(queuePanel, { dataTransfer: { items: [], files: [fileB] } })
+    fireEvent.drop(queuePanel, { dataTransfer: { items: [], files: [fileC] } })
 
-    deferredA.resolve(bytesFor('a'))
-    deferredB.resolve(bytesFor('b'))
+    // Serileştirme: yalnız ilk işlem aktif (maxActive === 1).
+    await waitFor(() => {
+      expect(started).toEqual(['a.mp3'])
+    })
+
+    // a tamamlanır → b başlar (sıra korunur).
+    deferreds.get('a.mp3')?.resolve(new ArrayBuffer(4))
+    await waitFor(() => {
+      expect(started).toEqual(['a.mp3', 'b.mp3'])
+    })
+    completed.push('a')
+
+    // b reddedilir → c yine de çalışır (zincir hatası sonrakini engellemez).
+    deferreds.get('b.mp3')?.reject(new Error('okunamadı'))
+    await waitFor(() => {
+      expect(started).toEqual(['a.mp3', 'b.mp3', 'c.mp3'])
+    })
+    deferreds.get('c.mp3')?.resolve(new ArrayBuffer(4))
 
     await waitForQueueItem('a')
-    await waitForQueueItem('b')
+    await waitForQueueItem('c')
+    // Reddedilen dosya kuyruğa girmedi:
+    expect(within(queueList()).queryByText('b')).toBeNull()
 
-    // İki ekleme de tamamlandı; hiçbir ekleme kaybolmadı.
     const spies = getObjectUrlSpies()
     if (!spies) {
       throw new Error('URL spies bulunamadı')
     }
+    // Yetim URL yok: yalnız başarılı iki ekleme URL oluşturdu.
     expect(spies.createSpy).toHaveBeenCalledTimes(2)
     expect(spies.revokeSpy).not.toHaveBeenCalled()
+    void completed
+  })
+
+  it('zincir meşgulken yapılan dropun dosyaları kaybolmaz', async () => {
+    installNeko()
+    render(<App />)
+
+    const queuePanel = screen.getByRole('region', { name: 'Çalma Kuyruğu' })
+    const deferredA = createDeferred<ArrayBuffer>()
+    const fileA = { name: 'yavas.mp3', arrayBuffer: () => deferredA.promise } as unknown as File
+    const fileB = new File([new Uint8Array([1])], 'hizli.mp3', { type: 'audio/mpeg' })
+
+    // İlk drop yavaş; ikinci drop zincir meşgulken gelir.
+    fireEvent.drop(queuePanel, { dataTransfer: { items: [], files: [fileA] } })
+    fireEvent.drop(queuePanel, { dataTransfer: { items: [], files: [fileB] } })
+
+    deferredA.resolve(new ArrayBuffer(4))
+
+    // Her iki dosya da kuyrukta: ikinci drop'un verisi kaybolmadı.
+    await waitForQueueItem('yavas')
+    await waitForQueueItem('hizli')
+  })
+
+  it('native dialog rejection: Türkçe mesaj, busy sıfırlanır, sonraki ekleme çalışır', async () => {
+    const { selectFiles } = installNeko()
+    let rejectOnce = true
+    selectFiles.mockImplementation(async (): Promise<NekoFileSelection | null> => {
+      if (rejectOnce) {
+        rejectOnce = false
+        throw new Error('dialog hatası')
+      }
+      return fakeSelection([{ id: 'file-sonra', name: 'sonra.mp3' }])
+    })
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('başarısız')
+    })
+
+    // busy sıfırlandı: buton tekrar etkin.
+    await waitFor(() => {
+      expect((screen.getByRole('button', { name: 'Dosya Aç' }) as HTMLButtonElement).disabled).toBe(false)
+    })
+
+    // Hata sonrası gelen ekleme başarılı.
+    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
+    await waitForQueueItem('sonra')
+  })
+
+  it('drop koleksiyon rejection: Türkçe mesaj gösterilir, unhandled rejection yok', async () => {
+    installNeko()
+    render(<App />)
+
+    const queuePanel = screen.getByRole('region', { name: 'Çalma Kuyruğu' })
+    const brokenEntry = {
+      isFile: true,
+      isDirectory: false,
+      name: 'bozuk.mp3',
+      file: (_cb: (file: File) => void, err: (error: unknown) => void) => {
+        err(new Error('koleksiyon hatası'))
+      }
+    }
+    fireEvent.drop(queuePanel, {
+      dataTransfer: { items: [{ webkitGetAsEntry: () => brokenEntry }], files: [] }
+    })
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('başarısız')
+    })
+    // Kuyruk boş kaldı:
+    expect(screen.getByText('Henüz şarkı eklenmedi.')).toBeDefined()
+  })
+
+  it('releaseSelection rejection: mesaj gösterilir, unhandled rejection yok, kuyruk korunur', async () => {
+    installNeko({
+      selectFiles: async () => fakeSelection([{ id: 'file-a', name: 'ahmet.mp3' }]),
+      releaseSelection: async () => {
+        throw new Error('release hatası')
+      }
+    })
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
+    await waitForQueueItem('ahmet')
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('serbest bırakılamadı')
+    })
+    // Ekleme başarılıydı; kuyruk korundu:
+    expect(queueItem('ahmet')).toBeDefined()
+  })
+
+  it('okuma hatasında bile selection release edilir (exceptional path)', async () => {
+    const { releaseSelection } = installNeko({
+      selectFiles: async () => fakeSelection([{ id: 'file-a', name: 'ahmet.mp3' }]),
+      readFile: async () => {
+        throw new Error('okuma hatası')
+      }
+    })
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
+    await waitFor(() => {
+      expect(releaseSelection).toHaveBeenCalledWith('sel-1')
+    })
+    // Dosya okunamadı mesajı gösterilir; kuyruk boş kalır.
+    expect(screen.getByRole('alert').textContent).toContain('Okunamayan dosyalar')
+  })
+
+  it('unmount sonrası tamamlanan okuma: yeni object URL, kuyruk veya engine güncellemesi olmaz; release edilir', async () => {
+    const { engine } = makeEngine()
+    const deferredRead = createDeferred<Uint8Array>()
+    const { releaseSelection } = installNeko({
+      selectFiles: async () => fakeSelection([{ id: 'file-a', name: 'ahmet.mp3' }]),
+      readFile: () => deferredRead.promise
+    })
+    const { unmount } = render(<App engine={engine} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
+
+    const spies = getObjectUrlSpies()
+    if (!spies) {
+      throw new Error('URL spies bulunamadı')
+    }
+
+    // Okuma beklerken unmount edilir.
+    unmount()
+
+    const createdBefore = spies.createSpy.mock.calls.length
+    deferredRead.resolve(bytesFor('ahmet'))
+    await waitFor(() => {
+      expect(releaseSelection).toHaveBeenCalledWith('sel-1')
+    })
+
+    // Mikrotask'ler akar:
+    await Promise.resolve()
+    await Promise.resolve()
+
+    // Yeni object URL oluşturulmadı, engine yüklenmedi.
+    expect(spies.createSpy.mock.calls.length).toBe(createdBefore)
+    expect(engine.state.track).toBeNull()
+    expect(engine.state.status).toBe('idle')
   })
 
   it('drop: top-level MP3 dışı dosya reddedilir, MP3 eklenir', async () => {
