@@ -1,15 +1,22 @@
 import { expect, test, type Page } from '@playwright/test'
-import { _electron } from 'playwright'
+import { _electron, type ElectronApplication } from 'playwright'
 import { join } from 'node:path'
+import { mkdirSync } from 'node:fs'
 
 interface NekoGlobal {
   neko?: { version: string }
+}
+
+interface BrowserWindowHandle {
+  setBounds: (bounds: { width: number; height: number }) => Promise<void>
 }
 
 interface RendererErrorCollector {
   pageErrors: string[]
   consoleErrors: string[]
 }
+
+const SCREENSHOT_DIR = join(import.meta.dirname, '..', 'test-results', 'screenshots')
 
 function collectRendererErrors(page: Page): RendererErrorCollector {
   const collector: RendererErrorCollector = {
@@ -30,8 +37,20 @@ function collectRendererErrors(page: Page): RendererErrorCollector {
   return collector
 }
 
-test('built uygulama başlar, başlık ve preload API görünür', async () => {
-  const app = await _electron.launch({
+async function assertNoHorizontalOverflow(page: Page): Promise<void> {
+  const overflow = await page.evaluate(() => {
+    return {
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+      bodyScrollWidth: document.body.scrollWidth
+    }
+  })
+  expect(overflow.scrollWidth, `scrollWidth (${overflow.scrollWidth}) > clientWidth (${overflow.clientWidth})`).toBeLessThanOrEqual(overflow.clientWidth)
+  expect(overflow.bodyScrollWidth).toBeLessThanOrEqual(overflow.clientWidth)
+}
+
+test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async () => {
+  const app: ElectronApplication = await _electron.launch({
     args: [join(import.meta.dirname, '..')]
   })
 
@@ -40,14 +59,31 @@ test('built uygulama başlar, başlık ve preload API görünür', async () => {
     const errors = collectRendererErrors(page)
 
     await expect(page.getByRole('heading', { level: 1, name: 'NekoMusic' })).toBeVisible()
-    await expect(page.getByText('Stage 1: Proje iskeleti hazır')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Şimdi Çalınan' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Çalma Kuyruğu' })).toBeVisible()
+    await expect(page.getByText('Çalan şarkı yok')).toBeVisible()
+    await expect(page.getByText('Henüz şarkı eklenmedi.')).toBeVisible()
 
     const version = await page.evaluate(() => {
       return (window as unknown as NekoGlobal).neko?.version
     })
     expect(version).toBe('stage-1')
 
-    await page.waitForTimeout(500)
+    mkdirSync(SCREENSHOT_DIR, { recursive: true })
+
+    const windowHandle = (await app.browserWindow(page)) as unknown as BrowserWindowHandle
+
+    // 1280x720: iki sütunlu düzen, yatay taşma yok
+    await windowHandle.setBounds({ width: 1280, height: 720 })
+    await page.waitForTimeout(300)
+    await assertNoHorizontalOverflow(page)
+    await page.screenshot({ path: join(SCREENSHOT_DIR, '1280x720.png') })
+
+    // 1024x768: tek sütun, yatay taşma yok
+    await windowHandle.setBounds({ width: 1024, height: 768 })
+    await page.waitForTimeout(300)
+    await assertNoHorizontalOverflow(page)
+    await page.screenshot({ path: join(SCREENSHOT_DIR, '1024x768.png') })
 
     expect(errors.pageErrors, `pageerror: ${errors.pageErrors.join(' | ')}`).toEqual([])
     expect(errors.consoleErrors, `console error: ${errors.consoleErrors.join(' | ')}`).toEqual([])

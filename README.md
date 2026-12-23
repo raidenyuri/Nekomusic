@@ -8,9 +8,9 @@ NekoMusic, kullanıcıların bilgisayarlarındaki MP3 dosyalarını basit ve hı
 
 ## Mevcut Durum
 
-**Yalnızca Stage 1 proje iskeleti tamamlandı. MP3 oynatma henüz uygulanmadı.**
+**Stage 2 (arayüz kabuğu) tamamlandı. MP3 oynatma ve dosya erişimi henüz uygulanmadı.**
 
-Uygulama bu aşamada yalnızca "NekoMusic" ve "Stage 1: Proje iskeleti hazır" yazan bir smoke screen gösterir.
+Uygulama bu aşamada koyu antrasit zeminli, mor vurgulu görsel arayüz kabuğunu gösterir: üst başlık çubuğu, solda "Şimdi Çalınan" paneli, sağda "Çalma Kuyruğu" paneli. Oynatma, dosya/klasör açma, tema ve arama gibi tüm kontroller henüz uygulanmadıkları için `disabled` durumdadır.
 
 ## Teknolojiler
 
@@ -33,6 +33,7 @@ Uygulama bu aşamada yalnızca "NekoMusic" ve "Stage 1: Proje iskeleti hazır" y
 | `npm run typecheck` | TypeScript tip kontrolü yapar |
 | `npm run lint` | ESLint kontrolü yapar |
 | `npm run test` | Vitest testlerini çalıştırır |
+| `npm run test:runtime` | Playwright ile gerçek Electron runtime smoke testini çalıştırır |
 | `npm run check` | lint + typecheck + test + build'i sırayla çalıştırır |
 
 Node sürümü `.nvmrc` dosyasında tanımlıdır (v22 LTS).
@@ -54,7 +55,12 @@ src/
 
 ## CI
 
-`.github/workflows/ci.yml`, her pull request'te ve `main` branch'ine yapılan push'larda çalışır. `.nvmrc` dosyasındaki Node sürümüyle `npm ci`, lint, typecheck, test ve build adımlarını sırayla çalıştırır. Windows portable exe derlemesi Stage 6'da eklenecektir.
+`.github/workflows/ci.yml`, her pull request'te ve `main` branch'ine yapılan push'larda çalışır:
+
+- **check (ubuntu-latest):** `.nvmrc` dosyasındaki Node sürümüyle `npm ci`, lint, typecheck, test ve build adımlarını sırayla çalıştırır.
+- **runtime-smoke (windows-latest):** build sonrası `npm run test:runtime` ile gerçek Electron uygulamasını başlatır, arayüz kabuğunu, preload API'sini, 1280×720 ve 1024×768 çözünürlüklerinde yatay taşma olmadığını doğrular ve ekran görüntülerini `nekomusic-stage2-screenshots` adlı artifact olarak yükler.
+
+Windows portable exe derlemesi Stage 6'da eklenecektir.
 
 ## Dokümantasyon
 

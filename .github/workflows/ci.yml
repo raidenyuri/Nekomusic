@@ -53,3 +53,11 @@ jobs:
 
       - name: Runtime smoke testi (gerçek Electron)
         run: npm run test:runtime
+
+      - name: Ekran görüntülerini artifact olarak yükle
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: nekomusic-stage2-screenshots
+          path: test-results/screenshots/
+          if-no-files-found: warn
