@@ -1,10 +1,16 @@
 import type { JSX } from 'react'
+import Header from './components/Header'
+import NowPlayingPanel from './components/NowPlayingPanel'
+import QueuePanel from './components/QueuePanel'
 
 export default function App(): JSX.Element {
   return (
-    <main className="smoke-screen">
-      <h1>NekoMusic</h1>
-      <p>Stage 1: Proje iskeleti hazır</p>
-    </main>
+    <div className="app">
+      <Header />
+      <main className="content">
+        <NowPlayingPanel />
+        <QueuePanel />
+      </main>
+    </div>
   )
 }

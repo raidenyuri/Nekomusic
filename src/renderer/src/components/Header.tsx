@@ -1,0 +1,93 @@
+import type { JSX, ReactElement } from 'react'
+
+function MusicLogo(): JSX.Element {
+  return (
+    <svg
+      className="header-logo"
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M9 18V5l12-2v13" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="18" cy="16" r="3" />
+    </svg>
+  )
+}
+
+function FolderIcon(): JSX.Element {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+    </svg>
+  )
+}
+
+function FileIcon(): JSX.Element {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <path d="M14 2v6h6" />
+    </svg>
+  )
+}
+
+function PaletteIcon(): JSX.Element {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="13.5" cy="6.5" r="0.5" />
+      <circle cx="17.5" cy="10.5" r="0.5" />
+      <circle cx="8.5" cy="7.5" r="0.5" />
+      <circle cx="6.5" cy="12.5" r="0.5" />
+      <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746.888-1.638.247-.953-.104-1.995-.808-2.53-.735-.571-1.08-1.49-.832-2.332C11.5 14.5 12.5 14 14 14h4a4 4 0 0 0 4-4c0-4.4-4.5-8-10-8z" />
+    </svg>
+  )
+}
+
+function HelpIcon(): JSX.Element {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+      <path d="M12 17h.01" />
+    </svg>
+  )
+}
+
+interface HeaderButtonProps {
+  label: string
+  title: string
+  icon: ReactElement
+}
+
+function HeaderButton({ label, title, icon }: HeaderButtonProps): JSX.Element {
+  return (
+    <button type="button" className="icon-button" disabled aria-label={label} title={title}>
+      {icon}
+      <span aria-hidden="true">{label}</span>
+    </button>
+  )
+}
+
+export default function Header(): JSX.Element {
+  return (
+    <header className="header">
+      <div className="header-brand">
+        <MusicLogo />
+        <h1 className="header-title">NekoMusic</h1>
+      </div>
+      <div className="header-actions">
+        <HeaderButton label="Dosya Aç" title="Dosya aç (henüz uygulanmadı)" icon={<FileIcon />} />
+        <HeaderButton label="Klasör Aç" title="Klasör aç (henüz uygulanmadı)" icon={<FolderIcon />} />
+        <HeaderButton label="Tema" title="Tema seçimi (henüz uygulanmadı)" icon={<PaletteIcon />} />
+        <HeaderButton label="Yardım" title="Yardım (henüz uygulanmadı)" icon={<HelpIcon />} />
+      </div>
+    </header>
+  )
+}

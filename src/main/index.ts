@@ -11,8 +11,10 @@ function currentDevOrigin(): string | null {
 
 function createWindow(): void {
   const win = new BrowserWindow({
-    width: 1100,
+    width: 1280,
     height: 720,
+    minWidth: 1024,
+    minHeight: 640,
     show: false,
     autoHideMenuBar: true,
     title: 'NekoMusic',
