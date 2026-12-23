@@ -90,7 +90,7 @@ describe('Favoriler bileşenleri', () => {
     expect(onFavoritesOnlyChange).toHaveBeenCalledWith(false)
   })
 
-  it('kuyrukta görünür favori yoksa kalıcı kuyruk sınırını dürüstçe açıklar', () => {
+  it('kuyrukta görünür favori yoksa dosyaların neden eklenmesi gerektiğini açıklar', () => {
     render(
       <QueuePanel
         {...baseQueueProps}
@@ -100,7 +100,7 @@ describe('Favoriler bileşenleri', () => {
       />
     )
     expect(screen.getByText('Kuyrukta favori şarkı yok.')).toBeDefined()
-    expect(screen.getByText(/Dosyaları tekrar ekleyebilirsin/)).toBeDefined()
+    expect(screen.getByText(/Dosyaları kuyruğa ekleyebilirsin/)).toBeDefined()
   })
 
   it('Now Playing favori düğmesi callback çalıştırır ve durumu değiştirir', () => {
