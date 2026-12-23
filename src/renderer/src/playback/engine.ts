@@ -104,11 +104,11 @@ function normalizeMetric(value: number): number {
 
 /**
  * Seek uygunluk kuralı — engine ve panel bu tek kuralı paylaşır:
- * loading durumunda veya geçerli (pozitif, finite) süre bilgisi yoksa
- * seek uygulanamaz.
+ * loading/idle durumunda veya geçerli (finite, pozitif) süre bilgisi
+ * yoksa seek uygulanamaz.
  */
 export function canSeekPlayback(state: { status: PlaybackStatus; duration: number }): boolean {
-  return state.status !== 'loading' && state.status !== 'idle' && state.duration > 0
+  return state.status !== 'loading' && state.status !== 'idle' && Number.isFinite(state.duration) && state.duration > 0
 }
 
 const EVENTS = [
@@ -236,9 +236,10 @@ export function createPlaybackEngine(createAdapter: AudioAdapterFactory): Playba
       adapter.load()
 
       // load() bazı ortamlarda metadata'yı senkron hazır eder; bu durumda
-      // ready durumuna geçilir.
+      // ready durumuna geçilir. Süre değeri normalize edilerek yazılır
+      // (ör. Infinity → 0; seek yine de uygulanamaz).
       if (adapter.duration > 0 && state.status === 'loading') {
-        setState({ status: 'ready', duration: adapter.duration })
+        setState({ status: 'ready', duration: normalizeMetric(adapter.duration) })
       }
     },
 
@@ -250,15 +251,16 @@ export function createPlaybackEngine(createAdapter: AudioAdapterFactory): Playba
         return
       }
       const playGeneration = generation
-      adapter.play().catch((error: unknown) => {
+      adapter.play().catch(() => {
         // Gecikmiş rejection: bu play çağrısı eski bir generation'a aitse
         // (bu arada başka track yüklenmişse) error state'i bozulmaz.
+        // Rejection nedeni ne olursa olsun genel Türkçe mesaj kullanılır.
         if (destroyed || playGeneration !== generation) {
           return
         }
         setState({
           status: 'error',
-          error: error instanceof Error ? error.message : PLAY_ERROR
+          error: PLAY_ERROR
         })
       })
     },

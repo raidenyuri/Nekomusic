@@ -14,6 +14,12 @@ export interface UsePlaybackEngineResult {
   setMuted: (muted: boolean) => void
 }
 
+// Modül seviyesinde sabit default factory: her render'da yeni fonksiyon
+// üretilmez; normal bir state render'ı subscribe kimliğini değiştirip
+// owned engine'i istem dışı destroy/recreate etmez.
+const createDefaultOwnedEngine = (): PlaybackEngine =>
+  createPlaybackEngine(createHtmlAudioAdapter)
+
 /**
  * Playback engine'i React yaşam döngüsüne bağlar.
  *
@@ -25,17 +31,24 @@ export interface UsePlaybackEngineResult {
  *   eder. StrictMode replay'de her setup'a ait taze bir engine kullanılır.
  * - Her cleanup yalnızca kendi setup'ının kaynağını temizler; shared sayaç
  *   veya ertelenmiş (microtask) destroy kullanılmaz.
+ * - Owned engine factory'si ilk render'da yakalanır ve kararlardır: sonraki
+ *   render'larda (inline fonksiyon geçilse bile) engine sıfırlanmaz. Yalnızca
+ *   `injected` prop'unun kimliği değişirse abonelik yenilenir.
  */
 export function usePlaybackEngine(
   injected?: PlaybackEngine,
-  createOwnedEngine: () => PlaybackEngine = () => createPlaybackEngine(createHtmlAudioAdapter)
+  createOwnedEngine: () => PlaybackEngine = createDefaultOwnedEngine
 ): UsePlaybackEngineResult {
   const engineRef = useRef<PlaybackEngine | null>(null)
+  // Factory kararlılığı: ilk değer yakalanır; inline geçilen factory'ler
+  // render'lar arasında kimlik değiştirse bile engine'i sıfırlamaz.
+  const factoryRef = useRef(createOwnedEngine)
+  const factory = factoryRef.current
 
   const subscribe = useCallback(
     (onStoreChange: () => void): (() => void) => {
       // Engine render'da değil, effect bağlamında oluşturulur.
-      const engine = injected ?? createOwnedEngine()
+      const engine = injected ?? factory()
       const ownsEngine = injected === undefined
       engineRef.current = engine
 
@@ -49,9 +62,7 @@ export function usePlaybackEngine(
         }
       }
     },
-    // createOwnedEngine testlerde sabit referanstır ve yalnızca owned
-    // engine üretiminde kullanılır; subscribe kimliğini etkilemez.
-    [injected, createOwnedEngine]
+    [injected, factory]
   )
 
   const getSnapshot = useCallback((): PlaybackState => engineRef.current?.state ?? IDLE_PLAYBACK_STATE, [])

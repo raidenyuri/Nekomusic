@@ -225,3 +225,60 @@ describe('usePlaybackEngine', () => {
     expect(created[1].engine.state.status).toBe('loading')
   })
 })
+
+describe('usePlaybackEngine — default owned factory (regresyon)', () => {
+  it('default factory ile normal renderlar engine i sıfırlamaz', () => {
+    // Gerçek kullanım: ikinci argüman verilmez (default factory).
+    const { result, rerender } = renderHook(() => usePlaybackEngine())
+
+    act(() => {
+      result.current.load(TRACK)
+    })
+    expect(result.current.state.track?.id).toBe('a')
+    expect(result.current.state.status).toBe('loading')
+
+    // State güncellemesi (abonelik yenilemesi olmadan render):
+    act(() => {
+      result.current.setVolume(0.3)
+    })
+    expect(result.current.state.volume).toBe(0.3)
+    expect(result.current.state.track?.id).toBe('a')
+
+    // Parent rerender: aynı owned engine korunmalı, track kaybolmamalı.
+    rerender()
+    expect(result.current.state.track?.id).toBe('a')
+    expect(result.current.state.status).toBe('loading')
+    expect(result.current.state.volume).toBe(0.3)
+
+    // Yeniden render sonrası davranış aynı engine üzerinden çalışır.
+    act(() => {
+      result.current.setMuted(true)
+    })
+    expect(result.current.state.muted).toBe(true)
+    expect(result.current.state.track?.id).toBe('a')
+  })
+
+  it('default factory StrictMode altında state güncellemeleri ekstra engine üretmez', async () => {
+    const { result, unmount } = renderHook(() => usePlaybackEngine(), {
+      wrapper: StrictMode
+    })
+
+    expect(result.current.state.status).toBe('idle')
+
+    act(() => {
+      result.current.load(TRACK)
+    })
+    expect(result.current.state.track?.id).toBe('a')
+    expect(result.current.state.status).toBe('loading')
+
+    act(() => {
+      result.current.setVolume(0.5)
+    })
+    expect(result.current.state.volume).toBe(0.5)
+    // load sonrası state güncellemesi engine'i sıfırlamadı:
+    expect(result.current.state.track?.id).toBe('a')
+
+    unmount()
+    await flushMicrotasks()
+  })
+})

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createPlaybackEngine, type AudioAdapter, type PlaybackState, type Track } from '@renderer/playback/engine'
+import { canSeekPlayback, createPlaybackEngine, type AudioAdapter, type PlaybackState, type Track } from '@renderer/playback/engine'
 
 class FakeAudioAdapter implements AudioAdapter {
   readonly element: HTMLAudioElement
@@ -137,6 +137,27 @@ describe('PlaybackEngine', () => {
     expect(harness.engine.state.duration).toBe(120)
   })
 
+  it('senkron duration Infinity ise state duration 0 olur ve seek uygun olmaz', () => {
+    harness.durationAtCreation = Number.POSITIVE_INFINITY
+    harness.engine.load(TRACK_A)
+
+    expect(harness.engine.state.status).toBe('ready')
+    expect(harness.engine.state.duration).toBe(0)
+
+    harness.engine.seek(10)
+    expect(harness.adapters[0].currentTime).toBe(0)
+    expect(harness.engine.state.currentTime).toBe(0)
+  })
+
+  it('canSeekPlayback Infinity ve geçersiz sürelerde false döner', () => {
+    expect(canSeekPlayback({ status: 'ready', duration: Number.POSITIVE_INFINITY })).toBe(false)
+    expect(canSeekPlayback({ status: 'ready', duration: Number.NaN })).toBe(false)
+    expect(canSeekPlayback({ status: 'ready', duration: -1 })).toBe(false)
+    expect(canSeekPlayback({ status: 'loading', duration: 100 })).toBe(false)
+    expect(canSeekPlayback({ status: 'idle', duration: 100 })).toBe(false)
+    expect(canSeekPlayback({ status: 'ready', duration: 100 })).toBe(true)
+  })
+
   it('play, pause ve togglePlay durum geçişleri', () => {
     harness.durationAtCreation = 100
     harness.engine.load(TRACK_A)
@@ -155,7 +176,7 @@ describe('PlaybackEngine', () => {
     expect(harness.engine.state.status).toBe('paused')
   })
 
-  it('play() rejection error durumuna geçer ve mesaj korunur', async () => {
+  it('play() rejection error durumuna geçer ve genel mesaj kullanılır', async () => {
     harness.durationAtCreation = 100
     harness.engine.load(TRACK_A)
 
@@ -165,7 +186,7 @@ describe('PlaybackEngine', () => {
     await Promise.resolve()
 
     expect(harness.engine.state.status).toBe('error')
-    expect(harness.engine.state.error).toBe('Oynatma cihazı meşgul')
+    expect(harness.engine.state.error).toBe('Oynatma başlatılamadı.')
   })
 
   it('audio error olayı kullanıcıya gösterilebilir hata üretir', () => {

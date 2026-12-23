@@ -11,7 +11,7 @@ NekoMusic, kullanıcıların bilgisayarlarındaki MP3 dosyalarını basit ve hı
 **Stage 3 (oynatma motoru altyapısı) tamamlandı. Kullanıcıya açık dosya erişimi ve uçtan uca MP3 çalma henüz yok.**
 
 - Arayüz kabuğu (Stage 2) kullanım hazır: üst başlık çubuğu, "Şimdi Çalınan" ve "Çalma Kuyruğu" panelleri.
-- Renderer tarafında tek bir HTMLAudioElement etrafında framework-bağımsız bir playback engine var (`src/renderer/src/playback/engine.ts`): idle/loading/ready/playing/paused/ended/error durumları, load/play/pause/togglePlay/seek/setVolume/setMuted/destroy. Engine, fake adapter ile birim testlerle doğrulandı; gerçek MP3 kod çözme ve ses çıkışı henüz doğrulanmadı (dosya erişimi eklenince laptop kabul testine ait).
+- Renderer tarafında framework-bağımsız bir playback engine var (`src/renderer/src/playback/engine.ts`): idle/loading/ready/playing/paused/ended/error durumları, load/play/pause/togglePlay/seek/setVolume/setMuted/destroy. Engine, her `load` çağrısında per-track bir HTMLAudioElement adapter'ı oluşturur (adapter fabrikası modeli) ve aynı anda yalnızca tek bir aktif adapter tutar; track değişiminde eski adapter duraklatılır ve media kaynağı bırakılır. Engine, fake adapter ile birim testlerle doğrulandı; gerçek MP3 kod çözme ve ses çıkışı henüz doğrulanmadı (dosya erişimi eklenince laptop kabul testine ait).
 - Uygulamada henüz track kaynağı olmadığı için arayüz dürüst boş durumunu gösterir ve kontroller disabled'dır; demo şarkı veya sahte çalıyor görünümü yok.
 
 ## Teknolojiler
