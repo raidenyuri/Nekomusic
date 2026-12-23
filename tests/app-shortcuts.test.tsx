@@ -111,14 +111,20 @@ describe('App klavye kısayolları', () => {
     fireEvent.keyDown(window, { key: 'ArrowLeft' })
     expect(engine.state.currentTime).toBe(10)
 
+    const wave = document.querySelector('.playback-wave')
+    expect(wave?.getAttribute('data-playing')).toBe('false')
+
     fireEvent.keyDown(window, { key: ' ' })
     expect(engine.state.status).toBe('playing')
     expect(screen.getByRole('button', { name: 'Duraklat' })).toBeDefined()
+    expect(wave?.getAttribute('data-playing')).toBe('true')
     fireEvent.keyDown(window, { key: ' ', repeat: true })
     expect(engine.state.status).toBe('playing')
+    expect(wave?.getAttribute('data-playing')).toBe('true')
     fireEvent.keyDown(window, { key: ' ' })
     expect(engine.state.status).toBe('paused')
     expect(screen.getByRole('button', { name: 'Oynat' })).toBeDefined()
+    expect(wave?.getAttribute('data-playing')).toBe('false')
   })
 
   it('ses, sessize alma, favori ve parça geçişlerini kalıcı durumla birlikte uygular', async () => {
