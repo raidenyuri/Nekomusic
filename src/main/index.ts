@@ -1,6 +1,7 @@
 import { app, BrowserWindow } from 'electron'
 import { join } from 'node:path'
 import { isNavigationAllowed } from './navigation-policy'
+import { registerFileIpcHandlers } from './files'
 
 function currentDevOrigin(): string | null {
   if (app.isPackaged) {
@@ -40,6 +41,7 @@ function createWindow(): void {
 }
 
 void app.whenReady().then(() => {
+  registerFileIpcHandlers()
   createWindow()
 
   app.on('activate', () => {
