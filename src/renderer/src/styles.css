@@ -238,6 +238,17 @@ button {
   color: var(--text-secondary);
 }
 
+.volume-row label {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.volume-row .range {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+
 /* Queue */
 
 .queue-search {

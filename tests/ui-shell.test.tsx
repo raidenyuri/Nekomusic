@@ -29,7 +29,7 @@ describe('NowPlayingPanel', () => {
     render(<NowPlayingPanel />)
     expect(screen.getByText('Çalan şarkı yok')).toBeDefined()
     expect(
-      screen.getByText(/Dosya ve klasör ekleme bir sonraki aşamada kullanıma açılacak/)
+      screen.getByText(/Dosya ve klasör ekleme ilerleyen aşamalarda kullanıma açılacak/)
     ).toBeDefined()
   })
 

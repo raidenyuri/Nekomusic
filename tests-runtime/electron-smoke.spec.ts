@@ -157,6 +157,29 @@ function readPngSize(path: string): { width: number; height: number } {
   }
 }
 
+interface VolumeLabelMetrics {
+  height: number
+  fontSize: number
+}
+
+async function assertVolumeLabelSingleLine(page: Page): Promise<void> {
+  const metrics = await page.evaluate((): VolumeLabelMetrics | null => {
+    const label = Array.from(document.querySelectorAll('label')).find((el) => el.textContent?.trim() === 'Ses düzeyi')
+    if (!label) {
+      return null
+    }
+    const rect = label.getBoundingClientRect()
+    const fontSize = Number.parseFloat(getComputedStyle(label).fontSize)
+    return { height: rect.height, fontSize }
+  })
+
+  expect(metrics, '"Ses düzeyi" etiketi bulunamadı').not.toBeNull()
+  if (!metrics) {
+    return
+  }
+  expect(metrics.height, `"Ses düzeyi" etiketi satır atlıyor (yükseklik ${metrics.height}px, font ${metrics.fontSize}px)`).toBeLessThanOrEqual(metrics.fontSize * 1.6)
+}
+
 async function captureViewportScreenshot(page: Page, fileName: string, expectedCss: ContentSize): Promise<void> {
   const path = join(SCREENSHOT_DIR, fileName)
   // scale: 'css' ile CSS piksel boyutu korunur.
@@ -175,7 +198,7 @@ async function capturePanelScreenshot(page: Page, regionName: string, fileName: 
   }
 
   const path = join(SCREENSHOT_DIR, fileName)
-  await locator.screenshot({ path })
+  await locator.screenshot({ path, scale: 'css' })
 
   const png = readPngSize(path)
   expect(png.width, `${fileName} genişliği`).toBeLessThanOrEqual(boundingBox.width + 2)
@@ -222,6 +245,7 @@ test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async 
     expect(Math.abs((wideLayout.nowPlaying?.y ?? -1) - (wideLayout.queue?.y ?? -2))).toBeLessThan(2)
     expect((wideLayout.queue?.x ?? 0)).toBeGreaterThan((wideLayout.nowPlaying?.x ?? 0) + (wideLayout.nowPlaying?.width ?? 0) / 2)
     await assertNoHorizontalOverflow(page)
+    await assertVolumeLabelSingleLine(page)
     await captureViewportScreenshot(page, '1280x720.png', { width: 1280, height: 720 })
 
     // 1024x768 içerik viewport'u: tek sütun, paneller alt alta
@@ -236,6 +260,7 @@ test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async 
     expect(Math.abs((tallLayout.nowPlaying?.x ?? -1) - (tallLayout.queue?.x ?? -2))).toBeLessThan(2)
     expect((tallLayout.queue?.y ?? 0)).toBeGreaterThanOrEqual((tallLayout.nowPlaying?.y ?? 0) + (tallLayout.nowPlaying?.height ?? 0))
     await assertNoHorizontalOverflow(page)
+    await assertVolumeLabelSingleLine(page)
     await captureViewportScreenshot(page, '1024x768.png', { width: 1024, height: 768 })
 
     // Tek sütunda kuyruk paneli görünür alanın dışında kalabileceği için

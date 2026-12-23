@@ -42,7 +42,7 @@ export default function NowPlayingPanel(): JSX.Element {
       <div className="cover-placeholder" aria-hidden="true" />
 
       <h3 className="empty-title">Çalan şarkı yok</h3>
-      <p className="empty-hint">Henüz hiçbir şarkı seçilmedi. Dosya ve klasör ekleme bir sonraki aşamada kullanıma açılacak.</p>
+      <p className="empty-hint">Henüz hiçbir şarkı seçilmedi. Dosya ve klasör ekleme ilerleyen aşamalarda kullanıma açılacak.</p>
 
       <div className="progress-row">
         <label className="time-label" htmlFor="seek">
