@@ -10,10 +10,18 @@ class FakeAudioAdapter implements AudioAdapter {
   loadCount = 0
   pauseCount = 0
   playCount = 0
+  lastSrc: string | null = null
   rejectPlay = false
+  deferPlayRejection = false
+  pendingRejection: ((reason: Error) => void) | null = null
 
   constructor() {
     this.element = document.createElement('audio')
+  }
+
+  setSource(src: string): void {
+    this.lastSrc = src
+    this.element.setAttribute('src', src)
   }
 
   load(): void {
@@ -22,6 +30,12 @@ class FakeAudioAdapter implements AudioAdapter {
 
   async play(): Promise<void> {
     this.playCount += 1
+    if (this.deferPlayRejection) {
+      await new Promise<never>((_resolve, reject) => {
+        this.pendingRejection = reject
+      })
+      return
+    }
     if (this.rejectPlay) {
       throw new Error('Oynatma cihazı meşgul')
     }
@@ -36,135 +50,163 @@ class FakeAudioAdapter implements AudioAdapter {
   emit(type: string): void {
     this.element.dispatchEvent(new Event(type))
   }
+
+  resolvePendingRejection(reason: Error): void {
+    this.pendingRejection?.(reason)
+  }
 }
 
 const TRACK_A: Track = { id: 'a', title: 'Parça A', src: 'https://example.com/a.mp3' }
 const TRACK_B: Track = { id: 'b', title: 'Parça B', src: 'https://example.com/b.mp3' }
 
+interface TestEngine {
+  engine: ReturnType<typeof createPlaybackEngine>
+  adapters: FakeAudioAdapter[]
+  durationAtCreation: number
+}
+
+function createTestEngine(): TestEngine {
+  const adapters: FakeAudioAdapter[] = []
+  const harness: TestEngine = {
+    adapters,
+    durationAtCreation: 0,
+    engine: null as unknown as TestEngine['engine']
+  }
+
+  harness.engine = createPlaybackEngine(() => {
+    const adapter = new FakeAudioAdapter()
+    adapter.duration = harness.durationAtCreation
+    harness.durationAtCreation = 0
+    adapters.push(adapter)
+    return adapter
+  })
+
+  return harness
+}
+
 describe('PlaybackEngine', () => {
-  let adapter: FakeAudioAdapter
+  let harness: TestEngine
 
   beforeEach(() => {
-    adapter = new FakeAudioAdapter()
+    harness = createTestEngine()
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
   })
 
-  it('idle durumunda başlar', () => {
-    const engine = createPlaybackEngine(adapter)
-    expect(engine.state.status).toBe('idle')
-    expect(engine.state.track).toBeNull()
-    expect(engine.state.error).toBeNull()
+  it('idle durumunda başlar ve hiç adapter oluşturmaz', () => {
+    expect(harness.engine.state.status).toBe('idle')
+    expect(harness.adapters.length).toBe(0)
+  })
+
+  it('load track.src değerini adapter aktarır, src atamasından sonra load çağrılır', () => {
+    harness.engine.load(TRACK_A)
+    const adapter = harness.adapters[0]
+
+    expect(adapter).toBeDefined()
+    expect(adapter.lastSrc).toBe(TRACK_A.src)
+    expect(adapter.element.getAttribute('src')).toBe(TRACK_A.src)
+    expect(adapter.loadCount).toBe(1)
   })
 
   it('load sonrası loading, metadata geldikten sonra ready olur ve duration takip edilir', () => {
-    const engine = createPlaybackEngine(adapter)
-
-    engine.load(TRACK_A)
-    expect(engine.state.status).toBe('loading')
-    expect(engine.state.track?.id).toBe('a')
+    harness.engine.load(TRACK_A)
+    const adapter = harness.adapters[0]
+    expect(harness.engine.state.status).toBe('loading')
+    expect(harness.engine.state.track?.id).toBe('a')
 
     adapter.duration = 180
     adapter.emit('loadedmetadata')
-    expect(engine.state.status).toBe('ready')
-    expect(engine.state.duration).toBe(180)
+    expect(harness.engine.state.status).toBe('ready')
+    expect(harness.engine.state.duration).toBe(180)
   })
 
   it('senkron metadata (load anında duration hazır) durumunda doğrudan ready olur', () => {
-    adapter.duration = 120
-    const engine = createPlaybackEngine(adapter)
+    harness.durationAtCreation = 120
+    harness.engine.load(TRACK_A)
 
-    engine.load(TRACK_A)
-    expect(engine.state.status).toBe('ready')
-    expect(engine.state.duration).toBe(120)
+    expect(harness.engine.state.status).toBe('ready')
+    expect(harness.engine.state.duration).toBe(120)
   })
 
   it('play, pause ve togglePlay durum geçişleri', () => {
-    const engine = createPlaybackEngine(adapter)
-    adapter.duration = 100
-    engine.load(TRACK_A)
-    adapter.emit('loadedmetadata')
-    expect(engine.state.status).toBe('ready')
+    harness.durationAtCreation = 100
+    harness.engine.load(TRACK_A)
+    expect(harness.engine.state.status).toBe('ready')
 
-    engine.play()
-    expect(engine.state.status).toBe('playing')
+    harness.engine.play()
+    expect(harness.engine.state.status).toBe('playing')
 
-    engine.pause()
-    expect(engine.state.status).toBe('paused')
+    harness.engine.pause()
+    expect(harness.engine.state.status).toBe('paused')
 
-    engine.togglePlay()
-    expect(engine.state.status).toBe('playing')
+    harness.engine.togglePlay()
+    expect(harness.engine.state.status).toBe('playing')
 
-    engine.togglePlay()
-    expect(engine.state.status).toBe('paused')
+    harness.engine.togglePlay()
+    expect(harness.engine.state.status).toBe('paused')
   })
 
   it('play() rejection error durumuna geçer ve mesaj korunur', async () => {
-    const engine = createPlaybackEngine(adapter)
-    adapter.duration = 100
-    engine.load(TRACK_A)
-    adapter.emit('loadedmetadata')
+    harness.durationAtCreation = 100
+    harness.engine.load(TRACK_A)
 
-    adapter.rejectPlay = true
-    engine.play()
+    harness.adapters[0].rejectPlay = true
+    harness.engine.play()
     await Promise.resolve()
     await Promise.resolve()
 
-    expect(engine.state.status).toBe('error')
-    expect(engine.state.error).toBe('Oynatma cihazı meşgul')
+    expect(harness.engine.state.status).toBe('error')
+    expect(harness.engine.state.error).toBe('Oynatma cihazı meşgul')
   })
 
   it('audio error olayı kullanıcıya gösterilebilir hata üretir', () => {
-    const engine = createPlaybackEngine(adapter)
-    engine.load(TRACK_A)
+    harness.engine.load(TRACK_A)
+    harness.adapters[0].emit('error')
 
-    adapter.emit('error')
-
-    expect(engine.state.status).toBe('error')
-    expect(engine.state.error).toBe('Ses dosyası yüklenemedi veya çözümlenemedi.')
+    expect(harness.engine.state.status).toBe('error')
+    expect(harness.engine.state.error).toBe('Ses dosyası yüklenemedi veya çözümlenmedi.')
   })
 
   it('metadata yokken seek yok sayılır, metadata sonrası güvenli aralığa sınırlanır', () => {
-    const engine = createPlaybackEngine(adapter)
-    engine.load(TRACK_A)
-    expect(engine.state.status).toBe('loading')
+    harness.engine.load(TRACK_A)
+    const adapter = harness.adapters[0]
+    expect(harness.engine.state.status).toBe('loading')
 
-    engine.seek(50)
+    harness.engine.seek(50)
     expect(adapter.currentTime).toBe(0)
-    expect(engine.state.currentTime).toBe(0)
+    expect(harness.engine.state.currentTime).toBe(0)
 
     adapter.duration = 200
     adapter.emit('loadedmetadata')
 
-    engine.seek(999)
-    expect(engine.state.currentTime).toBe(200)
+    harness.engine.seek(999)
+    expect(harness.engine.state.currentTime).toBe(200)
     expect(adapter.currentTime).toBe(200)
 
-    engine.seek(-20)
-    expect(engine.state.currentTime).toBe(0)
+    harness.engine.seek(-20)
+    expect(harness.engine.state.currentTime).toBe(0)
     expect(adapter.currentTime).toBe(0)
 
-    engine.seek(42)
-    expect(engine.state.currentTime).toBe(42)
+    harness.engine.seek(42)
+    expect(harness.engine.state.currentTime).toBe(42)
   })
 
-  it('volume güvenli aralığa sınırlanır', () => {
-    const engine = createPlaybackEngine(adapter)
+  it('volume güvenli aralığa sınırlanır; track yokken de saklanır ve yeni adaptera uygulanır', () => {
+    harness.engine.setVolume(-0.5)
+    expect(harness.engine.state.volume).toBe(0)
 
-    engine.setVolume(-0.5)
-    expect(engine.state.volume).toBe(0)
+    harness.engine.setVolume(2)
+    expect(harness.engine.state.volume).toBe(1)
 
-    engine.setVolume(2)
-    expect(engine.state.volume).toBe(1)
-
-    engine.setVolume(0.4)
-    expect(engine.state.volume).toBe(0.4)
+    harness.engine.setVolume(0.4)
+    harness.engine.load(TRACK_A)
+    expect(harness.adapters[0].volume).toBe(0.4)
   })
 
   it('mute ses seviyesini kaybetmez', () => {
-    const engine = createPlaybackEngine(adapter)
+    const engine = harness.engine
 
     engine.setVolume(0.7)
     engine.setMuted(true)
@@ -175,81 +217,128 @@ describe('PlaybackEngine', () => {
     engine.setMuted(false)
     expect(engine.state.muted).toBe(false)
     expect(engine.state.volume).toBe(0.7)
-    expect(adapter.volume).toBe(0.7)
+
+    harness.engine.load(TRACK_A)
+    expect(harness.adapters[0].muted).toBe(false)
+    expect(harness.adapters[0].volume).toBe(0.7)
   })
 
   it('volumechange olayı state yansır', () => {
-    const engine = createPlaybackEngine(adapter)
+    harness.engine.load(TRACK_A)
+    const adapter = harness.adapters[0]
 
     adapter.volume = 0.25
     adapter.emit('volumechange')
-    expect(engine.state.volume).toBe(0.25)
+    expect(harness.engine.state.volume).toBe(0.25)
   })
 
   it('ended sonrası durum ended olur ve togglePlay ile yeniden oynatılabilir', () => {
-    const engine = createPlaybackEngine(adapter)
-    adapter.duration = 90
-    engine.load(TRACK_A)
-    adapter.emit('loadedmetadata')
+    harness.durationAtCreation = 90
+    harness.engine.load(TRACK_A)
 
-    engine.play()
-    adapter.currentTime = 90
-    adapter.emit('ended')
+    harness.engine.play()
+    harness.adapters[0].currentTime = 90
+    harness.adapters[0].emit('ended')
 
-    expect(engine.state.status).toBe('ended')
-    expect(engine.state.currentTime).toBe(90)
+    expect(harness.engine.state.status).toBe('ended')
+    expect(harness.engine.state.currentTime).toBe(90)
 
-    engine.togglePlay()
-    expect(engine.state.status).toBe('playing')
+    harness.engine.togglePlay()
+    expect(harness.engine.state.status).toBe('playing')
   })
 
   it('timeupdate akışı currentTime değerini izler', () => {
-    const engine = createPlaybackEngine(adapter)
-    adapter.duration = 100
-    engine.load(TRACK_A)
-    adapter.emit('loadedmetadata')
+    harness.durationAtCreation = 100
+    harness.engine.load(TRACK_A)
 
-    adapter.currentTime = 33
-    adapter.emit('timeupdate')
-    expect(engine.state.currentTime).toBe(33)
+    harness.adapters[0].currentTime = 33
+    harness.adapters[0].emit('timeupdate')
+    expect(harness.engine.state.currentTime).toBe(33)
   })
 
-  it('track değişimi durum sıfırlanır ama volume/muted korunur; yeni track yüklenir', () => {
-    const engine = createPlaybackEngine(adapter)
-    adapter.duration = 100
-    engine.load(TRACK_A)
-    adapter.emit('loadedmetadata')
-    engine.play()
+  it('track değişimi durum sıfırlanır, volume/muted korunur ve yeni adapter kullanılır', () => {
+    harness.durationAtCreation = 100
+    harness.engine.load(TRACK_A)
+    harness.engine.play()
 
-    engine.setVolume(0.6)
-    engine.setMuted(true)
+    harness.engine.setVolume(0.6)
+    harness.engine.setMuted(true)
 
-    // Yeni track yüklemesi gerçek adapter'da duration'ı sıfırlar.
-    adapter.duration = 0
-    engine.load(TRACK_B)
+    harness.engine.load(TRACK_B)
+    const adapterB = harness.adapters[1]
 
-    expect(engine.state.track?.id).toBe('b')
-    expect(engine.state.status).toBe('loading')
-    expect(engine.state.currentTime).toBe(0)
-    expect(engine.state.duration).toBe(0)
-    expect(engine.state.volume).toBe(0.6)
-    expect(engine.state.muted).toBe(true)
+    expect(harness.adapters.length).toBe(2)
+    expect(harness.engine.state.track?.id).toBe('b')
+    expect(harness.engine.state.status).toBe('loading')
+    expect(harness.engine.state.currentTime).toBe(0)
+    expect(harness.engine.state.duration).toBe(0)
+    expect(harness.engine.state.volume).toBe(0.6)
+    expect(harness.engine.state.muted).toBe(true)
+    expect(adapterB.lastSrc).toBe(TRACK_B.src)
+    expect(adapterB.volume).toBe(0.6)
+    expect(adapterB.muted).toBe(true)
 
-    adapter.duration = 250
-    adapter.emit('loadedmetadata')
-    expect(engine.state.status).toBe('ready')
-    expect(engine.state.track?.id).toBe('b')
-    expect(engine.state.duration).toBe(250)
+    adapterB.duration = 250
+    adapterB.emit('loadedmetadata')
+    expect(harness.engine.state.status).toBe('ready')
+    expect(harness.engine.state.track?.id).toBe('b')
+    expect(harness.engine.state.duration).toBe(250)
+  })
+
+  it('eski trackin gecikmiş olayları yeni track state ini bozmaz', () => {
+    harness.durationAtCreation = 100
+    harness.engine.load(TRACK_A)
+    const adapterA = harness.adapters[0]
+
+    harness.engine.play()
+
+    harness.engine.load(TRACK_B)
+
+    adapterA.duration = 100
+    adapterA.emit('loadedmetadata')
+    adapterA.emit('durationchange')
+    adapterA.currentTime = 99
+    adapterA.emit('timeupdate')
+    adapterA.emit('play')
+    adapterA.emit('pause')
+    adapterA.currentTime = 100
+    adapterA.emit('ended')
+    adapterA.emit('error')
+
+    expect(harness.engine.state.track?.id).toBe('b')
+    expect(harness.engine.state.status).toBe('loading')
+    expect(harness.engine.state.duration).toBe(0)
+    expect(harness.engine.state.currentTime).toBe(0)
+    expect(harness.engine.state.error).toBeNull()
+  })
+
+  it('eski trackin gecikmiş play() rejection ı yeni track state ini error yapmaz', async () => {
+    harness.durationAtCreation = 100
+    harness.engine.load(TRACK_A)
+    const adapterA = harness.adapters[0]
+
+    adapterA.deferPlayRejection = true
+    harness.engine.play()
+
+    harness.engine.load(TRACK_B)
+
+    adapterA.resolvePendingRejection(new Error('eski track hatası'))
+    await Promise.resolve()
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(harness.engine.state.track?.id).toBe('b')
+    expect(harness.engine.state.status).toBe('loading')
+    expect(harness.engine.state.error).toBeNull()
   })
 
   it('destroy listener temizler, adapter duraklatır ve sonraki olaylar yoksayılır', () => {
-    const engine = createPlaybackEngine(adapter)
+    const engine = harness.engine
     const seen: PlaybackState[] = []
     engine.subscribe((s) => seen.push(s))
 
-    adapter.duration = 100
+    harness.durationAtCreation = 100
     engine.load(TRACK_A)
-    adapter.emit('loadedmetadata')
     engine.play()
     expect(seen.length).toBeGreaterThan(0)
 
@@ -257,23 +346,23 @@ describe('PlaybackEngine', () => {
 
     expect(engine.state.status).toBe('idle')
     expect(engine.state.track).toBeNull()
-    expect(adapter.pauseCount).toBeGreaterThan(0)
+    expect(harness.adapters[0].pauseCount).toBeGreaterThan(0)
 
     seen.length = 0
-    adapter.emit('timeupdate')
-    adapter.emit('loadedmetadata')
-    adapter.emit('error')
+    harness.adapters[0].emit('timeupdate')
+    harness.adapters[0].emit('loadedmetadata')
+    harness.adapters[0].emit('error')
 
     expect(seen.length).toBe(0)
     expect(engine.state.status).toBe('idle')
 
     engine.load(TRACK_B)
     expect(engine.state.status).toBe('idle')
-    expect(adapter.loadCount).toBe(1)
+    expect(harness.adapters.length).toBe(1)
   })
 
   it('subscribe geri abonelik iptali çalışır', () => {
-    const engine = createPlaybackEngine(adapter)
+    const engine = harness.engine
     const seen: PlaybackState[] = []
     const unsubscribe = engine.subscribe((s) => seen.push(s))
 
@@ -286,15 +375,13 @@ describe('PlaybackEngine', () => {
   })
 
   it('track yokken play/pause/seek no-op davranır', () => {
-    const engine = createPlaybackEngine(adapter)
+    const engine = harness.engine
 
     engine.play()
     engine.pause()
     engine.seek(10)
 
     expect(engine.state.status).toBe('idle')
-    expect(adapter.playCount).toBe(0)
-    expect(adapter.pauseCount).toBe(0)
-    expect(adapter.currentTime).toBe(0)
+    expect(harness.adapters.length).toBe(0)
   })
 })

@@ -100,4 +100,83 @@ describe('NowPlayingPanel (controlled)', () => {
 
     expect(screen.getByText('Ses dosyası yüklenemedi veya çözümlenemedi.')).toBeDefined()
   })
+
+  it('track yokken callbackler verilmiş olsa bile oynat/seek/mute kontrolleri disabled kalır', () => {
+    render(
+      <NowPlayingPanel
+        track={null}
+        playback={makeState({ track: null, status: 'idle', duration: 0, currentTime: 0 })}
+        onTogglePlay={() => {}}
+        onSeek={() => {}}
+        onVolumeChange={() => {}}
+        onMuteToggle={() => {}}
+      />
+    )
+
+    expect((screen.getByRole('button', { name: 'Oynat' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByLabelText('Şarkı ilerlemesi') as HTMLInputElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Sessize al' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByLabelText('Ses düzeyi') as HTMLInputElement).disabled).toBe(true)
+  })
+
+  it('loading ve error durumlarında oynat düğmesi disabled kalır (yoksayılan kontrol yok)', () => {
+    const { rerender } = render(
+      <NowPlayingPanel
+        track={TRACK}
+        playback={makeState({ status: 'loading', duration: 0, currentTime: 0 })}
+        onTogglePlay={() => {}}
+      />
+    )
+    expect((screen.getByRole('button', { name: 'Oynat' }) as HTMLButtonElement).disabled).toBe(true)
+
+    rerender(
+      <NowPlayingPanel
+        track={TRACK}
+        playback={makeState({ status: 'error', error: 'hata' })}
+        onTogglePlay={() => {}}
+      />
+    )
+    expect((screen.getByRole('button', { name: 'Oynat' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('mute callbacki yokken mute düğmesi disabled kalır', () => {
+    render(
+      <NowPlayingPanel
+        track={TRACK}
+        playback={makeState({})}
+        onTogglePlay={() => {}}
+        onVolumeChange={() => {}}
+      />
+    )
+
+    expect((screen.getByRole('button', { name: 'Sessize al' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByLabelText('Ses düzeyi') as HTMLInputElement).disabled).toBe(false)
+  })
+
+  it('NaN, Infinity ve negatif duration/currentTime değerleri güvenli biçimde normalize edilir', () => {
+    const { rerender } = render(
+      <NowPlayingPanel
+        track={TRACK}
+        playback={makeState({ duration: Number.NaN, currentTime: Number.POSITIVE_INFINITY })}
+        onTogglePlay={() => {}}
+        onSeek={() => {}}
+        onVolumeChange={() => {}}
+      />
+    )
+
+    expect((screen.getByLabelText('Şarkı ilerlemesi') as HTMLInputElement).disabled).toBe(true)
+    expect(screen.getByText('0:00 / 0:00')).toBeDefined()
+
+    rerender(
+      <NowPlayingPanel
+        track={TRACK}
+        playback={makeState({ duration: -50, currentTime: -10 })}
+        onTogglePlay={() => {}}
+        onSeek={() => {}}
+        onVolumeChange={() => {}}
+      />
+    )
+    expect((screen.getByLabelText('Şarkı ilerlemesi') as HTMLInputElement).disabled).toBe(true)
+    expect(screen.getByText('0:00 / 0:00')).toBeDefined()
+  })
 })

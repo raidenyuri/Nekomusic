@@ -71,13 +71,28 @@ export default function NowPlayingPanel({
   const hasTrack = track !== null
   const status = playback?.status ?? 'idle'
   const isPlaying = status === 'playing'
-  const canControl = hasTrack && onTogglePlay !== undefined
-  const canSeek = hasTrack && onSeek !== undefined && (playback?.duration ?? 0) > 0
-  const canVolume = onVolumeChange !== undefined
-  const duration = playback?.duration ?? 0
-  const currentTime = playback?.currentTime ?? 0
+
+  const normalize = (value: number): number => {
+    if (!Number.isFinite(value) || value < 0) {
+      return 0
+    }
+    return value
+  }
+  const duration = normalize(playback?.duration ?? 0)
+  const currentTime = Math.min(normalize(playback?.currentTime ?? 0), duration)
   const volume = playback?.volume ?? 1
   const muted = playback?.muted ?? false
+
+  // Engine'in gerçekten kabul ettiği status değerleri (loading/error'da play
+  // yoksayılır) — enabled olup yoksayılan kontrol bırakılmaz.
+  const canControl =
+    hasTrack &&
+    onTogglePlay !== undefined &&
+    (status === 'ready' || status === 'paused' || status === 'playing' || status === 'ended')
+  const canSeek = hasTrack && onSeek !== undefined && duration > 0
+  // Track yokken callback verilmiş olsa bile kontroller disabled kalır.
+  const canVolume = hasTrack && onVolumeChange !== undefined
+  const canMute = hasTrack && onMuteToggle !== undefined
 
   return (
     <section className="panel" aria-labelledby="now-playing-heading">
@@ -152,11 +167,11 @@ export default function NowPlayingPanel({
         <button
           type="button"
           className="icon-button"
-          disabled={!canVolume}
+          disabled={!canMute}
           aria-label={muted ? 'Sesi aç' : 'Sessize al'}
-          title={canVolume ? (muted ? 'Sesi aç' : 'Sessize al') : 'Sessize alma (şarkı yüklenmedi)'}
+          title={canMute ? (muted ? 'Sesi aç' : 'Sessize al') : 'Sessize alma (şarkı yüklenmedi)'}
           onClick={() => {
-            if (canVolume && onMuteToggle) {
+            if (canMute && onMuteToggle) {
               onMuteToggle()
             }
           }}

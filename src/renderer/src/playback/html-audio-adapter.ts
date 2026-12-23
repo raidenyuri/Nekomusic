@@ -5,6 +5,9 @@ export function createHtmlAudioAdapter(): AudioAdapter {
 
   return {
     element,
+    setSource(src: string): void {
+      element.src = src
+    },
     load(): void {
       element.load()
     },
@@ -23,17 +26,17 @@ export function createHtmlAudioAdapter(): AudioAdapter {
     get duration(): number {
       return element.duration
     },
-    get volume(): number {
-      return element.volume
-    },
     set volume(value: number) {
       element.volume = value
     },
-    get muted(): boolean {
-      return element.muted
+    get volume(): number {
+      return element.volume
     },
     set muted(value: boolean) {
       element.muted = value
+    },
+    get muted(): boolean {
+      return element.muted
     }
   }
 }

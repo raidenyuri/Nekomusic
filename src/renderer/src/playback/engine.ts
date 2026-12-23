@@ -25,6 +25,11 @@ export interface PlaybackState {
 
 export interface AudioAdapter {
   readonly element: HTMLAudioElement | null
+  /**
+   * Element'e track'in src değerini atar. Sözleşme: src atamasından sonra
+   * engine adapter.load() çağırır; setSource tek başına yüklemeyi tetiklemez.
+   */
+  setSource(src: string): void
   load(): void
   play(): Promise<void>
   pause(): void
@@ -36,6 +41,8 @@ export interface AudioAdapter {
   get muted(): boolean
   set muted(value: boolean)
 }
+
+export type AudioAdapterFactory = () => AudioAdapter
 
 export interface PlaybackEngine {
   readonly state: PlaybackState
@@ -50,7 +57,7 @@ export interface PlaybackEngine {
   subscribe(listener: (state: PlaybackState) => void): () => void
 }
 
-const IDLE_STATE: PlaybackState = {
+export const IDLE_PLAYBACK_STATE: PlaybackState = {
   status: 'idle',
   track: null,
   currentTime: 0,
@@ -60,7 +67,8 @@ const IDLE_STATE: PlaybackState = {
   error: null
 }
 
-const GENERIC_ERROR = 'Ses dosyası yüklenemedi veya çözümlenemedi.'
+const GENERIC_ERROR = 'Ses dosyası yüklenemedi veya çözümlenmedi.'
+const PLAY_ERROR = 'Oynatma başlatılamadı.'
 
 function clampVolume(value: number): number {
   if (Number.isNaN(value)) {
@@ -79,13 +87,29 @@ function clampTime(value: number, duration: number): number {
   return value
 }
 
-export function createPlaybackEngine(adapter: AudioAdapter): PlaybackEngine {
-  let state: PlaybackState = { ...IDLE_STATE }
+const EVENTS = [
+  'loadedmetadata',
+  'durationchange',
+  'timeupdate',
+  'play',
+  'pause',
+  'ended',
+  'error',
+  'volumechange'
+] as const
+
+export function createPlaybackEngine(createAdapter: AudioAdapterFactory): PlaybackEngine {
+  let state: PlaybackState = { ...IDLE_PLAYBACK_STATE }
   const listeners = new Set<(state: PlaybackState) => void>()
 
+  // Her load çağrısı yeni bir adapter/element ve yeni bir generation üretir.
+  // Olay işleyicileri kendi generation'ına bağlıdır: eski track'in elementinden
+  // gelen gecikmiş olaylar ve eski play() rejection'ları yeni state'i
+  // değiştiremez. Tek başına state.track kontrolü bunu ayırt edemezdi.
+  let generation = 0
+  let adapter: AudioAdapter | null = null
+  let boundHandler: EventListener | null = null
   let destroyed = false
-
-  const audio = adapter.element
 
   function setState(patch: Partial<PlaybackState>): void {
     state = { ...state, ...patch }
@@ -94,37 +118,27 @@ export function createPlaybackEngine(adapter: AudioAdapter): PlaybackEngine {
     }
   }
 
-  // Olaylar yalnızca engine yok edilmediğinde ve bir track yüklüyken
-  // işlenir; böylece destroy sonrası veya track değişimi sırasında gelen
-  // geç/geçersiz olaylar state'i bozamaz.
-  function handleEvent(event: Event): void {
-    if (destroyed) {
-      return
+  function detachAdapterListeners(): void {
+    if (adapter?.element && boundHandler) {
+      for (const type of EVENTS) {
+        adapter.element?.removeEventListener(type, boundHandler)
+      }
     }
+    boundHandler = null
+  }
 
-    // volumechange track olmasa da geçerlidir; diğer olaylar yalnızca
-    // bir track yüklüyken işlenir ki destroy sonrası veya track yokken
-    // gelen geç/geçersiz olaylar state'i bozmasın.
-    if (event.type === 'volumechange') {
-      setState({ volume: adapter.volume, muted: adapter.muted })
-      return
-    }
-
-    if (!state.track) {
-      return
-    }
-
+  function processEvent(event: Event): void {
     switch (event.type) {
       case 'loadedmetadata':
         if (state.status === 'loading') {
-          setState({ status: 'ready', duration: adapter.duration })
+          setState({ status: 'ready', duration: adapter?.duration ?? 0 })
         }
         break
       case 'durationchange':
-        setState({ duration: adapter.duration })
+        setState({ duration: adapter?.duration ?? 0 })
         break
       case 'timeupdate':
-        setState({ currentTime: adapter.currentTime })
+        setState({ currentTime: adapter?.currentTime ?? 0 })
         break
       case 'play':
         setState({ status: 'playing' })
@@ -135,30 +149,14 @@ export function createPlaybackEngine(adapter: AudioAdapter): PlaybackEngine {
         }
         break
       case 'ended':
-        setState({ status: 'ended', currentTime: adapter.duration })
+        setState({ status: 'ended', currentTime: adapter?.duration ?? 0 })
         break
       case 'error':
         setState({ status: 'error', error: GENERIC_ERROR })
         break
-    }
-  }
-
-  const events = [
-    'loadedmetadata',
-    'durationchange',
-    'timeupdate',
-    'play',
-    'pause',
-    'ended',
-    'error',
-    'volumechange'
-  ] as const
-
-  const boundHandler = handleEvent as EventListener
-
-  if (audio) {
-    for (const type of events) {
-      audio.addEventListener(type, boundHandler)
+      case 'volumechange':
+        setState({ volume: adapter?.volume ?? state.volume, muted: adapter?.muted ?? state.muted })
+        break
     }
   }
 
@@ -172,8 +170,30 @@ export function createPlaybackEngine(adapter: AudioAdapter): PlaybackEngine {
         return
       }
 
+      // Eski track'in elementinden gelen olayları tamamen kes: listener'lar
+      // kaldırılır ve generation artırılır.
+      detachAdapterListeners()
+      generation += 1
+      const loadGeneration = generation
+
+      adapter = createAdapter()
+
+      const handler = ((event: Event) => {
+        if (destroyed || loadGeneration !== generation) {
+          return
+        }
+        processEvent(event)
+      }) as EventListener
+      boundHandler = handler
+
+      if (adapter.element) {
+        for (const type of EVENTS) {
+          adapter.element.addEventListener(type, handler)
+        }
+      }
+
       state = {
-        ...IDLE_STATE,
+        ...IDLE_PLAYBACK_STATE,
         volume: state.volume,
         muted: state.muted
       }
@@ -181,38 +201,39 @@ export function createPlaybackEngine(adapter: AudioAdapter): PlaybackEngine {
 
       adapter.volume = state.volume
       adapter.muted = state.muted
+      adapter.setSource(track.src)
       adapter.load()
 
-      // load() bazı ortamlarda metadata'yı senkron hazır eder
-      // (ör. önbellekten gelen veri); bu durumda ready durumuna geçilir.
+      // load() bazı ortamlarda metadata'yı senkron hazır eder; bu durumda
+      // ready durumuna geçilir.
       if (adapter.duration > 0 && state.status === 'loading') {
         setState({ status: 'ready', duration: adapter.duration })
       }
     },
 
     play(): void {
-      if (destroyed) {
+      if (destroyed || !state.track || !adapter) {
         return
       }
-      if (!state.track || state.status === 'loading' || state.status === 'error') {
+      if (state.status === 'loading' || state.status === 'error') {
         return
       }
+      const playGeneration = generation
       adapter.play().catch((error: unknown) => {
-        if (destroyed) {
+        // Gecikmiş rejection: bu play çağrısı eski bir generation'a aitse
+        // (bu arada başka track yüklenmişse) error state'i bozulmaz.
+        if (destroyed || playGeneration !== generation) {
           return
         }
         setState({
           status: 'error',
-          error: error instanceof Error ? error.message : 'Oynatma başlatılamadı.'
+          error: error instanceof Error ? error.message : PLAY_ERROR
         })
       })
     },
 
     pause(): void {
-      if (destroyed) {
-        return
-      }
-      if (!state.track || state.status !== 'playing') {
+      if (destroyed || !state.track || !adapter || state.status !== 'playing') {
         return
       }
       adapter.pause()
@@ -230,10 +251,7 @@ export function createPlaybackEngine(adapter: AudioAdapter): PlaybackEngine {
     },
 
     seek(seconds: number): void {
-      if (destroyed) {
-        return
-      }
-      if (!state.track) {
+      if (destroyed || !state.track || !adapter) {
         return
       }
       // Metadata henüz yoksa duration 0'dır; seek açıkça yok sayılır.
@@ -250,7 +268,10 @@ export function createPlaybackEngine(adapter: AudioAdapter): PlaybackEngine {
         return
       }
       const clamped = clampVolume(value)
-      adapter.volume = clamped
+      if (adapter) {
+        adapter.volume = clamped
+      }
+      // Track yokken de saklanır; sonraki load'da yeni adapter'a uygulanır.
       setState({ volume: clamped })
     },
 
@@ -258,7 +279,9 @@ export function createPlaybackEngine(adapter: AudioAdapter): PlaybackEngine {
       if (destroyed) {
         return
       }
-      adapter.muted = muted
+      if (adapter) {
+        adapter.muted = muted
+      }
       setState({ muted })
     },
 
@@ -267,13 +290,11 @@ export function createPlaybackEngine(adapter: AudioAdapter): PlaybackEngine {
         return
       }
       destroyed = true
-      if (audio) {
-        for (const type of events) {
-          audio.removeEventListener(type, boundHandler)
-        }
-      }
-      adapter.pause()
-      state = { ...IDLE_STATE }
+      generation += 1
+      detachAdapterListeners()
+      adapter?.pause()
+      adapter = null
+      state = { ...IDLE_PLAYBACK_STATE }
       for (const listener of [...listeners]) {
         listener(state)
       }
