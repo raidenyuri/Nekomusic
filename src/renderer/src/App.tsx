@@ -1,5 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type DragEvent } from 'react'
-import type { Track } from './playback/engine'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type JSX
+} from 'react'
+import type { PlaybackEngine, Track } from './playback/engine'
 import { usePlaybackEngine } from './playback/usePlaybackEngine'
 import {
   addItem,
@@ -23,18 +31,15 @@ import Header from './components/Header'
 import NowPlayingPanel from './components/NowPlayingPanel'
 import QueuePanel from './components/QueuePanel'
 
-interface AcceptedFileInput {
-  title: string
-  bytes: Uint8Array
+export interface AppProps {
+  /**
+   * Test edilebilirlik için inject edilebilir playback engine; verilmezse
+   * hook kendi (owned) engine'ini oluşturur.
+   */
+  engine?: PlaybackEngine
 }
 
-export default function App(): JSX.Element {
-  const [queue, setQueue] = useState<QueueState>(() => createQueueState())
-  const [searchQuery, setSearchQuery] = useState('')
-  const [summaryError, setSummaryError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [dragActive, setDragActive] = useState(false)
-
+export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Element {
   const {
     state: engineState,
     load: engineLoad,
@@ -43,14 +48,27 @@ export default function App(): JSX.Element {
     setVolume: engineSetVolume,
     setMuted: engineSetMuted,
     clear: engineClear
-  } = usePlaybackEngine()
-  const registry = useMemo(() => new ObjectUrlRegistry(), [])
-  // Render sırasında ref güncellenmez; commit sonrası senkronize edilir.
-  const queueRef = useRef(queue)
-  useEffect(() => {
-    queueRef.current = queue
-  }, [queue])
+  } = usePlaybackEngine(injectedEngine)
 
+  const [queue, setQueueState] = useState<QueueState>(() => createQueueState())
+  const [searchQuery, setSearchQuery] = useState('')
+  const [summaryError, setSummaryError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [dragActive, setDragActive] = useState(false)
+
+  const registry = useMemo(() => new ObjectUrlRegistry(), [])
+
+  // Kuyruk referansı her geçişte senkron güncellenir: async akışlar bir
+  // render'ı beklemeden art arda çalışsa bile hep güncel kuyruğu okur.
+  const queueRef = useRef(queue)
+  const setQueue = useCallback((next: QueueState): void => {
+    queueRef.current = next
+    setQueueState(next)
+  }, [])
+
+  // Ekleme akışları serileştirilir: eşzamanlı eklemeler birbirinin
+  // kuyruk güncellemesini ezemez ve yetim object URL oluşmaz.
+  const addChainRef = useRef<Promise<unknown>>(Promise.resolve())
 
   const loadQueueItem = useCallback(
     (item: QueueItem, autoplay: boolean): void => {
@@ -64,64 +82,59 @@ export default function App(): JSX.Element {
     [engineLoad, registry]
   )
 
-  const appendFiles = useCallback(
-    (accepted: AcceptedFileInput[], rejectedNames: string[]): void => {
-      const rejectedMessage =
-        rejectedNames.length > 0
-          ? `Şu dosyalar eklenmedi (yalnızca MP3 desteklenir): ${rejectedNames.join(', ')}`
-          : null
+  const buildSummaryError = useCallback((rejectedFormats: string[], unreadable: string[]): string | null => {
+    const parts: string[] = []
+    if (rejectedFormats.length > 0) {
+      parts.push(`Şu dosyalar eklenmedi (yalnızca MP3 desteklenir): ${rejectedFormats.join(', ')}`)
+    }
+    if (unreadable.length > 0) {
+      parts.push(`Okunamayan dosyalar: ${unreadable.join(', ')}`)
+    }
+    return parts.length > 0 ? parts.join(' ') : null
+  }, [])
 
-      // Functional updater yerine doğrudan hesaplama: updater StrictMode'da
-      // çift çağrılabilir; ID üretimi ve URL oluşturma yan etkileri
-      // updater dışında, tam olarak bir kez yapılır.
-      const added: { item: QueueItem; autoplay: boolean }[] = []
-      let working = queueRef.current
-      for (const file of accepted) {
-        const id = createQueueItemId()
-        const result = addItem(working, id, file.title)
-        working = result.state
-        registry.create(id, file.bytes)
-        if (result.becameCurrent) {
-          added.push({ item: result.becameCurrent, autoplay: false })
-        }
+  /** Tek bir dosyayı okunan byte'larla kuyruğa ekler. */
+  const appendOne = useCallback(
+    (title: string, bytes: Uint8Array): void => {
+      const id = createQueueItemId()
+      const result = addItem(queueRef.current, id, title)
+      registry.create(id, bytes)
+      setQueue(result.state)
+      if (result.becameCurrent) {
+        // İlk ekleme: otomatik çalmadan yüklenir.
+        loadQueueItem(result.becameCurrent, false)
       }
-      setQueue(working)
-
-      for (const entry of added) {
-        loadQueueItem(entry.item, entry.autoplay)
-      }
-
-      setSummaryError(rejectedMessage)
     },
-    [loadQueueItem, registry]
+    [loadQueueItem, registry, setQueue]
   )
 
   const addFromSelection = useCallback(
-    async (selection: { id: string; files: { id: string; name: string }[]; rejected: string[] } | null): Promise<void> => {
-      if (!selection) {
-        return
-      }
-
-      const accepted: AcceptedFileInput[] = []
-      const failed: string[] = []
-
-      for (const file of selection.files) {
-        try {
-          const bytes = await window.neko.files.readFile(selection.id, file.id)
-          if (!bytes) {
-            failed.push(file.name)
-            continue
+    async (selection: { id: string; files: { id: string; name: string }[]; rejected: string[] }): Promise<void> => {
+      const unreadable: string[] = []
+      try {
+        // Dosyalar tek tek işlenir: büyük seçimlerin tüm byte'ları aynı anda
+        // renderer belleğinde birikmez.
+        for (const file of selection.files) {
+          try {
+            const bytes = await window.neko.files.readFile(selection.id, file.id)
+            if (!bytes) {
+              unreadable.push(file.name)
+              continue
+            }
+            appendOne(titleFromFileName(file.name), bytes)
+          } catch {
+            unreadable.push(file.name)
           }
-          accepted.push({ title: titleFromFileName(file.name), bytes })
-        } catch {
-          failed.push(file.name)
         }
+      } finally {
+        // Bütün okumalar tamamlandığında (hata durumlarında da) seçim
+        // kapsamı serbest bırakılır; eski ID'lerle tekrar okuma yapılamaz.
+        await window.neko.files.releaseSelection(selection.id)
       }
 
-      // Kısmi okuma hatası: başarılı dosyalar eklenir, mevcut kuyruk korunur.
-      appendFiles(accepted, [...selection.rejected, ...failed])
+      setSummaryError(buildSummaryError(selection.rejected, unreadable))
     },
-    [appendFiles]
+    [appendOne, buildSummaryError]
   )
 
   const handleOpenFiles = useCallback(async (): Promise<void> => {
@@ -132,7 +145,12 @@ export default function App(): JSX.Element {
     try {
       // Dialog iptali no-op'tir: null döner, kuyruk değişmez, hata üretilmez.
       const selection = await window.neko.files.selectFiles()
-      await addFromSelection(selection)
+      if (!selection) {
+        return
+      }
+      await addChainRef.current
+      addChainRef.current = addFromSelection(selection)
+      await addChainRef.current
     } finally {
       setBusy(false)
     }
@@ -145,7 +163,12 @@ export default function App(): JSX.Element {
     setBusy(true)
     try {
       const selection = await window.neko.files.selectFolder()
-      await addFromSelection(selection)
+      if (!selection) {
+        return
+      }
+      await addChainRef.current
+      addChainRef.current = addFromSelection(selection)
+      await addChainRef.current
     } finally {
       setBusy(false)
     }
@@ -155,15 +178,30 @@ export default function App(): JSX.Element {
     async (event: DragEvent<HTMLElement>): Promise<void> => {
       event.preventDefault()
       setDragActive(false)
-      const result = await collectDroppedFiles(event.dataTransfer)
-      const accepted: AcceptedFileInput[] = []
-      for (const dropped of result.accepted) {
-        const bytes = await readDroppedFile(dropped.file)
-        accepted.push({ title: titleFromFileName(dropped.name), bytes })
+
+      const run = async (): Promise<void> => {
+        const result = await collectDroppedFiles(event.dataTransfer)
+        const unreadable: string[] = []
+
+        // Dosyalar tek tek okunur ve eklenir; bir dosya okunamazsa diğerleri
+        // eklenmeye devam eder ve mevcut kuyruk korunur.
+        for (const dropped of result.accepted) {
+          try {
+            const bytes = await readDroppedFile(dropped.file)
+            appendOne(titleFromFileName(dropped.name), bytes)
+          } catch {
+            unreadable.push(dropped.name)
+          }
+        }
+
+        setSummaryError(buildSummaryError(result.rejected, unreadable))
       }
-      appendFiles(accepted, result.rejected)
+
+      await addChainRef.current
+      addChainRef.current = run()
+      await addChainRef.current
     },
-    [appendFiles]
+    [appendOne, buildSummaryError]
   )
 
   const stepTo = useCallback(
@@ -175,7 +213,7 @@ export default function App(): JSX.Element {
       const wasPlaying = engineState.status === 'playing'
       loadQueueItem(result.nextItem, wasPlaying)
     },
-    [engineState.status, loadQueueItem]
+    [engineState.status, loadQueueItem, setQueue]
   )
 
   const handleNext = useCallback((): void => {
@@ -196,7 +234,7 @@ export default function App(): JSX.Element {
         loadQueueItem(item, wasPlaying)
       }
     },
-    [engineState.status, loadQueueItem]
+    [engineState.status, loadQueueItem, setQueue]
   )
 
   const handleRemoveItem = useCallback(
@@ -216,11 +254,11 @@ export default function App(): JSX.Element {
         loadQueueItem(result.newCurrent, isCurrent ? wasPlaying : false)
       }
     },
-    [engineClear, engineState.status, loadQueueItem, registry]
+    [engineClear, engineState.status, loadQueueItem, registry, setQueue]
   )
 
   // Parça ended olduğunda sıradaki parça varsa otomatik yüklenir ve çalar;
-  // son parçada ended durumunda kalınır.
+  // son parçada ended durumunda kalınır (loop yok).
   useEffect(() => {
     if (engineState.status !== 'ended') {
       return
@@ -230,19 +268,27 @@ export default function App(): JSX.Element {
       setQueue(result.state)
       loadQueueItem(result.nextItem, true)
     }
-  }, [engineState.status, loadQueueItem])
+  }, [engineState.status, loadQueueItem, setQueue])
 
   // Unmount: önce engine temizlenir, sonra kalan tüm object URL'ler
-  // (exactly-once) revoke edilir.
+  // (exactly-once) revoke edilir. Injected engine doğrudan temizlenir;
+  // owned engine hook'un kendi cleanup'ında destroy edilir.
   useEffect(() => {
     return () => {
-      engineClear()
+      if (injectedEngine) {
+        injectedEngine.clear()
+      } else {
+        engineClear()
+      }
       registry.revokeAll()
     }
-  }, [engineClear, registry])
+  }, [engineClear, injectedEngine, registry])
 
   const visibleItems = useMemo(() => filterItems(queue, searchQuery), [queue, searchQuery])
-  const currentTrack = useMemo(() => queue.items.find((item) => item.id === queue.currentId) ?? null, [queue])
+  const currentTrack = useMemo(
+    () => queue.items.find((item) => item.id === queue.currentId) ?? null,
+    [queue]
+  )
   const handleMuteToggle = useCallback(() => {
     engineSetMuted(!engineState.muted)
   }, [engineSetMuted, engineState.muted])
@@ -273,7 +319,7 @@ export default function App(): JSX.Element {
           dragActive={dragActive}
           summaryError={summaryError}
           onQueryChange={setSearchQuery}
-          onSortChange={(sort: SortMode) => setQueue((prev) => sortItems(prev, sort))}
+          onSortChange={(sort: SortMode) => setQueue(sortItems(queueRef.current, sort))}
           onSelectItem={handleSelectItem}
           onRemoveItem={handleRemoveItem}
           onDragOver={(event) => {

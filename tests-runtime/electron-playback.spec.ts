@@ -8,12 +8,53 @@ interface NekoGlobal {
   neko?: { version: string }
 }
 
+interface RendererErrorCollector {
+  pageErrors: string[]
+  consoleErrors: string[]
+}
+
 const SCREENSHOT_DIR = join(import.meta.dirname, '..', 'test-results', 'screenshots')
 
 // ~10.4 saniyelik sentetik sessiz MP3 (400 frame).
 const FIXTURE_FRAMES = 400
 const FIXTURE_A = { name: 'neko-sentetik-bir.mp3', title: 'neko-sentetik-bir' }
 const FIXTURE_B = { name: 'neko-sentetik-iki.mp3', title: 'neko-sentetik-iki' }
+
+function collectRendererErrors(page: Page): RendererErrorCollector {
+  const collector: RendererErrorCollector = {
+    pageErrors: [],
+    consoleErrors: []
+  }
+
+  page.on('pageerror', (error) => {
+    collector.pageErrors.push(String(error))
+  })
+
+  page.on('console', (message) => {
+    if (message.type() === 'error') {
+      collector.consoleErrors.push(message.text())
+    }
+  })
+
+  return collector
+}
+
+function parseTimeToSeconds(text: string): number | null {
+  const match = /^(\d+):(\d{2})$/.exec(text.trim())
+  if (!match) {
+    return null
+  }
+  const minutes = Number(match[1])
+  const seconds = Number(match[2])
+  return minutes * 60 + seconds
+}
+
+async function readTimeLabel(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const labels = Array.from(document.querySelectorAll('.empty-hint'))
+    return labels.map((el) => el.textContent ?? '').find((t) => t.includes('/')) ?? ''
+  })
+}
 
 function readPngSize(path: string): { width: number; height: number } {
   const buffer = readFileSync(path)
@@ -92,6 +133,7 @@ test('sentetik MP3 ile gerçek oynatma, kuyruk ve navigasyon', async () => {
 
   try {
     const page = await app.firstWindow()
+    const errors = collectRendererErrors(page)
 
     const version = await page.evaluate(() => {
       return (window as unknown as NekoGlobal).neko?.version
@@ -106,8 +148,13 @@ test('sentetik MP3 ile gerçek oynatma, kuyruk ve navigasyon', async () => {
     const base64B = toBase64(bytesB)
 
     // İki sentetik MP3 dosyası sürükle-bırak ile kuyruğa eklenir.
+    // Her ekleme sırayla tamamlanır (ardışık drop işlemleri).
     await dropFile(page, FIXTURE_A.name, base64A)
+    await expect(queueItemLocator(page, FIXTURE_A.title)).toBeVisible()
+    await expect(queueItemLocator(page, FIXTURE_A.title)).toHaveAttribute('aria-current', 'true')
+
     await dropFile(page, FIXTURE_B.name, base64B)
+    await expect(queueItemLocator(page, FIXTURE_B.title)).toBeVisible()
 
     // Kuyrukta her iki parça görünür; ilk ekleme current olur.
     await expect(queueItemLocator(page, FIXTURE_A.title)).toBeVisible()
@@ -121,20 +168,13 @@ test('sentetik MP3 ile gerçek oynatma, kuyruk ve navigasyon', async () => {
     // (CSP media-src blob: engellenmiş olsaydı metadata hiç gelmezdi.)
     await expect
       .poll(async () => {
-        const text = await page.evaluate(() => {
-          const labels = Array.from(document.querySelectorAll('.empty-hint'))
-          return labels.map((el) => el.textContent ?? '').find((t) => t.includes('/')) ?? ''
-        })
-        return text
+        return readTimeLabel(page)
       }, { timeout: 15000 })
       // Süre etiketi: currentTime / duration; duration finite ve pozitif.
       .toMatch(/^0:00 \/ 0:(?!00)\d+$/)
 
     // Zaman etiketi formatı: currentTime / duration.
-    const timeBeforePlay = await page.evaluate(() => {
-      const labels = Array.from(document.querySelectorAll('.empty-hint'))
-      return labels.map((el) => el.textContent ?? '').find((text) => text.includes('/')) ?? null
-    })
+    const timeBeforePlay = await readTimeLabel(page)
     expect(timeBeforePlay, 'Süre etiketi bulunamadı').toMatch(/^0:00 \/ 0:(?!00)\d+$/)
 
     // Ses sessize alınır (duyulabilir çıktı doğrulaması kapsam dışı).
@@ -144,13 +184,11 @@ test('sentetik MP3 ile gerçek oynatma, kuyruk ve navigasyon', async () => {
     await page.getByRole('button', { name: 'Oynat' }).click()
     await expect
       .poll(async () => {
-        const text = await page.evaluate(() => {
-          const labels = Array.from(document.querySelectorAll('.empty-hint'))
-          return labels.map((el) => el.textContent ?? '').find((t) => t.includes('/')) ?? ''
-        })
-        return text.split(' / ')[0] ?? ''
+        const text = await readTimeLabel(page)
+        const currentText = text.split(' / ')[0] ?? ''
+        return parseTimeToSeconds(currentText)
       }, { timeout: 15000 })
-      .not.toBe('0:00')
+      .toBeGreaterThan(0)
 
     // Pause çalışır: düğme Duraklat → Oynat'a döner.
     await page.getByRole('button', { name: 'Duraklat' }).click()
@@ -203,6 +241,10 @@ test('sentetik MP3 ile gerçek oynatma, kuyruk ve navigasyon', async () => {
     const pngTall = readPngSize(join(SCREENSHOT_DIR, '1024x768-populated.png'))
     expect(pngTall.width).toBe(1024)
     expect(pngTall.height).toBe(768)
+
+    // Renderer hatası yok (izlenen kapsam: collector kurulumundan itibaren).
+    expect(errors.pageErrors, `pageerror: ${errors.pageErrors.join(' | ')}`).toEqual([])
+    expect(errors.consoleErrors, `console error: ${errors.consoleErrors.join(' | ')}`).toEqual([])
   } finally {
     await app.close()
   }

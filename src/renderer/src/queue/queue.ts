@@ -12,10 +12,16 @@ export interface QueueState {
   items: QueueItem[]
   currentId: string | null
   sort: SortMode
+  /**
+   * Monotonik artan eklenme sayacı. addedAt değerleri items.length'ten değil
+   * bu sayaçtan üretilir; böylece çıkarmalardan sonra da eklenme sırası
+   * korunur.
+   */
+  nextAddedAt: number
 }
 
 export function createQueueState(sort: SortMode = 'added'): QueueState {
-  return { items: [], currentId: null, sort }
+  return { items: [], currentId: null, sort, nextAddedAt: 1 }
 }
 
 function compareTitles(a: QueueItem, b: QueueItem): number {
@@ -43,7 +49,7 @@ export interface AddResult {
 }
 
 export function addItem(state: QueueState, id: string, title: string): AddResult {
-  const item: QueueItem = { id, title, addedAt: state.items.length + 1 }
+  const item: QueueItem = { id, title, addedAt: state.nextAddedAt }
   const items = [...state.items]
   insertSorted(items, item, state.sort)
 
@@ -51,7 +57,8 @@ export function addItem(state: QueueState, id: string, title: string): AddResult
   const next: QueueState = {
     items,
     currentId: firstAdd ? id : state.currentId,
-    sort: state.sort
+    sort: state.sort,
+    nextAddedAt: state.nextAddedAt + 1
   }
   return { state: next, becameCurrent: firstAdd ? item : null }
 }
@@ -70,7 +77,7 @@ export function sortItems(state: QueueState, sort: SortMode): QueueState {
       break
   }
   // Current track ID'si korunur; sıralama oynatma sırasını da değiştirir.
-  return { items, currentId: state.currentId, sort }
+  return { items, currentId: state.currentId, sort, nextAddedAt: state.nextAddedAt }
 }
 
 export function indexOfCurrent(state: QueueState): number {

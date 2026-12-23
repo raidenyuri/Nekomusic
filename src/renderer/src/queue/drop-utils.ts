@@ -1,13 +1,22 @@
 /**
  * Sürükle-bırak verisinden dosyaları toplar. Hem tek dosyalar hem klasörler
  * (DataTransferItem.webkitGetAsEntry ile recursive) desteklenir.
- * Klasör içindeki MP3 dışı dosyalar sessizce atlanır; klasör dışındaki
- * (top-level) MP3 dışı dosyalar reddedilir.
+ *
+ * Köken kuralları:
+ * - Top-level MP3 dosyalar kabul edilir.
+ * - Top-level MP3 dışı dosyalar rejected listesine açıkça girer.
+ * - Klasör içi MP3 dosyalar kabul edilir.
+ * - Klasör içi MP3 dışı dosyalar sessizce atlanır (rejected listesine girmez).
  */
 
 interface DroppedFile {
   name: string
   file: File
+}
+
+interface TrackedFile extends DroppedFile {
+  /** true: kullanıcı tarafından doğrudan düşürülen dosya; false: klasör içi. */
+  topLevel: boolean
 }
 
 function isMp3Name(name: string): boolean {
@@ -31,36 +40,43 @@ function readEntriesAll(directory: FileSystemDirectoryReader): Promise<FileSyste
   })
 }
 
-async function collectFromEntry(entry: FileSystemEntry, files: DroppedFile[]): Promise<void> {
+async function collectFromFileEntry(entry: FileSystemFileEntry, tracked: TrackedFile[]): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    entry.file((file) => {
+      tracked.push({ name: file.name, file, topLevel: false })
+      resolve()
+    }, reject)
+  })
+}
+
+async function collectFromDirectoryEntry(entry: FileSystemDirectoryEntry, tracked: TrackedFile[]): Promise<void> {
+  const reader = entry.createReader()
+  const entries = await readEntriesAll(reader)
+  // Deterministik sıralama.
+  const sorted = [...entries].sort((a, b) => a.name.localeCompare(b.name, 'tr'))
+  for (const child of sorted) {
+    await collectFromEntry(child, tracked)
+  }
+}
+
+async function collectFromEntry(entry: FileSystemEntry, tracked: TrackedFile[]): Promise<void> {
   if (entry.isFile) {
-    const fileEntry = entry as FileSystemFileEntry
-    await new Promise<void>((resolve, reject) => {
-      fileEntry.file((file) => {
-        files.push({ name: file.name, file })
-        resolve()
-      }, reject)
-    })
+    await collectFromFileEntry(entry as FileSystemFileEntry, tracked)
     return
   }
   if (entry.isDirectory) {
-    const reader = (entry as unknown as { createReader: () => FileSystemDirectoryReader }).createReader()
-    const entries = await readEntriesAll(reader)
-    // Deterministik sıralama.
-    const sorted = [...entries].sort((a, b) => a.name.localeCompare(b.name, 'tr'))
-    for (const child of sorted) {
-      await collectFromEntry(child, files)
-    }
+    await collectFromDirectoryEntry(entry as FileSystemDirectoryEntry, tracked)
   }
 }
 
 export interface DropResult {
   accepted: DroppedFile[]
-  /** Top-level (klasör dışı) MP3 dışı dosya adları. */
+  /** Top-level (klasör içi olmayan) MP3 dışı dosya adları. */
   rejected: string[]
 }
 
 export async function collectDroppedFiles(dataTransfer: DataTransfer): Promise<DropResult> {
-  const all: DroppedFile[] = []
+  const tracked: TrackedFile[] = []
   const entries: FileSystemEntry[] = []
 
   if (dataTransfer.items && dataTransfer.items.length > 0) {
@@ -74,24 +90,34 @@ export async function collectDroppedFiles(dataTransfer: DataTransfer): Promise<D
 
   if (entries.length > 0) {
     for (const entry of entries) {
-      await collectFromEntry(entry, all)
+      // Top-level girişlerin kökeni açıkça işaretlenir.
+      if (entry.isFile) {
+        await new Promise<void>((resolve, reject) => {
+          ;(entry as FileSystemFileEntry).file((file) => {
+            tracked.push({ name: file.name, file, topLevel: true })
+            resolve()
+          }, reject)
+        })
+      } else {
+        await collectFromEntry(entry, tracked)
+      }
     }
   } else if (dataTransfer.files) {
+    // Entry API'si yoksa tüm dosyalar top-level kabul edilir.
     for (const file of Array.from(dataTransfer.files)) {
-      all.push({ name: file.name, file })
+      tracked.push({ name: file.name, file, topLevel: true })
     }
   }
 
   const accepted: DroppedFile[] = []
   const rejected: string[] = []
-  for (const dropped of all) {
+  for (const dropped of tracked) {
     if (isMp3Name(dropped.name)) {
-      accepted.push(dropped)
-    } else if (entries.length > 0 && all.length === entries.length) {
-      // Yalnızca top-level dosyalar açıkça reddedilir; klasör içi dosyalar
-      // zaten toplanırken atlanır.
+      accepted.push({ name: dropped.name, file: dropped.file })
+    } else if (dropped.topLevel) {
       rejected.push(dropped.name)
     }
+    // Klasör içi MP3 dışı dosyalar sessizce atlanır.
   }
 
   return { accepted, rejected }

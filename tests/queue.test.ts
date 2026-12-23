@@ -231,3 +231,46 @@ describe('Queue: çıkarma', () => {
     expect(removeItem(queue, 'yok').removed).toBeNull()
   })
 })
+
+describe('Queue: monotonik addedAt (regresyon)', () => {
+  it('çıkarmalardan sonra eklenme sırası bozulmaz', () => {
+    let queue = createQueueState()
+    queue = addItem(queue, 'a', 'A').state
+    queue = addItem(queue, 'b', 'B').state
+    queue = addItem(queue, 'c', 'C').state
+
+    // A ve B çıkarılır; C'nin addedAt değeri 3 olarak kalır.
+    queue = removeItem(queue, 'a').state
+    queue = removeItem(queue, 'b').state
+
+    // D eklenir: addedAt 4 olmalı (items.length + 1 = 2 DEĞİL).
+    queue = addItem(queue, 'd', 'D').state
+
+    // Eklenme sırası: C, D.
+    const sorted = sortItems(queue, 'added')
+    expect(titles(sorted.items)).toEqual(['C', 'D'])
+    expect(sorted.items[0]?.addedAt).toBe(3)
+    expect(sorted.items[1]?.addedAt).toBe(4)
+  })
+
+  it('sıralama sonrası önceki/sonraki davranışı doğru sırada ilerler', () => {
+    let queue = createQueueState()
+    queue = addItem(queue, 'a', 'A').state
+    queue = addItem(queue, 'b', 'B').state
+    queue = removeItem(queue, 'a').state
+    queue = addItem(queue, 'c', 'C').state // B'den sonra, addedAt 3
+
+    queue = sortItems(queue, 'added')
+    expect(titles(queue.items)).toEqual(['B', 'C'])
+
+    // B current (tek parça kalmıştı); next C olmalı.
+    expect(canGoNext(queue)).toBe(true)
+    const next = nextTrack(queue)
+    expect(next.nextItem?.id).toBe('c')
+
+    const afterNext = next.state
+    expect(canGoNext(afterNext)).toBe(false)
+    const prev = previousTrack(afterNext)
+    expect(prev.nextItem?.id).toBe('b')
+  })
+})

@@ -15,6 +15,8 @@ export interface NekoFilesApi {
   selectFiles: () => Promise<NekoFileSelection | null>
   selectFolder: () => Promise<NekoFileSelection | null>
   readFile: (selectionId: string, fileId: string) => Promise<Uint8Array | null>
+  /** Seçim kapsamını serbest bırakır; sonrasında eski ID'lerle okuma yapılamaz. */
+  releaseSelection: (selectionId: string) => Promise<boolean>
 }
 
 declare global {

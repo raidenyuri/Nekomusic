@@ -51,15 +51,17 @@ Proje, Electron'un üç süreç katmanına ayrılır:
 
 ```
 src/
-├── main/       # Electron main süreci: pencere yönetimi, güvenlik politikaları
-├── preload/    # contextBridge ile renderer'a güvenli, minimal API köprüsü
+├── main/       # Electron main süreci: pencere yönetimi, güvenlik politikaları,
+│               #   native dosya/klasör dialog'ları ve scoped seçim registry'si
+├── preload/    # contextBridge ile renderer'a güvenli, minimal files API köprüsü
 └── renderer/   # React arayüzü (Vite ile derlenir)
     └── src/playback/  # Oynatma motoru: engine, HTML audio adapter, React hook
+        └── src/queue/ # Kuyruk mantığı, object URL registry, sürükle-bırak
 ```
 
-- **main**: Pencere oluşturma ve uygulama yaşam döngüsü. Güvenlik varsayılanları: `nodeIntegration: false`, `contextIsolation: true`, `sandbox: true`, `webSecurity` açık. Yeni pencere açma ve uygulama dışına navigasyon varsayılan olarak engellenir. Production içeriği için `index.html` içinde bir Content Security Policy tanımlıdır.
-- **preload**: Şu an yalnızca minimal bir sürüm bilgisi expose eder; dosya sistemi veya kabuk komutu erişimi yoktur. İleride dosya seçici ve medya API'leri buradan güvenli şekilde eklenecektir.
-- **renderer**: React bileşenleri. Yalnızca preload üzerinden expose edilen API'ye erişebilir.
+- **main**: Pencere oluşturma ve uygulama yaşam döngüsü. Güvenlik varsayılanları: `nodeIntegration: false`, `contextIsolation: true`, `sandbox: true`, `webSecurity` açık. Yeni pencere açma ve uygulama dışına navigasyon varsayılan olarak engellenir. Production içeriği için `index.html` içinde bir Content Security Policy tanımlıdır. Ayrıca native dosya/klasör dialog'larını açar, recursive klasör taraması yapar ve seçim başına allowlist'li bir kayıt tutar; renderer yalnızca seçilmiş dosyaların byte'larını `selectionId + fileId` ile okuyabilir ve seçim bittiğinde release eder (`src/main/files.ts`).
+- **preload**: `window.neko` üzerinden minimal ve typed API expose eder: `version` ve `files` (`selectFiles`, `selectFolder`, `readFile`, `releaseSelection`). Dosya sistemi path'i, kabuk komutu veya doğrudan `ipcRenderer` erişimi yoktur.
+- **renderer**: React bileşenleri. Yalnızca preload üzerinden expose edilen API'ye erişebilir. Medya kaynağı Blob/object URL'dir ve kuyruk girdilerine ait URL'ler exactly-once revoke edilir.
 
 ## CI
 
