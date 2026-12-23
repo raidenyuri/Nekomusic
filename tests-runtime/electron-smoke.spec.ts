@@ -224,7 +224,7 @@ test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async 
     await expect(page.getByRole('heading', { level: 2, name: 'Şimdi Çalınan' })).toBeVisible()
     await expect(page.getByRole('heading', { level: 2, name: 'Çalma Kuyruğu' })).toBeVisible()
     await expect(page.getByText('Çalan şarkı yok')).toBeVisible()
-    await expect(page.getByText('Henüz şarkı eklenmedi.')).toBeVisible()
+    await expect(page.getByText('Müziklerini buraya bırak')).toBeVisible()
 
     const version = await page.evaluate(() => {
       return (window as unknown as NekoGlobal).neko?.version

@@ -25,7 +25,7 @@ describe('NowPlayingPanel (controlled)', () => {
     render(<NowPlayingPanel />)
 
     expect(screen.getByText('Çalan şarkı yok')).toBeDefined()
-    expect(screen.getByText(/Henüz hiçbir şarkı seçilmedi/)).toBeDefined()
+    expect(screen.getByText(/Dosya aç, klasör seç veya MP3 dosyalarını/)).toBeDefined()
     expect((screen.getByRole('button', { name: 'Oynat' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByLabelText('Şarkı ilerlemesi') as HTMLInputElement).disabled).toBe(true)
     expect((screen.getByLabelText('Ses düzeyi') as HTMLInputElement).disabled).toBe(true)
@@ -45,7 +45,9 @@ describe('NowPlayingPanel (controlled)', () => {
     )
 
     expect(screen.getByRole('heading', { level: 3, name: 'Test Parçası' })).toBeDefined()
-    expect(screen.getByText('0:30 / 2:00')).toBeDefined()
+    expect(screen.getByText('0:30')).toBeDefined()
+    expect(screen.getByText('2:00')).toBeDefined()
+    expect(screen.getByText('Hazır')).toBeDefined()
     expect((screen.getByRole('button', { name: 'Oynat' }) as HTMLButtonElement).disabled).toBe(false)
     expect((screen.getByLabelText('Şarkı ilerlemesi') as HTMLInputElement).disabled).toBe(false)
     expect((screen.getByLabelText('Ses düzeyi') as HTMLInputElement).value).toBe('70')
@@ -179,7 +181,7 @@ describe('NowPlayingPanel (controlled)', () => {
     )
 
     expect((screen.getByLabelText('Şarkı ilerlemesi') as HTMLInputElement).disabled).toBe(true)
-    expect(screen.getByText('0:00 / 0:00')).toBeDefined()
+    expect(screen.getAllByText('0:00')).toHaveLength(2)
 
     rerender(
       <NowPlayingPanel
@@ -191,6 +193,6 @@ describe('NowPlayingPanel (controlled)', () => {
       />
     )
     expect((screen.getByLabelText('Şarkı ilerlemesi') as HTMLInputElement).disabled).toBe(true)
-    expect(screen.getByText('0:00 / 0:00')).toBeDefined()
+    expect(screen.getAllByText('0:00')).toHaveLength(2)
   })
 })

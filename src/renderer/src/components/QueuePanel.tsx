@@ -1,6 +1,35 @@
 import type { DragEvent, JSX } from 'react'
 import type { QueueItem, SortMode } from '../queue/queue'
 
+function SearchIcon(): JSX.Element {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-4-4" />
+    </svg>
+  )
+}
+
+function ImportIcon(): JSX.Element {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 3v12" />
+      <path d="m7 10 5 5 5-5" />
+      <path d="M5 21h14" />
+    </svg>
+  )
+}
+
+function MusicNoteIcon(): JSX.Element {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9 18V5l12-2v13" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="18" cy="16" r="3" />
+    </svg>
+  )
+}
+
 export interface QueuePanelProps {
   items: QueueItem[]
   totalItems: number
@@ -46,22 +75,28 @@ export default function QueuePanel({
       onDragLeave={onDragLeave}
       onDrop={onDrop}
     >
-      <h2 className="panel-heading" id="queue-heading">
-        Çalma Kuyruğu
-      </h2>
+      <div className="queue-heading-row">
+        <h2 className="panel-heading" id="queue-heading">
+          Çalma Kuyruğu
+        </h2>
+        <span className="queue-count">{totalItems} şarkı</span>
+      </div>
 
       <div className="queue-controls">
-        <input
-          type="search"
-          className="queue-search"
-          placeholder="Kuyrukta ara…"
-          value={query}
-          aria-label="Kuyrukta ara"
-          title="Kuyrukta arama (yalnızca görünümü filtreler)"
-          onChange={(event) => {
-            onQueryChange(event.target.value)
-          }}
-        />
+        <div className="queue-search-wrap">
+          <SearchIcon />
+          <input
+            type="search"
+            className="queue-search"
+            placeholder="Şarkı adına göre ara…"
+            value={query}
+            aria-label="Kuyrukta ara"
+            title="Kuyrukta arama (yalnızca görünümü filtreler)"
+            onChange={(event) => {
+              onQueryChange(event.target.value)
+            }}
+          />
+        </div>
         <label className="sort-label" htmlFor="queue-sort">
           Sıralama
         </label>
@@ -89,12 +124,20 @@ export default function QueuePanel({
 
       {!hasAnyItems ? (
         <div className="queue-empty">
-          <p className="empty-hint">Henüz şarkı eklenmedi.</p>
-          <p className="empty-hint">MP3 dosyalarını veya bir klasörü buraya sürükleyip bırakabilirsin; Dosya Aç ve Klasör Aç da kullanılabilir.</p>
+          <span className="queue-empty-icon">
+            <ImportIcon />
+          </span>
+          <h3 className="queue-empty-title">Müziklerini buraya bırak</h3>
+          <p className="empty-hint">MP3 dosyalarını veya bir klasörü buraya sürükleyip bırakabilirsin.</p>
+          <p className="queue-empty-hint">Üstteki Dosya Aç ve Klasör Aç düğmelerini de kullanabilirsin.</p>
         </div>
       ) : items.length === 0 ? (
-        <div className="queue-empty">
-          <p className="empty-hint">Aramaya uygun şarkı yok.</p>
+        <div className="queue-empty queue-empty--search">
+          <span className="queue-empty-icon">
+            <SearchIcon />
+          </span>
+          <h3 className="queue-empty-title">Aramaya uygun şarkı yok.</h3>
+          <p className="empty-hint">Farklı bir şarkı adı deneyebilirsin.</p>
         </div>
       ) : (
         <ul className="queue-list" aria-label="Kuyruktaki şarkılar">
@@ -102,6 +145,9 @@ export default function QueuePanel({
             const isCurrent = item.id === currentId
             return (
               <li key={item.id} className={isCurrent ? 'queue-item queue-item--current' : 'queue-item'}>
+                <span className="queue-item-marker" aria-hidden="true">
+                  <MusicNoteIcon />
+                </span>
                 <button
                   type="button"
                   className="queue-item-title"
