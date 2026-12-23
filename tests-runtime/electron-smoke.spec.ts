@@ -68,11 +68,15 @@ async function setContentSize(app: ElectronApplication, page: Page, size: Conten
     win.setContentSize(s.width, s.height)
   }, size)
 
-  // Düzen oturana kadar gerçek viewport boyutunu bekley (sabit uyku yok).
+  // Electron sayfalarında page.viewportSize() tanımsızdır; gerçek içerik
+  // boyutu Electron'un getContentSize() API'sinden okunur ve düzen
+  // oturana kadar beklenir (sabit uyku yok).
   await expect
     .poll(async () => {
-      const viewport = page.viewportSize()
-      return `${viewport?.width}x${viewport?.height}`
+      return windowHandle.evaluate((win: { getContentSize(): [number, number] }) => {
+        const [w, h] = win.getContentSize()
+        return `${w}x${h}`
+      })
     })
     .toBe(`${size.width}x${size.height}`)
 }
