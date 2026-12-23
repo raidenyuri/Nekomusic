@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '@renderer/App'
+import type { Playlist } from '@renderer/playlists/playlists'
 import type { PlaybackEngine } from '@renderer/playback/engine'
 import { createPlaybackEngine, type AudioAdapter } from '@renderer/playback/engine'
 import type { NekoFileSelection, NekoFilesApi } from '@renderer/env'
@@ -794,6 +795,97 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
     await waitForQueueItem('ahmet')
     expect(screen.getByRole('button', { name: 'ahmet parçasını favorilerden çıkar' })).toBeDefined()
+  })
+
+  it('çalma listesi içerik kimliğiyle kalıcı olur; filtre current parçayı değiştirmez', async () => {
+    installNeko({
+      selectFiles: async () => fakeSelection([
+        { id: 'file-ahmet', name: 'ahmet.mp3' },
+        { id: 'file-burak', name: 'burak.mp3' }
+      ])
+    })
+    const first = render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
+    await waitForQueueItem('ahmet')
+    await waitForQueueItem('burak')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yeni Liste' }))
+    fireEvent.change(screen.getByLabelText('Çalma listesi adı'), { target: { value: '  Akşam   sürüşü  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Oluştur' }))
+    const created = JSON.parse(window.localStorage.getItem('nekomusic.playlists.v1') ?? '[]') as Playlist[]
+    expect(created).toHaveLength(1)
+    expect(created[0]?.name).toBe('Akşam sürüşü')
+    const playlistId = created[0]?.id
+    expect(playlistId).toBeTruthy()
+    expect((screen.getByLabelText('Çalma listesi') as HTMLSelectElement).value).toBe(playlistId)
+
+    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını Akşam sürüşü listesine ekle' }))
+    const withTrack = JSON.parse(window.localStorage.getItem('nekomusic.playlists.v1') ?? '[]') as Playlist[]
+    expect(withTrack[0]?.tracks).toHaveLength(1)
+    expect(withTrack[0]?.tracks[0]?.libraryId).toMatch(/^[a-f0-9]{64}$/)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Listeyi Filtrele' }))
+    expect(queueItem('ahmet').getAttribute('aria-current')).toBe('true')
+    expect(within(queueList()).queryByText('burak')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Liste Filtresini Kapat' }))
+    first.unmount()
+
+    // Yeni App ve yeni geçici kuyruk ID'leri: liste kaydı ve üyelik korunur.
+    render(<App />)
+    fireEvent.change(screen.getByLabelText('Çalma listesi'), { target: { value: playlistId } })
+    fireEvent.click(screen.getByRole('button', { name: 'Listeyi Filtrele' }))
+    expect(screen.getByText('Kayıtlı çalma listen burada')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Liste Filtresini Kapat' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
+    await waitForQueueItem('ahmet')
+    await waitForQueueItem('burak')
+    expect(screen.getByRole('button', { name: 'ahmet parçasını Akşam sürüşü listesinden çıkar' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'burak parçasını Akşam sürüşü listesine ekle' })).toBeDefined()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Listeyi Filtrele' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını Akşam sürüşü listesinden çıkar' }))
+    const afterRemove = JSON.parse(window.localStorage.getItem('nekomusic.playlists.v1') ?? '[]') as Playlist[]
+    expect(afterRemove[0]?.tracks).toEqual([])
+    expect(screen.getByRole('heading', { level: 3, name: 'ahmet' })).toBeDefined()
+    expect(screen.getByText('2 şarkı')).toBeDefined()
+  })
+
+  it('şarkıyı kuyruktan çıkarmak çalma listesi üyeliğini silmez', async () => {
+    installNeko({ selectFiles: async () => fakeSelection([{ id: 'file-ahmet', name: 'ahmet.mp3' }]) })
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
+    await waitForQueueItem('ahmet')
+    fireEvent.click(screen.getByRole('button', { name: 'Yeni Liste' }))
+    fireEvent.change(screen.getByLabelText('Çalma listesi adı'), { target: { value: 'Kalacak' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Oluştur' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını Kalacak listesine ekle' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını çıkar' }))
+
+    const stored = JSON.parse(window.localStorage.getItem('nekomusic.playlists.v1') ?? '[]') as Playlist[]
+    expect(stored[0]?.tracks).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
+    await waitForQueueItem('ahmet')
+    expect(screen.getByRole('button', { name: 'ahmet parçasını Kalacak listesinden çıkar' })).toBeDefined()
+  })
+
+  it('çalma listesini yeniden adlandırma ve onaylı silme depolamayı günceller', () => {
+    installNeko()
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Yeni Liste' }))
+    fireEvent.change(screen.getByLabelText('Çalma listesi adı'), { target: { value: 'Eski ad' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Oluştur' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Adı Değiştir' }))
+    fireEvent.change(screen.getByLabelText('Çalma listesi adı'), { target: { value: 'Yeni ad' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Adı Kaydet' }))
+    const renamed = JSON.parse(window.localStorage.getItem('nekomusic.playlists.v1') ?? '[]') as Playlist[]
+    expect(renamed[0]?.name).toBe('Yeni ad')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Listeyi Sil' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Silmeyi Onayla' }))
+    expect(JSON.parse(window.localStorage.getItem('nekomusic.playlists.v1') ?? '[]')).toEqual([])
+    expect((screen.getByLabelText('Çalma listesi') as HTMLSelectElement).value).toBe('')
   })
 
   it('window.neko.version stage-4 olur', () => {
