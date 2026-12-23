@@ -722,6 +722,69 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     await waitForQueueItem('klasor')
   })
 
+  it('favoriler içerik kimliğiyle kalıcı olur; filtre ve Now Playing toggle çalışır', async () => {
+    installNeko({
+      selectFiles: async () => fakeSelection([
+        { id: 'file-ahmet', name: 'ahmet.mp3' },
+        { id: 'file-burak', name: 'burak.mp3' }
+      ])
+    })
+    const first = render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
+    await waitForQueueItem('ahmet')
+    await waitForQueueItem('burak')
+    await waitFor(() => {
+      expect((screen.getByRole('button', { name: 'Dosya Aç' }) as HTMLButtonElement).disabled).toBe(false)
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını favorilere ekle' }))
+    expect(screen.getByRole('button', { name: 'ahmet parçasını favorilerden çıkar' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Favorilerden çıkar' })).toBeDefined()
+    expect(JSON.parse(window.localStorage.getItem('nekomusic.favorites.v1') ?? '[]')).toHaveLength(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Favorileri göster' }))
+    expect(queueItem('ahmet')).toBeDefined()
+    expect(within(queueList()).queryByText('burak')).toBeNull()
+    expect(queueItem('ahmet').getAttribute('aria-current')).toBe('true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tüm kuyruğu göster' }))
+    expect(queueItem('burak')).toBeDefined()
+    first.unmount()
+
+    // Yeni App ve yeni geçici kuyruk ID'leri: favori içerik hash'i ile geri gelmeli.
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
+    await waitForQueueItem('ahmet')
+    await waitForQueueItem('burak')
+    expect(screen.getByRole('button', { name: 'ahmet parçasını favorilerden çıkar' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'burak parçasını favorilere ekle' })).toBeDefined()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Favorilerden çıkar' }))
+    expect(screen.getByRole('button', { name: 'ahmet parçasını favorilere ekle' })).toBeDefined()
+    expect(JSON.parse(window.localStorage.getItem('nekomusic.favorites.v1') ?? '[]')).toHaveLength(0)
+  })
+
+  it('şarkıyı kuyruktan çıkarmak favori kaydını silmez', async () => {
+    installNeko({
+      selectFiles: async () => fakeSelection([{ id: 'file-ahmet', name: 'ahmet.mp3' }])
+    })
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
+    await waitForQueueItem('ahmet')
+    await waitFor(() => {
+      expect((screen.getByRole('button', { name: 'Dosya Aç' }) as HTMLButtonElement).disabled).toBe(false)
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını favorilere ekle' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını çıkar' }))
+    expect(screen.getByText('Müziklerini buraya bırak')).toBeDefined()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
+    await waitForQueueItem('ahmet')
+    expect(screen.getByRole('button', { name: 'ahmet parçasını favorilerden çıkar' })).toBeDefined()
+  })
+
   it('window.neko.version stage-4 olur', () => {
     installNeko()
     render(<App />)

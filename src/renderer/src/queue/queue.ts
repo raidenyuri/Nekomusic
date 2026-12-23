@@ -5,6 +5,8 @@ export interface QueueItem {
   id: string
   /** Gösterilecek başlık (genellikle uzantısız dosya adı). */
   title: string
+  /** Dosya içeriğinden türetilen kalıcı kimlik; favoriler ve sonraki kütüphane özellikleri bunu kullanır. */
+  libraryId?: string
   addedAt: number
 }
 
@@ -48,8 +50,13 @@ export interface AddResult {
   becameCurrent: QueueItem | null
 }
 
-export function addItem(state: QueueState, id: string, title: string): AddResult {
-  const item: QueueItem = { id, title, addedAt: state.nextAddedAt }
+export function addItem(state: QueueState, id: string, title: string, libraryId?: string): AddResult {
+  const item: QueueItem = {
+    id,
+    title,
+    addedAt: state.nextAddedAt,
+    ...(libraryId ? { libraryId } : {})
+  }
   const items = [...state.items]
   insertSorted(items, item, state.sort)
 
