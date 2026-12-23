@@ -15,51 +15,87 @@ interface ContentSize {
 interface RendererErrorCollector {
   pageErrors: string[]
   consoleErrors: string[]
+  attachedPageCount: number
+  attach(page: Page): void
 }
 
-interface PanelBoxes {
+interface PanelLayout {
   nowPlaying: { x: number; y: number; width: number; height: number } | null
   queue: { x: number; y: number; width: number; height: number } | null
   gridColumns: number
-  viewportWidth: number
 }
 
 const SCREENSHOT_DIR = join(import.meta.dirname, '..', 'test-results', 'screenshots')
 
 function createRendererErrorCollector(app: ElectronApplication): RendererErrorCollector {
+  const attachedPages = new WeakSet<Page>()
+
   const collector: RendererErrorCollector = {
     pageErrors: [],
-    consoleErrors: []
+    consoleErrors: [],
+    attachedPageCount: 0,
+    attach(page: Page): void {
+      if (attachedPages.has(page)) {
+        return
+      }
+      attachedPages.add(page)
+      collector.attachedPageCount += 1
+
+      page.on('pageerror', (error) => {
+        collector.pageErrors.push(String(error))
+      })
+      page.on('console', (message) => {
+        if (message.type() === 'error') {
+          collector.consoleErrors.push(message.text())
+        }
+      })
+    }
   }
 
-  // Dinleyiciler pencere oluşturulduğu anda takılır; ilk yükleme
-  // sırasındaki hataları da yakalamak için launch sonrası hemen kurulur.
-  // Not: _electron.launch ile pencere zaten açılmışsa bu dinleyiciler o
-  // andan sonraki hataları kapsar; "sıfır hata" iddiası bu kapsamdadadır.
+  // Yeni pencere oluştuğunda dinleyiciler hemen bağlanır.
   app.on('window', (win: Page) => {
-    win.on('pageerror', (error) => {
-      collector.pageErrors.push(String(error))
-    })
-    win.on('console', (message) => {
-      if (message.type() === 'error') {
-        collector.consoleErrors.push(message.text())
-      }
-    })
+    collector.attach(win)
   })
 
   return collector
 }
 
+interface OverflowMetrics {
+  scrollWidth: number
+  clientWidth: number
+}
+
 async function assertNoHorizontalOverflow(page: Page): Promise<void> {
   const overflow = await page.evaluate(() => {
+    const measure = (el: Element | null): OverflowMetrics | null =>
+      el ? { scrollWidth: el.scrollWidth, clientWidth: el.clientWidth } : null
+
+    const nowPlaying = document.querySelector('[aria-labelledby="now-playing-heading"]')
+    const queue = document.querySelector('[aria-labelledby="queue-heading"]')
+
     return {
-      scrollWidth: document.documentElement.scrollWidth,
-      clientWidth: document.documentElement.clientWidth,
-      bodyScrollWidth: document.body.scrollWidth
+      documentElement: measure(document.documentElement),
+      body: measure(document.body),
+      content: measure(document.querySelector('.content')),
+      nowPlaying: measure(nowPlaying),
+      queue: measure(queue)
     }
   })
-  expect(overflow.scrollWidth, `scrollWidth (${overflow.scrollWidth}) > clientWidth (${overflow.clientWidth})`).toBeLessThanOrEqual(overflow.clientWidth)
-  expect(overflow.bodyScrollWidth).toBeLessThanOrEqual(overflow.clientWidth)
+
+  const targets: [string, OverflowMetrics | null][] = [
+    ['documentElement', overflow.documentElement],
+    ['body', overflow.body],
+    ['.content', overflow.content],
+    ['Şimdi Çalınan paneli', overflow.nowPlaying],
+    ['Çalma Kuyruğu paneli', overflow.queue]
+  ]
+
+  for (const [name, metrics] of targets) {
+    if (!metrics) {
+      throw new Error(`${name} için taşma ölçümü alınamadı`)
+    }
+    expect(metrics.scrollWidth, `${name}: scrollWidth (${metrics.scrollWidth}) > clientWidth (${metrics.clientWidth})`).toBeLessThanOrEqual(metrics.clientWidth)
+  }
 }
 
 async function setContentSize(app: ElectronApplication, page: Page, size: ContentSize): Promise<void> {
@@ -68,9 +104,11 @@ async function setContentSize(app: ElectronApplication, page: Page, size: Conten
     win.setContentSize(s.width, s.height)
   }, size)
 
-  // Electron sayfalarında page.viewportSize() tanımsızdır; gerçek içerik
-  // boyutu Electron'un getContentSize() API'sinden okunur ve düzen
-  // oturana kadar beklenir (sabit uyku yok).
+  // Playwright 1.66.1'de viewportSize(): Size | null döndürür; Electron
+  // launch noDefaultViewport: true ile çalıştığından bu değer Electron
+  // sayfalarında null'dır. Bu yüzden gerçek içerik boyutu iki kaynaktan
+  // doğrulanır: Electron'un getContentSize() API'si ve renderer'ın
+  // window.innerWidth/innerHeight değerleri.
   await expect
     .poll(async () => {
       return windowHandle.evaluate((win: { getContentSize(): [number, number] }) => {
@@ -79,9 +117,17 @@ async function setContentSize(app: ElectronApplication, page: Page, size: Conten
       })
     })
     .toBe(`${size.width}x${size.height}`)
+
+  await expect
+    .poll(async () => {
+      return page.evaluate(() => {
+        return `${window.innerWidth}x${window.innerHeight}`
+      })
+    })
+    .toBe(`${size.width}x${size.height}`)
 }
 
-async function readPanelLayout(page: Page): Promise<PanelBoxes> {
+async function readPanelLayout(page: Page): Promise<PanelLayout> {
   return page.evaluate(() => {
     const nowPlaying = document.querySelector('[aria-labelledby="now-playing-heading"]')
     const queue = document.querySelector('[aria-labelledby="queue-heading"]')
@@ -98,8 +144,7 @@ async function readPanelLayout(page: Page): Promise<PanelBoxes> {
     return {
       nowPlaying: box(nowPlaying),
       queue: box(queue),
-      gridColumns: columns,
-      viewportWidth: document.documentElement.clientWidth
+      gridColumns: columns
     }
   })
 }
@@ -112,20 +157,31 @@ function readPngSize(path: string): { width: number; height: number } {
   }
 }
 
-async function captureViewportScreenshot(
-  page: Page,
-  fileName: string,
-  expectedCss: ContentSize
-): Promise<void> {
+async function captureViewportScreenshot(page: Page, fileName: string, expectedCss: ContentSize): Promise<void> {
   const path = join(SCREENSHOT_DIR, fileName)
-  await page.screenshot({ path })
+  // scale: 'css' ile CSS piksel boyutu korunur.
+  await page.screenshot({ path, scale: 'css' })
 
-  const devicePixelRatio = await page.evaluate(() => window.devicePixelRatio)
   const png = readPngSize(path)
-  const expectedWidth = Math.round(expectedCss.width * devicePixelRatio)
-  const expectedHeight = Math.round(expectedCss.height * devicePixelRatio)
-  expect(png.width, `${fileName} genişliği`).toBe(expectedWidth)
-  expect(png.height, `${fileName} yüksekliği`).toBe(expectedHeight)
+  expect(png.width, `${fileName} genişliği`).toBe(expectedCss.width)
+  expect(png.height, `${fileName} yüksekliği`).toBe(expectedCss.height)
+}
+
+async function capturePanelScreenshot(page: Page, regionName: string, fileName: string): Promise<void> {
+  const locator = page.getByRole('region', { name: regionName })
+  const boundingBox = await locator.boundingBox()
+  if (!boundingBox) {
+    throw new Error(`${regionName} paneli için boundingBox alınamadı`)
+  }
+
+  const path = join(SCREENSHOT_DIR, fileName)
+  await locator.screenshot({ path })
+
+  const png = readPngSize(path)
+  expect(png.width, `${fileName} genişliği`).toBeLessThanOrEqual(boundingBox.width + 2)
+  expect(png.width).toBeGreaterThanOrEqual(boundingBox.width - 2)
+  expect(png.height, `${fileName} yüksekliği`).toBeLessThanOrEqual(boundingBox.height + 2)
+  expect(png.height).toBeGreaterThanOrEqual(boundingBox.height - 2)
 }
 
 test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async () => {
@@ -136,6 +192,10 @@ test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async 
   try {
     const errors = createRendererErrorCollector(app)
     const page = await app.firstWindow()
+    // firstWindow() mevcut page'i yeni bir 'window' event'i tetiklemeden
+    // döndürmüş olabilir; dinleyicilerin bağlı olduğundan emin olunur.
+    errors.attach(page)
+    expect(errors.attachedPageCount).toBeGreaterThanOrEqual(1)
 
     await expect(page.getByRole('heading', { level: 1, name: 'NekoMusic' })).toBeVisible()
     await expect(page.getByRole('heading', { level: 2, name: 'Şimdi Çalınan' })).toBeVisible()
@@ -180,8 +240,10 @@ test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async 
 
     // Tek sütunda kuyruk paneli görünür alanın dışında kalabileceği için
     // görsel inceleme amacıyla her iki panelin ayrı screenshot'u da alınır.
-    await page.getByRole('region', { name: 'Şimdi Çalınan' }).screenshot({ path: join(SCREENSHOT_DIR, '1024x768-now-playing-panel.png') })
-    await page.getByRole('region', { name: 'Çalma Kuyruğu' }).screenshot({ path: join(SCREENSHOT_DIR, '1024x768-queue-panel.png') })
+    // Dosya adlarındaki 1024x768 ifadesi viewport bağlamını belirtir;
+    // PNG'nin kendi piksel boyutu panelin boundingBox'udur.
+    await capturePanelScreenshot(page, 'Şimdi Çalınan', '1024x768-now-playing-panel.png')
+    await capturePanelScreenshot(page, 'Çalma Kuyruğu', '1024x768-queue-panel.png')
 
     expect(errors.pageErrors, `pageerror: ${errors.pageErrors.join(' | ')}`).toEqual([])
     expect(errors.consoleErrors, `console error: ${errors.consoleErrors.join(' | ')}`).toEqual([])
