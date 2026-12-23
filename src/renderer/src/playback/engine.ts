@@ -51,13 +51,21 @@ export type AudioAdapterFactory = () => AudioAdapter
 
 export interface PlaybackEngine {
   readonly state: PlaybackState
-  load(track: Track): void
+  load(track: Track, options?: { autoplay?: boolean }): void
   play(): void
   pause(): void
   togglePlay(): void
   seek(seconds: number): void
   setVolume(value: number): void
   setMuted(muted: boolean): void
+  /**
+   * Non-destructive sıfırlama: aktif adapter'ın listener'ları kaldırılır,
+   * generation artırılır, adapter pause + reset edilir, state track:null /
+   * status:idle olur (volume ve muted korunur), aboneler bilgilendirilir.
+   * Engine destroy edilmez; sonraki load çağrıları çalışmaya devam eder.
+   * Tekrar çağrıldığında güvenlidir.
+   */
+  clear(): void
   destroy(): void
   subscribe(listener: (state: PlaybackState) => void): () => void
 }
@@ -126,6 +134,11 @@ export function createPlaybackEngine(createAdapter: AudioAdapterFactory): Playba
   let state: PlaybackState = { ...IDLE_PLAYBACK_STATE }
   const listeners = new Set<(state: PlaybackState) => void>()
 
+  // load(..., { autoplay: true }) çağrısında metadata hazır olduğunda
+  // gerçek play() tetiklenir. Loading sırasında play sessizce yoksayılır;
+  // autoplay, ready olduktan sonra gerçek oynatma ile uygulanır.
+  let pendingAutoplay = false
+
   // Her load çağrısı yeni bir adapter/element ve yeni bir generation üretir.
   // Olay işleyicileri kendi generation'ına bağlıdır: eski track'in elementinden
   // gelen gecikmiş olaylar ve eski play() rejection'ları yeni state'i
@@ -151,11 +164,35 @@ export function createPlaybackEngine(createAdapter: AudioAdapterFactory): Playba
     boundHandler = null
   }
 
+  function startPlayback(playGeneration: number): void {
+    adapter
+      ?.play()
+      .then(() => {
+        // Oynatma başarılı; state 'play' olayı ile 'playing' olur.
+      })
+      .catch(() => {
+        // Gecikmiş rejection: bu play çağrısı eski bir generation'a aitse
+        // (bu arada başka track yüklenmişse) error state'i bozulmaz.
+        // Rejection nedeni ne olursa olsun genel Türkçe mesaj kullanılır.
+        if (destroyed || playGeneration !== generation) {
+          return
+        }
+        setState({
+          status: 'error',
+          error: PLAY_ERROR
+        })
+      })
+  }
+
   function processEvent(event: Event): void {
     switch (event.type) {
       case 'loadedmetadata':
         if (state.status === 'loading') {
           setState({ status: 'ready', duration: normalizeMetric(adapter?.duration ?? 0) })
+          if (pendingAutoplay) {
+            pendingAutoplay = false
+            startPlayback(generation)
+          }
         }
         break
       case 'durationchange':
@@ -189,10 +226,12 @@ export function createPlaybackEngine(createAdapter: AudioAdapterFactory): Playba
       return state
     },
 
-    load(track: Track): void {
+    load(track: Track, options?: { autoplay?: boolean }): void {
       if (destroyed) {
         return
       }
+
+      pendingAutoplay = options?.autoplay === true
 
       // Eski adapter referansı kaybolmadan önce durdurulur: listener'lar
       // kaldırılır, generation artırılır (eski olaylar geçersizleşir),
@@ -240,6 +279,10 @@ export function createPlaybackEngine(createAdapter: AudioAdapterFactory): Playba
       // (ör. Infinity → 0; seek yine de uygulanamaz).
       if (adapter.duration > 0 && state.status === 'loading') {
         setState({ status: 'ready', duration: normalizeMetric(adapter.duration) })
+        if (pendingAutoplay) {
+          pendingAutoplay = false
+          startPlayback(generation)
+        }
       }
     },
 
@@ -251,18 +294,7 @@ export function createPlaybackEngine(createAdapter: AudioAdapterFactory): Playba
         return
       }
       const playGeneration = generation
-      adapter.play().catch(() => {
-        // Gecikmiş rejection: bu play çağrısı eski bir generation'a aitse
-        // (bu arada başka track yüklenmişse) error state'i bozulmaz.
-        // Rejection nedeni ne olursa olsun genel Türkçe mesaj kullanılır.
-        if (destroyed || playGeneration !== generation) {
-          return
-        }
-        setState({
-          status: 'error',
-          error: PLAY_ERROR
-        })
-      })
+      startPlayback(playGeneration)
     },
 
     pause(): void {
@@ -316,6 +348,29 @@ export function createPlaybackEngine(createAdapter: AudioAdapterFactory): Playba
         adapter.muted = muted
       }
       setState({ muted })
+    },
+
+    clear(): void {
+      if (destroyed) {
+        return
+      }
+      // Non-destructive sıfırlama; tekrar çağrıldığında güvenlidir.
+      detachAdapterListeners()
+      generation += 1
+      pendingAutoplay = false
+      if (adapter) {
+        adapter.pause()
+        adapter.reset()
+        adapter = null
+      }
+      state = {
+        ...IDLE_PLAYBACK_STATE,
+        volume: state.volume,
+        muted: state.muted
+      }
+      for (const listener of [...listeners]) {
+        listener(state)
+      }
     },
 
     destroy(): void {
