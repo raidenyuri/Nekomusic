@@ -16,8 +16,11 @@ class FakeAudioAdapter implements AudioAdapter {
   volume = 1
   muted = false
   playCount = 0
+  lastSrc: string | null = null
 
-  setSource(_src: string): void {}
+  setSource(src: string): void {
+    this.lastSrc = src
+  }
   load(): void {}
   async play(): Promise<void> {
     this.playCount += 1
@@ -26,7 +29,9 @@ class FakeAudioAdapter implements AudioAdapter {
   pause(): void {
     this.element.dispatchEvent(new Event('pause'))
   }
-  reset(): void {}
+  reset(): void {
+    this.lastSrc = null
+  }
 }
 
 function makeEngine(): { engine: PlaybackEngine; adapter: FakeAudioAdapter } {

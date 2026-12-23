@@ -86,7 +86,7 @@ test('kuyruk ve ayarlar gerçek Electron process restart sonrası geri yüklenir
     await expect(page.locator('#volume')).toHaveValue('37')
     await page.getByRole('button', { name: 'Sessize al' }).click()
     await expect(page.getByRole('button', { name: 'Sesi aç' })).toBeVisible()
-    await page.getByLabelText('Sıralama').selectOption('title-desc')
+    await page.getByLabel('Sıralama').selectOption('title-desc')
     await queueItem(page, FIXTURE_B.title).click()
     await expect(queueItem(page, FIXTURE_B.title)).toHaveAttribute('aria-current', 'true')
 
@@ -105,7 +105,7 @@ test('kuyruk ve ayarlar gerçek Electron process restart sonrası geri yüklenir
     await expect(queueItem(page, FIXTURE_A.title)).toBeVisible()
     await expect(queueItem(page, FIXTURE_B.title)).toBeVisible()
     await expect(queueItem(page, FIXTURE_B.title)).toHaveAttribute('aria-current', 'true')
-    await expect(page.getByLabelText('Sıralama')).toHaveValue('title-desc')
+    await expect(page.getByLabel('Sıralama')).toHaveValue('title-desc')
     await expect(page.locator('#volume')).toHaveValue('37')
     await expect(page.getByRole('button', { name: 'Sesi aç' })).toBeVisible()
     await expect(page.locator('.track-status')).toHaveText('Hazır')
