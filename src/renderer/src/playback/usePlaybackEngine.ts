@@ -17,73 +17,87 @@ export interface UsePlaybackEngineResult {
 /**
  * Playback engine'i React yaşam döngüsüne bağlar.
  *
- * - Engine kaynağı render sırasında oluşturulmaz; ilk abonelik (effect
- *   bağlamında) oluşturur.
- * - StrictMode'un setup → cleanup → setup effect replay'i sırasında engine
- *   hayatta kalır ve çalışmaya devam eder.
- * - Gerçek unmount sonrasında aktif engine destroy edilir ve listener'lar
- *   temizlenir. Injected engine prop'u değiştiğinde eski engine destroy
- *   edilmez (arayan kişiye aittir) ve state otomatik olarak yeni engine'e geçer.
+ * Sahiplik sözleşmesi:
+ * - Injected engine arayan kişiye aittir: hook yalnızca subscribe olur,
+ *   asla destroy etmez (unmount veya prop değişiminde de etmez).
+ * - Engine verilmezse hook kendi (owned) engine'ini her setup'ta (effect
+ *   bağlamında) oluşturur ve kendi cleanup'ında synchronous olarak destroy
+ *   eder. StrictMode replay'de her setup'a ait taze bir engine kullanılır.
+ * - Her cleanup yalnızca kendi setup'ının kaynağını temizler; shared sayaç
+ *   veya ertelenmiş (microtask) destroy kullanılmaz.
  */
-export function usePlaybackEngine(injected?: PlaybackEngine): UsePlaybackEngineResult {
-  const ownedRef = useRef<PlaybackEngine | null>(null)
-  const aliveCountRef = useRef(0)
+export function usePlaybackEngine(
+  injected?: PlaybackEngine,
+  createOwnedEngine: () => PlaybackEngine = () => createPlaybackEngine(createHtmlAudioAdapter)
+): UsePlaybackEngineResult {
+  const engineRef = useRef<PlaybackEngine | null>(null)
 
   const subscribe = useCallback(
     (onStoreChange: () => void): (() => void) => {
-      // Engine burada, effect bağlamında oluşturulur (render'da değil).
-      const engine = injected ?? (ownedRef.current ??= createPlaybackEngine(createHtmlAudioAdapter))
-      aliveCountRef.current += 1
+      // Engine render'da değil, effect bağlamında oluşturulur.
+      const engine = injected ?? createOwnedEngine()
+      const ownsEngine = injected === undefined
+      engineRef.current = engine
 
       const unsubscribeEngine = engine.subscribe(onStoreChange)
 
       return () => {
         unsubscribeEngine()
-        aliveCountRef.current -= 1
-        // Cleanup, StrictMode replay'inde de çalışır. Yeniden abonelik
-        // gelmezse (gerçek unmount) engine destroy edilir; abonelik gelirse
-        // (replay veya injected engine değişimi) destroy atlanır ve eski
-        // engine arayan kişiye ait kalır.
-        queueMicrotask(() => {
-          if (aliveCountRef.current === 0) {
-            engine.destroy()
-            if (ownedRef.current === engine) {
-              ownedRef.current = null
-            }
-          }
-        })
+        engineRef.current = null
+        if (ownsEngine) {
+          engine.destroy()
+        }
       }
     },
-    [injected]
+    // createOwnedEngine testlerde sabit referanstır ve yalnızca owned
+    // engine üretiminde kullanılır; subscribe kimliğini etkilemez.
+    [injected, createOwnedEngine]
   )
 
-  const getSnapshot = useCallback(
-    (): PlaybackState => (injected ?? ownedRef.current)?.state ?? IDLE_PLAYBACK_STATE,
-    [injected]
-  )
+  const getSnapshot = useCallback((): PlaybackState => engineRef.current?.state ?? IDLE_PLAYBACK_STATE, [])
 
   const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 
   const call = useCallback(
     (action: (engine: PlaybackEngine) => void): (() => void) => {
       return () => {
-        const engine = injected ?? ownedRef.current
+        const engine = engineRef.current
         if (engine) {
           action(engine)
         }
       }
     },
-    [injected]
+    []
   )
 
   return {
     state,
-    load: useCallback((track: Track) => (injected ?? ownedRef.current)?.load(track), [injected]),
+    load: useCallback(
+      (track: Track) => {
+        engineRef.current?.load(track)
+      },
+      []
+    ),
     play: call((engine) => engine.play()),
     pause: call((engine) => engine.pause()),
     togglePlay: call((engine) => engine.togglePlay()),
-    seek: useCallback((seconds: number) => (injected ?? ownedRef.current)?.seek(seconds), [injected]),
-    setVolume: useCallback((value: number) => (injected ?? ownedRef.current)?.setVolume(value), [injected]),
-    setMuted: useCallback((muted: boolean) => (injected ?? ownedRef.current)?.setMuted(muted), [injected])
+    seek: useCallback(
+      (seconds: number) => {
+        engineRef.current?.seek(seconds)
+      },
+      []
+    ),
+    setVolume: useCallback(
+      (value: number) => {
+        engineRef.current?.setVolume(value)
+      },
+      []
+    ),
+    setMuted: useCallback(
+      (muted: boolean) => {
+        engineRef.current?.setMuted(muted)
+      },
+      []
+    )
   }
 }

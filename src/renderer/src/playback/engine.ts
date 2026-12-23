@@ -33,6 +33,11 @@ export interface AudioAdapter {
   load(): void
   play(): Promise<void>
   pause(): void
+  /**
+   * Elementin media kaynağını bırakır (ör. removeAttribute('src') + load()).
+   * Object URL revoke edilmez; URL yaşam döngüsü caller'a aittir.
+   */
+  reset(): void
   set currentTime(seconds: number)
   get currentTime(): number
   get duration(): number
@@ -87,6 +92,25 @@ function clampTime(value: number, duration: number): number {
   return value
 }
 
+/**
+ * NaN, Infinity ve negatif değerleri state'e yazmadan önce 0'a normalize eder.
+ */
+function normalizeMetric(value: number): number {
+  if (!Number.isFinite(value) || value < 0) {
+    return 0
+  }
+  return value
+}
+
+/**
+ * Seek uygunluk kuralı — engine ve panel bu tek kuralı paylaşır:
+ * loading durumunda veya geçerli (pozitif, finite) süre bilgisi yoksa
+ * seek uygulanamaz.
+ */
+export function canSeekPlayback(state: { status: PlaybackStatus; duration: number }): boolean {
+  return state.status !== 'loading' && state.status !== 'idle' && state.duration > 0
+}
+
 const EVENTS = [
   'loadedmetadata',
   'durationchange',
@@ -131,14 +155,14 @@ export function createPlaybackEngine(createAdapter: AudioAdapterFactory): Playba
     switch (event.type) {
       case 'loadedmetadata':
         if (state.status === 'loading') {
-          setState({ status: 'ready', duration: adapter?.duration ?? 0 })
+          setState({ status: 'ready', duration: normalizeMetric(adapter?.duration ?? 0) })
         }
         break
       case 'durationchange':
-        setState({ duration: adapter?.duration ?? 0 })
+        setState({ duration: normalizeMetric(adapter?.duration ?? 0) })
         break
       case 'timeupdate':
-        setState({ currentTime: adapter?.currentTime ?? 0 })
+        setState({ currentTime: normalizeMetric(adapter?.currentTime ?? 0) })
         break
       case 'play':
         setState({ status: 'playing' })
@@ -149,7 +173,7 @@ export function createPlaybackEngine(createAdapter: AudioAdapterFactory): Playba
         }
         break
       case 'ended':
-        setState({ status: 'ended', currentTime: adapter?.duration ?? 0 })
+        setState({ status: 'ended', currentTime: normalizeMetric(adapter?.duration ?? 0) })
         break
       case 'error':
         setState({ status: 'error', error: GENERIC_ERROR })
@@ -170,10 +194,17 @@ export function createPlaybackEngine(createAdapter: AudioAdapterFactory): Playba
         return
       }
 
-      // Eski track'in elementinden gelen olayları tamamen kes: listener'lar
-      // kaldırılır ve generation artırılır.
-      detachAdapterListeners()
-      generation += 1
+      // Eski adapter referansı kaybolmadan önce durdurulur: listener'lar
+      // kaldırılır, generation artırılır (eski olaylar geçersizleşir),
+      // eski adapter duraklatılır ve media kaynağı bırakılır.
+      if (adapter) {
+        detachAdapterListeners()
+        generation += 1
+        adapter.pause()
+        adapter.reset()
+      } else {
+        generation += 1
+      }
       const loadGeneration = generation
 
       adapter = createAdapter()
@@ -254,8 +285,8 @@ export function createPlaybackEngine(createAdapter: AudioAdapterFactory): Playba
       if (destroyed || !state.track || !adapter) {
         return
       }
-      // Metadata henüz yoksa duration 0'dır; seek açıkça yok sayılır.
-      if (state.status === 'loading' || state.duration <= 0) {
+      // Seek uygunluk kuralı panel ile paylaşılır (canSeekPlayback).
+      if (!canSeekPlayback(state)) {
         return
       }
       const target = clampTime(seconds, state.duration)
@@ -292,8 +323,13 @@ export function createPlaybackEngine(createAdapter: AudioAdapterFactory): Playba
       destroyed = true
       generation += 1
       detachAdapterListeners()
-      adapter?.pause()
-      adapter = null
+      // Yalnızca hâlâ aktif olan adapter temizlenir; eski adapterlar
+      // track değişiminde zaten duraklatılıp reset edilmişti.
+      if (adapter) {
+        adapter.pause()
+        adapter.reset()
+        adapter = null
+      }
       state = { ...IDLE_PLAYBACK_STATE }
       for (const listener of [...listeners]) {
         listener(state)

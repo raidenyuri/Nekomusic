@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import type { PlaybackState, Track } from '../playback/engine'
+import { canSeekPlayback, type PlaybackState, type Track } from '../playback/engine'
 
 function SkipBackIcon(): JSX.Element {
   return (
@@ -89,7 +89,8 @@ export default function NowPlayingPanel({
     hasTrack &&
     onTogglePlay !== undefined &&
     (status === 'ready' || status === 'paused' || status === 'playing' || status === 'ended')
-  const canSeek = hasTrack && onSeek !== undefined && duration > 0
+  const canSeek =
+    hasTrack && onSeek !== undefined && playback !== null && canSeekPlayback({ status, duration })
   // Track yokken callback verilmiş olsa bile kontroller disabled kalır.
   const canVolume = hasTrack && onVolumeChange !== undefined
   const canMute = hasTrack && onMuteToggle !== undefined

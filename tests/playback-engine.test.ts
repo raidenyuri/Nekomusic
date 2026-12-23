@@ -10,6 +10,7 @@ class FakeAudioAdapter implements AudioAdapter {
   loadCount = 0
   pauseCount = 0
   playCount = 0
+  resetCount = 0
   lastSrc: string | null = null
   rejectPlay = false
   deferPlayRejection = false
@@ -45,6 +46,12 @@ class FakeAudioAdapter implements AudioAdapter {
   pause(): void {
     this.pauseCount += 1
     this.element.dispatchEvent(new Event('pause'))
+  }
+
+  reset(): void {
+    this.resetCount += 1
+    this.lastSrc = null
+    this.element.removeAttribute('src')
   }
 
   emit(type: string): void {
@@ -310,6 +317,93 @@ describe('PlaybackEngine', () => {
     expect(harness.engine.state.duration).toBe(0)
     expect(harness.engine.state.currentTime).toBe(0)
     expect(harness.engine.state.error).toBeNull()
+  })
+
+  it('track değişiminde eski adapter duraklatılır ve media kaynağı bırakılır', () => {
+    harness.durationAtCreation = 100
+    harness.engine.load(TRACK_A)
+    const adapterA = harness.adapters[0]
+    harness.engine.play()
+    expect(harness.engine.state.status).toBe('playing')
+
+    harness.engine.load(TRACK_B)
+
+    expect(adapterA.pauseCount).toBe(1)
+    expect(adapterA.resetCount).toBe(1)
+    expect(adapterA.lastSrc).toBeNull()
+    // Eski adapterın pause olayı (listenerlar kaldırılmışken tetiklendi)
+    // B state ini paused yapmaz.
+    expect(harness.engine.state.status).toBe('loading')
+    expect(harness.engine.state.track?.id).toBe('b')
+  })
+
+  it('destroy yalnızca aktif adapterı duraklatır ve reset eder', () => {
+    harness.durationAtCreation = 100
+    harness.engine.load(TRACK_A)
+    const adapterA = harness.adapters[0]
+    harness.engine.play()
+
+    harness.engine.load(TRACK_B)
+    const adapterB = harness.adapters[1]
+
+    harness.engine.destroy()
+
+    // Aktif adapter (B) temizlendi.
+    expect(adapterB.pauseCount).toBe(1)
+    expect(adapterB.resetCount).toBe(1)
+    // Eski adapter (A) destroy sırasında tekrar temizlenmez.
+    expect(adapterA.pauseCount).toBe(1)
+    expect(adapterA.resetCount).toBe(1)
+  })
+
+  it('NaN, Infinity ve negatif süre değerleri state e yazılmadan normalize edilir', () => {
+    harness.engine.load(TRACK_A)
+    const adapter = harness.adapters[0]
+
+    adapter.duration = Number.NaN
+    adapter.emit('durationchange')
+    expect(harness.engine.state.duration).toBe(0)
+
+    adapter.duration = Number.POSITIVE_INFINITY
+    adapter.emit('durationchange')
+    expect(harness.engine.state.duration).toBe(0)
+
+    adapter.duration = -10
+    adapter.emit('loadedmetadata')
+    expect(harness.engine.state.status).toBe('ready')
+    expect(harness.engine.state.duration).toBe(0)
+
+    adapter.currentTime = Number.NaN
+    adapter.emit('timeupdate')
+    expect(harness.engine.state.currentTime).toBe(0)
+
+    adapter.currentTime = Number.POSITIVE_INFINITY
+    adapter.emit('timeupdate')
+    expect(harness.engine.state.currentTime).toBe(0)
+
+    adapter.currentTime = -5
+    adapter.emit('timeupdate')
+    expect(harness.engine.state.currentTime).toBe(0)
+
+    adapter.duration = -1
+    adapter.currentTime = -1
+    adapter.emit('ended')
+    expect(harness.engine.state.currentTime).toBe(0)
+  })
+
+  it('loading durumunda pozitif duration olsa bile seek yoksayılır', () => {
+    harness.engine.load(TRACK_A)
+    const adapter = harness.adapters[0]
+
+    // durationchange gelir ama loadedmetadata henz gelmedi: status loading.
+    adapter.duration = 100
+    adapter.emit('durationchange')
+    expect(harness.engine.state.duration).toBe(100)
+    expect(harness.engine.state.status).toBe('loading')
+
+    harness.engine.seek(50)
+    expect(adapter.currentTime).toBe(0)
+    expect(harness.engine.state.currentTime).toBe(0)
   })
 
   it('eski trackin gecikmiş play() rejection ı yeni track state ini error yapmaz', async () => {

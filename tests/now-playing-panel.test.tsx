@@ -153,6 +153,20 @@ describe('NowPlayingPanel (controlled)', () => {
     expect((screen.getByLabelText('Ses düzeyi') as HTMLInputElement).disabled).toBe(false)
   })
 
+  it('loading durumunda pozitif duration olsa bile seek kontrolü disabled kalır (engine yoksayar)', () => {
+    render(
+      <NowPlayingPanel
+        track={TRACK}
+        playback={makeState({ status: 'loading', duration: 100, currentTime: 0 })}
+        onTogglePlay={() => {}}
+        onSeek={() => {}}
+        onVolumeChange={() => {}}
+      />
+    )
+
+    expect((screen.getByLabelText('Şarkı ilerlemesi') as HTMLInputElement).disabled).toBe(true)
+  })
+
   it('NaN, Infinity ve negatif duration/currentTime değerleri güvenli biçimde normalize edilir', () => {
     const { rerender } = render(
       <NowPlayingPanel

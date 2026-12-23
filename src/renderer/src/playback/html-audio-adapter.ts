@@ -17,6 +17,10 @@ export function createHtmlAudioAdapter(): AudioAdapter {
     pause(): void {
       element.pause()
     },
+    reset(): void {
+      element.removeAttribute('src')
+      element.load()
+    },
     get currentTime(): number {
       return element.currentTime
     },
