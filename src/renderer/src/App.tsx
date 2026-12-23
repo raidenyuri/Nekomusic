@@ -37,6 +37,16 @@ import {
   type FavoriteItem,
   type FavoriteTrack
 } from './favorites/favorites'
+import {
+  addPlaylist,
+  createPlaylistId,
+  deletePlaylist,
+  readPlaylists,
+  renamePlaylist,
+  togglePlaylistTrack,
+  writePlaylists,
+  type Playlist
+} from './playlists/playlists'
 import Header from './components/Header'
 import NowPlayingPanel from './components/NowPlayingPanel'
 import QueuePanel from './components/QueuePanel'
@@ -69,9 +79,16 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const [favorites, setFavorites] = useState<FavoriteTrack[]>(initialFavorites.favorites)
   const [favoritesSaveError, setFavoritesSaveError] = useState<string | null>(null)
   const [favoritesOnly, setFavoritesOnly] = useState(false)
+  const [initialPlaylists] = useState(() => readPlaylists())
+  const [playlists, setPlaylists] = useState<Playlist[]>(initialPlaylists.playlists)
+  const [playlistsSaveError, setPlaylistsSaveError] = useState<string | null>(null)
+  const [playlistActionError, setPlaylistActionError] = useState<string | null>(null)
+  const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null)
+  const [playlistFilterActive, setPlaylistFilterActive] = useState(false)
 
   const registry = useMemo(() => new ObjectUrlRegistry(), [])
   const favoritesRef = useRef(favorites)
+  const playlistsRef = useRef(playlists)
 
   // Favori değişiklikleri event handler içinde senkron yazılır; effect
   // gecikmesi veya StrictMode çift çalıştırması depolamayı etkilemez.
@@ -80,6 +97,20 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     favoritesRef.current = next
     setFavorites(next)
     setFavoritesSaveError(writeFavorites(next))
+  }, [])
+
+  const applyPlaylistMutation = useCallback((mutation: (current: Playlist[]) => Playlist[]): boolean => {
+    try {
+      const next = mutation(playlistsRef.current)
+      playlistsRef.current = next
+      setPlaylists(next)
+      setPlaylistsSaveError(writePlaylists(next))
+      setPlaylistActionError(null)
+      return true
+    } catch (error) {
+      setPlaylistActionError(error instanceof Error ? error.message : 'Çalma listesi işlemi başarısız oldu.')
+      return false
+    }
   }, [])
 
   // Kuyruk referansı her geçişte senkron güncellenir: async akışlar bir
@@ -363,17 +394,92 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     }
   }, [engineClear, injectedEngine, registry])
 
+  const selectedPlaylist = useMemo(
+    () => playlists.find((playlist) => playlist.id === selectedPlaylistId) ?? null,
+    [playlists, selectedPlaylistId]
+  )
+  const playlistTrackIds = useMemo(
+    () => new Set(selectedPlaylist?.tracks.map((track) => track.libraryId) ?? []),
+    [selectedPlaylist]
+  )
+  const handleSelectPlaylist = useCallback((id: string | null): void => {
+    setSelectedPlaylistId(id)
+    setPlaylistFilterActive(false)
+    setPlaylistActionError(null)
+  }, [])
+  const handleCreatePlaylist = useCallback((name: string): boolean => {
+    let id: string
+    try {
+      id = createPlaylistId()
+    } catch (error) {
+      setPlaylistActionError(error instanceof Error ? error.message : 'Çalma listesi kimliği oluşturulamadı.')
+      return false
+    }
+    const succeeded = applyPlaylistMutation((current) => addPlaylist(current, id, name))
+    if (succeeded) {
+      setSelectedPlaylistId(id)
+      setPlaylistFilterActive(false)
+    }
+    return succeeded
+  }, [applyPlaylistMutation])
+  const handleRenamePlaylist = useCallback((name: string): boolean => {
+    if (!selectedPlaylistId) {
+      setPlaylistActionError('Yeniden adlandırmak için önce çalma listesi seç.')
+      return false
+    }
+    const playlistId = selectedPlaylistId
+    return applyPlaylistMutation((current) => renamePlaylist(current, playlistId, name))
+  }, [applyPlaylistMutation, selectedPlaylistId])
+  const handleDeletePlaylist = useCallback((): void => {
+    if (!selectedPlaylistId) {
+      return
+    }
+    const playlistId = selectedPlaylistId
+    const succeeded = applyPlaylistMutation((current) => deletePlaylist(current, playlistId))
+    if (succeeded) {
+      setSelectedPlaylistId(null)
+      setPlaylistFilterActive(false)
+    }
+  }, [applyPlaylistMutation, selectedPlaylistId])
+  const handlePlaylistFilterChange = useCallback((active: boolean): void => {
+    if (active && !selectedPlaylistId) {
+      return
+    }
+    if (active) {
+      setFavoritesOnly(false)
+    }
+    setPlaylistFilterActive(active)
+  }, [selectedPlaylistId])
+  const handleFavoritesOnlyChange = useCallback((only: boolean): void => {
+    setFavoritesOnly(only)
+    if (only) {
+      setPlaylistFilterActive(false)
+    }
+  }, [])
+  const handleTogglePlaylistTrack = useCallback((id: string): void => {
+    const item = queueRef.current.items.find((candidate) => candidate.id === id)
+    const playlistId = selectedPlaylistId
+    if (!item || !playlistId) {
+      setPlaylistActionError('Şarkı eklemek için önce çalma listesi seç.')
+      return
+    }
+    applyPlaylistMutation((current) => togglePlaylistTrack(current, playlistId, item))
+  }, [applyPlaylistMutation, selectedPlaylistId])
+
   const favoriteIds = useMemo(
     () => new Set(favorites.map((favorite) => favorite.libraryId)),
     [favorites]
   )
   const visibleItems = useMemo(() => {
-    const filtered = filterItems(queue, searchQuery)
-    if (!favoritesOnly) {
-      return filtered
+    const searched = filterItems(queue, searchQuery)
+    const favoriteVisible = favoritesOnly
+      ? searched.filter((item) => favoriteIds.has(getTrackLibraryId(item)))
+      : searched
+    if (playlistFilterActive && selectedPlaylist) {
+      return favoriteVisible.filter((item) => playlistTrackIds.has(getTrackLibraryId(item)))
     }
-    return filtered.filter((item) => favoriteIds.has(getTrackLibraryId(item)))
-  }, [favoriteIds, favoritesOnly, queue, searchQuery])
+    return favoriteVisible
+  }, [favoriteIds, favoritesOnly, playlistFilterActive, playlistTrackIds, queue, searchQuery, selectedPlaylist])
   const currentTrack = useMemo(
     () => queue.items.find((item) => item.id === queue.currentId) ?? null,
     [queue]
@@ -394,7 +500,14 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     engineSetMuted(!engineState.muted)
   }, [engineSetMuted, engineState.muted])
   const panelError =
-    [summaryError, initialFavorites.error, favoritesSaveError].filter((value) => value !== null).join(' ') || null
+    [
+      summaryError,
+      initialFavorites.error,
+      favoritesSaveError,
+      initialPlaylists.error,
+      playlistsSaveError,
+      playlistActionError
+    ].filter((value) => value !== null).join(' ') || null
 
   return (
     <div className="app">
@@ -426,8 +539,18 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
           favoriteIds={favoriteIds}
           favoritesOnly={favoritesOnly}
           favoriteCount={favorites.length}
+          playlists={playlists}
+          selectedPlaylist={selectedPlaylist}
+          playlistTrackIds={playlistTrackIds}
+          playlistFilterActive={playlistFilterActive}
           onToggleFavorite={handleToggleQueueFavorite}
-          onFavoritesOnlyChange={setFavoritesOnly}
+          onFavoritesOnlyChange={handleFavoritesOnlyChange}
+          onSelectPlaylist={handleSelectPlaylist}
+          onCreatePlaylist={handleCreatePlaylist}
+          onRenamePlaylist={handleRenamePlaylist}
+          onDeletePlaylist={handleDeletePlaylist}
+          onPlaylistFilterChange={handlePlaylistFilterChange}
+          onTogglePlaylistTrack={handleTogglePlaylistTrack}
           onQueryChange={setSearchQuery}
           onSortChange={(sort: SortMode) => setQueue(sortItems(queueRef.current, sort))}
           onSelectItem={handleSelectItem}
