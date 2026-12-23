@@ -8,9 +8,11 @@ NekoMusic, kullanıcıların bilgisayarlarındaki MP3 dosyalarını basit ve hı
 
 ## Mevcut Durum
 
-**Stage 2 (arayüz kabuğu) tamamlandı. MP3 oynatma ve dosya erişimi henüz uygulanmadı.**
+**Stage 3 (oynatma motoru altyapısı) tamamlandı. Kullanıcıya açık dosya erişimi ve uçtan uca MP3 çalma henüz yok.**
 
-Uygulama bu aşamada koyu antrasit zeminli, mor vurgulu görsel arayüz kabuğunu gösterir: üst başlık çubuğu, solda "Şimdi Çalınan" paneli, sağda "Çalma Kuyruğu" paneli. Oynatma, dosya/klasör açma, tema ve arama gibi tüm kontroller henüz uygulanmadıkları için `disabled` durumdadır.
+- Arayüz kabuğu (Stage 2) kullanım hazır: üst başlık çubuğu, "Şimdi Çalınan" ve "Çalma Kuyruğu" panelleri.
+- Renderer tarafında framework-bağımsız bir playback engine var (`src/renderer/src/playback/engine.ts`): idle/loading/ready/playing/paused/ended/error durumları, load/play/pause/togglePlay/seek/setVolume/setMuted/destroy. Engine, her `load` çağrısında per-track bir HTMLAudioElement adapter'ı oluşturur (adapter fabrikası modeli) ve aynı anda yalnızca tek bir aktif adapter tutar; track değişiminde eski adapter duraklatılır ve media kaynağı bırakılır. Engine, fake adapter ile birim testlerle doğrulandı; gerçek MP3 kod çözme ve ses çıkışı henüz doğrulanmadı (dosya erişimi eklenince laptop kabul testine ait).
+- Uygulamada henüz track kaynağı olmadığı için arayüz dürüst boş durumunu gösterir ve kontroller disabled'dır; demo şarkı veya sahte çalıyor görünümü yok.
 
 ## Teknolojiler
 
@@ -47,6 +49,7 @@ src/
 ├── main/       # Electron main süreci: pencere yönetimi, güvenlik politikaları
 ├── preload/    # contextBridge ile renderer'a güvenli, minimal API köprüsü
 └── renderer/   # React arayüzü (Vite ile derlenir)
+    └── src/playback/  # Oynatma motoru: engine, HTML audio adapter, React hook
 ```
 
 - **main**: Pencere oluşturma ve uygulama yaşam döngüsü. Güvenlik varsayılanları: `nodeIntegration: false`, `contextIsolation: true`, `sandbox: true`, `webSecurity` açık. Yeni pencere açma ve uygulama dışına navigasyon varsayılan olarak engellenir. Production içeriği için `index.html` içinde bir Content Security Policy tanımlıdır.
