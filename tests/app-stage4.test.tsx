@@ -127,6 +127,7 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
 
     await waitForQueueItem('ahmet')
+    await waitForQueueItem('burak')
     expect(queueItem('burak')).toBeDefined()
     expect(queueItem('ahmet').getAttribute('aria-current')).toBe('true')
     // Otomatik çalmaz: play hiç çağrılmadı, Duraklat düğmesi yok.
@@ -145,9 +146,11 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
 
     await waitForQueueItem('ahmet')
     expect(within(queueList()).queryByText('notlar')).toBeNull()
-    const alert = screen.getByRole('alert')
-    expect(alert.textContent).toContain('notlar.txt')
-    expect(alert.textContent).toContain('yalnızca MP3')
+    await waitFor(() => {
+      const alert = screen.getByRole('alert')
+      expect(alert.textContent).toContain('notlar.txt')
+      expect(alert.textContent).toContain('yalnızca MP3')
+    })
   })
 
   it('dialog iptali (null) no-op: kuyruk değişmez, hata üretilmez', async () => {
@@ -190,10 +193,12 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     // Başarısız dosya kuyruğa girmedi:
     expect(within(queueList()).queryByText('bozuk')).toBeNull()
     // Mesaj format reddi DEĞİL, okunamayan dosya mesajı:
-    const alert = screen.getByRole('alert')
-    expect(alert.textContent).toContain('Okunamayan dosyalar')
-    expect(alert.textContent).toContain('bozuk.mp3')
-    expect(alert.textContent).not.toContain('yalnızca MP3')
+    await waitFor(() => {
+      const alert = screen.getByRole('alert')
+      expect(alert.textContent).toContain('Okunamayan dosyalar')
+      expect(alert.textContent).toContain('bozuk.mp3')
+      expect(alert.textContent).not.toContain('yalnızca MP3')
+    })
   })
 
   it('okuma tamamlandığında selection release edilir (hata durumlarında da)', async () => {
@@ -639,7 +644,9 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
       expect(releaseSelection).toHaveBeenCalledWith('sel-1')
     })
     // Dosya okunamadı mesajı gösterilir; kuyruk boş kalır.
-    expect(screen.getByRole('alert').textContent).toContain('Okunamayan dosyalar')
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('Okunamayan dosyalar')
+    })
   })
 
   it('unmount sonrası tamamlanan okuma: yeni object URL, kuyruk veya engine güncellemesi olmaz; release edilir', async () => {
@@ -688,9 +695,11 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
 
     await waitForQueueItem('klasik')
     expect(within(queueList()).queryByText('notlar')).toBeNull()
-    const alert = screen.getByRole('alert')
-    expect(alert.textContent).toContain('notlar.txt')
-    expect(alert.textContent).toContain('yalnızca MP3')
+    await waitFor(() => {
+      const alert = screen.getByRole('alert')
+      expect(alert.textContent).toContain('notlar.txt')
+      expect(alert.textContent).toContain('yalnızca MP3')
+    })
   })
 
   it('drop: birden fazla dosyada kısmi okuma hatası — başarılı dosyalar eklenir', async () => {
@@ -707,9 +716,11 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
 
     await waitForQueueItem('iyi')
     expect(within(queueList()).queryByText('bozuk2')).toBeNull()
-    const alert = screen.getByRole('alert')
-    expect(alert.textContent).toContain('Okunamayan dosyalar')
-    expect(alert.textContent).toContain('bozuk2.mp3')
+    await waitFor(() => {
+      const alert = screen.getByRole('alert')
+      expect(alert.textContent).toContain('Okunamayan dosyalar')
+      expect(alert.textContent).toContain('bozuk2.mp3')
+    })
   })
 
   it('Klasör Aç akışı dosyaları ekler', async () => {
