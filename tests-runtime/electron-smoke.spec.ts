@@ -220,6 +220,11 @@ test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async 
     errors.attach(page)
     expect(errors.attachedPageCount).toBeGreaterThanOrEqual(1)
 
+    await page.evaluate(async () => {
+      await window.neko.queue.clear()
+      window.localStorage.clear()
+    })
+    await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: 'NekoMusic' })).toBeVisible()
     await expect(page.getByRole('heading', { level: 2, name: 'Şimdi Çalınan' })).toBeVisible()
     await expect(page.getByRole('heading', { level: 2, name: 'Çalma Kuyruğu' })).toBeVisible()
@@ -229,7 +234,7 @@ test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async 
     const version = await page.evaluate(() => {
       return (window as unknown as NekoGlobal).neko?.version
     })
-    expect(version).toBe('stage-4')
+    expect(version).toBe('stage-5')
 
     mkdirSync(SCREENSHOT_DIR, { recursive: true })
 

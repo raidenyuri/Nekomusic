@@ -126,7 +126,7 @@ export default function QueuePanel({
   } else if (playlistFilterActive && selectedPlaylist && !hasAnyItems) {
     emptyTitle = selectedPlaylist.tracks.length > 0 ? 'Kayıtlı çalma listen burada' : 'Bu çalma listesi henüz boş'
     emptyHint = selectedPlaylist.tracks.length > 0
-      ? 'Kuyruk henüz kalıcı olmadığı için listedeki dosyaları tekrar eklediğinde burada görünürler.'
+      ? 'Listedeki şarkılar kuyrukta yok. Dosyaları kuyruğa eklediğinde burada görünürler.'
       : 'Liste filtresini kapatıp satırlardaki liste düğmesiyle şarkı ekleyebilirsin.'
   } else if (playlistFilterActive && selectedPlaylist && query.trim()) {
     emptyTitle = 'Aramaya uygun çalma listesi şarkısı yok.'
@@ -134,12 +134,12 @@ export default function QueuePanel({
   } else if (playlistFilterActive && selectedPlaylist) {
     emptyTitle = 'Çalma listesinde kuyrukta eşleşen şarkı yok.'
     emptyHint = selectedPlaylist.tracks.length > 0
-      ? 'Listedeki dosyaları tekrar ekleyebilir veya liste filtresini kapatabilirsin.'
+      ? 'Listedeki dosyaları kuyruğa ekleyebilir veya liste filtresini kapatabilirsin.'
       : 'Liste filtresini kapatıp satırlardaki liste düğmesiyle şarkı ekleyebilirsin.'
   } else if (favoritesOnly && !hasAnyItems) {
     emptyTitle = favoriteCount > 0 ? 'Kayıtlı favorilerin burada' : 'Henüz favori şarkı yok'
     emptyHint = favoriteCount > 0
-      ? 'Kuyruk henüz kalıcı olmadığı için favori dosyalarını tekrar eklediğinde burada görünürler.'
+      ? 'Favori şarkılar kuyrukta yok. Dosyaları kuyruğa eklediğinde burada görünürler.'
       : 'Bir şarkının kalp düğmesini kullanarak favorilere ekleyebilirsin.'
   } else if (favoritesOnly && query.trim()) {
     emptyTitle = 'Aramaya uygun favori şarkı yok.'
@@ -147,7 +147,7 @@ export default function QueuePanel({
   } else if (favoritesOnly) {
     emptyTitle = 'Kuyrukta favori şarkı yok.'
     emptyHint = favoriteCount > 0
-      ? 'Kayıtlı favorilerinin dosyaları bu kuyrukta değil. Dosyaları tekrar ekleyebilirsin.'
+      ? 'Kayıtlı favorilerinin dosyaları bu kuyrukta değil. Dosyaları kuyruğa ekleyebilirsin.'
       : 'Şarkı satırlarındaki kalp düğmesiyle favori ekleyebilirsin.'
   }
 

@@ -43,8 +43,11 @@ test('favoriler gerçek Electron yeniden yüklemesinde içerik kimliğiyle kalı
       pageErrors.push(String(error))
     })
 
-    // Önceki runtime testlerinden bağımsız, temiz bir favori deposu.
-    await page.evaluate(() => window.localStorage.clear())
+    // Önceki runtime testlerinden bağımsız, temiz favori ve kuyruk depoları.
+    await page.evaluate(async () => {
+      await window.neko.queue.clear()
+      window.localStorage.clear()
+    })
     await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: 'NekoMusic' })).toBeVisible()
 
@@ -69,18 +72,15 @@ test('favoriler gerçek Electron yeniden yüklemesinde içerik kimliğiyle kalı
     await page.getByRole('button', { name: 'Tüm kuyruğu göster' }).click()
     await expect(queueItemLocator(page, FIXTURE_B.title)).toBeVisible()
 
-    // Gerçek renderer reload'u: kuyruk sıfırlanır ama favori deposu kalır.
+    // Gerçek renderer reload'u: kuyruk, ses byte'ları ve favori deposu birlikte geri gelir.
     await page.reload()
-    await expect(page.getByText('Müziklerini buraya bırak')).toBeVisible()
-    await expect(page.locator('.favorites-count')).toHaveText('1')
-
-    await dropFile(page, FIXTURE_A.name, toBase64(bytesA))
     await expect(queueItemLocator(page, FIXTURE_A.title)).toBeVisible()
-    await dropFile(page, FIXTURE_B.name, toBase64(bytesB))
     await expect(queueItemLocator(page, FIXTURE_B.title)).toBeVisible()
+    await expect(page.locator('.favorites-count')).toHaveText('1')
     await expect(page.getByRole('button', { name: `${FIXTURE_A.title} parçasını favorilerden çıkar` })).toBeVisible()
     await expect(page.getByRole('button', { name: `${FIXTURE_B.title} parçasını favorilere ekle` })).toBeVisible()
 
+    await expect(page.getByRole('button', { name: 'Favorilerden çıkar', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Favorilerden çıkar', exact: true }).click()
     await expect(page.locator('.favorites-count')).toHaveText('0')
     await expect(page.getByRole('button', { name: `${FIXTURE_A.title} parçasını favorilere ekle` })).toBeVisible()

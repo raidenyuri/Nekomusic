@@ -28,11 +28,11 @@
 
 ## Onaylanan Dokuz Aşamalık Plan
 
-Favoriler PR #6 ve çalma listeleri PR #7 ile main dalına eklendi. Kullanıcı kalan işi dokuz ayrı stage ve PR olarak onayladı. Sıra şöyledir:
+Favoriler PR #6, çalma listeleri PR #7 ve dinleme istatistikleri PR #8 ile main dalına eklendi. Kullanıcı kalan işi dokuz ayrı stage ve PR olarak onayladı. Sıra şöyledir:
 
 1. **Çalma listeleri:** oluşturma, yeniden adlandırma, onaylı silme, içerik kimliğiyle şarkı ekleme/çıkarma, yerel kalıcılık ve ayrı görünüm filtresi. **Tamamlandı, PR #7.**
-2. **Dinleme istatistikleri:** oynatma olaylarından şarkı bazında çalma sayısı, dinleme süresi ve son çalma zamanı. **Bu PR'ın kapsamıdır.** Pause/resume yeni çalma sayılmaz, süre gerçek currentTime ilerlemesinden ölçülür ve büyük seek sıçramaları eklenmez.
-3. **Kuyruk ve ayar kalıcılığı:** Electron güvenlik modeli korunarak yeniden açma akışı.
+2. **Dinleme istatistikleri:** oynatma olaylarından şarkı bazında çalma sayısı, dinleme süresi ve son çalma zamanı. **Tamamlandı, PR #8.** Pause/resume yeni çalma sayılmaz, süre gerçek currentTime ilerlemesinden ölçülür ve büyük seek sıçramaları eklenmez.
+3. **Kuyruk ve ayar kalıcılığı:** Electron güvenlik modeli korunarak tam process restart sonrası kuyruk, current/sort, ses düzeyi ve sessize alma durumu. **Bu PR'ın kapsamıdır.** MP3 kopyaları main process userData deposunda opak ID'lerle tutulur; renderer'a path açılmaz ve restore'da SHA-256 doğrulanır.
 4. **Üç tema:** mevcut koyu tema ve iki alternatif.
 5. **Klavye kısayolları.**
 6. **Yardım içeriği.**

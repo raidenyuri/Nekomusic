@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { NekoQueueApi, QueueLoadResult, QueueStateDto, QueueSyncFile } from '../shared/queue-persistence'
 
 export interface SelectedFileInfo {
   id: string
@@ -28,9 +29,18 @@ const filesApi: NekoFilesApi = {
     ipcRenderer.invoke('neko:release-selection', { selectionId }) as Promise<boolean>
 }
 
+const queueApi: NekoQueueApi = {
+  load: () => ipcRenderer.invoke('neko:queue-load') as Promise<QueueLoadResult>,
+  read: (id: string) => ipcRenderer.invoke('neko:queue-read', { id }) as Promise<Uint8Array | null>,
+  sync: (state: QueueStateDto, files: QueueSyncFile[]) =>
+    ipcRenderer.invoke('neko:queue-sync', { state, files }) as Promise<boolean>,
+  clear: () => ipcRenderer.invoke('neko:queue-clear') as Promise<boolean>
+}
+
 const api = {
-  version: 'stage-4',
-  files: filesApi
+  version: 'stage-5',
+  files: filesApi,
+  queue: queueApi
 }
 
 if (process.contextIsolated) {
