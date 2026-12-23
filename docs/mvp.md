@@ -26,24 +26,22 @@
 - Yuvarlatılmış paneller
 - Solda oynatıcı, sağda çalma kuyruğu
 
-## v0.2 Onaylanan Kapsam
+## Onaylanan Kalan Plan
 
-Kullanıcı bu üç özelliği istedi; her biri ayrı stage ve ayrı PR ile uygulanır:
+Favoriler PR #6 ile main dalına eklendi. Kullanıcı kalan işi dokuz ayrı stage ve PR olarak onayladı. Sıra şöyledir:
 
-- Favoriler: kuyruk satırı ve Şimdi Çalınan üzerinden ekleme/çıkarma, favori filtresi, içerik kimliğiyle yerel kalıcılık.
-- Çalma listeleri: sonraki ayrı stage; favorilerin içerik kimliği altyapısını kullanacak.
-- Dinleme istatistikleri: sonraki ayrı stage; oynatma olaylarından ölçülebilecek verileri kullanacak.
+1. **Çalma listeleri:** oluşturma, yeniden adlandırma, onaylı silme, içerik kimliğiyle şarkı ekleme/çıkarma, yerel kalıcılık ve ayrı görünüm filtresi. Bu PR'ın kapsamıdır.
+2. **Dinleme istatistikleri:** oynatma olaylarından şarkı bazında çalma sayısı, dinleme süresi ve son çalma zamanı.
+3. **Kuyruk ve ayar kalıcılığı:** Electron güvenlik modeli korunarak yeniden açma akışı.
+4. **Üç tema:** mevcut koyu tema ve iki alternatif.
+5. **Klavye kısayolları.**
+6. **Yardım içeriği.**
+7. **Dalga animasyonu / görselleştirici:** yalnızca çalarken hareket eden, duraklatınca duran ve azaltılmış hareket tercihine uyan mor dalga çubukları.
+8. **Ek oynatma modları:** karışık çalma ve tekrar.
+9. **Windows portable exe:** tüm özellik stage'lerinden sonra, Windows CI artifact'ı olarak. Release veya tag ayrıca açık istek gerektirir.
 
-## v0.2 Adayları
-
-Aşağıdaki özellikler henüz onaylanmamıştır; ayrı değerlendirilir:
-
-- Ek ses formatları (FLAC, OGG, WAV vb.)
-- LRC söz desteği
-- Ekolayzer
-- Görselleştirici
-- Ek oynatma modları
+Kullanıcı ekstra ses formatlarını (FLAC, OGG, WAV), LRC söz desteğini ve ekolayzeri bu planın dışında bıraktı.
 
 ## Geliştirme Süreci Kuralı
 
-Her stage kendi içinde tek odaklı, ayrı bir PR ile ilerler. Bir stage'in kapsamı dışındaki özellikler o PR'a eklenmez.
+Her stage kendi içinde tek odaklı, ayrı bir PR ile ilerler. Bir stage'in kapsamı dışındaki özellikler o PR'a eklenmez. Her özellik için test ve kabul kriteri tanımlanır; CI'daki hiçbir adım bypass edilmez.

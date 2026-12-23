@@ -1,6 +1,8 @@
 import type { DragEvent, JSX } from 'react'
 import type { QueueItem, SortMode } from '../queue/queue'
 import { getTrackLibraryId } from '../favorites/favorites'
+import type { Playlist } from '../playlists/playlists'
+import PlaylistControls from './PlaylistControls'
 
 function SearchIcon(): JSX.Element {
   return (
@@ -39,6 +41,15 @@ function HeartIcon({ filled }: { filled: boolean }): JSX.Element {
   )
 }
 
+function PlaylistIcon({ active = false }: { active?: boolean }): JSX.Element {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 6h10M4 10h10M4 14h7" />
+      {active ? <path d="m15 15 2 2 4-4" /> : <path d="M18 12v6M15 15h6" />}
+    </svg>
+  )
+}
+
 export interface QueuePanelProps {
   items: QueueItem[]
   totalItems: number
@@ -51,8 +62,18 @@ export interface QueuePanelProps {
   favoriteIds: ReadonlySet<string>
   favoritesOnly: boolean
   favoriteCount: number
+  playlists: Playlist[]
+  selectedPlaylist: Playlist | null
+  playlistTrackIds: ReadonlySet<string>
+  playlistFilterActive: boolean
   onToggleFavorite: (id: string) => void
   onFavoritesOnlyChange: (only: boolean) => void
+  onSelectPlaylist: (id: string | null) => void
+  onCreatePlaylist: (name: string) => boolean
+  onRenamePlaylist: (name: string) => boolean
+  onDeletePlaylist: () => void
+  onPlaylistFilterChange: (active: boolean) => void
+  onTogglePlaylistTrack: (id: string) => void
   onQueryChange: (query: string) => void
   onSortChange: (sort: SortMode) => void
   onSelectItem: (id: string) => void
@@ -74,8 +95,18 @@ export default function QueuePanel({
   favoriteIds,
   favoritesOnly,
   favoriteCount,
+  playlists,
+  selectedPlaylist,
+  playlistTrackIds,
+  playlistFilterActive,
   onToggleFavorite,
   onFavoritesOnlyChange,
+  onSelectPlaylist,
+  onCreatePlaylist,
+  onRenamePlaylist,
+  onDeletePlaylist,
+  onPlaylistFilterChange,
+  onTogglePlaylistTrack,
   onQueryChange,
   onSortChange,
   onSelectItem,
@@ -85,13 +116,26 @@ export default function QueuePanel({
   onDrop
 }: QueuePanelProps): JSX.Element {
   const hasAnyItems = totalItems > 0
-  const initialEmpty = !hasAnyItems && !favoritesOnly
+  const initialEmpty = !hasAnyItems && !favoritesOnly && !playlistFilterActive
 
   let emptyTitle = 'Aramaya uygun şarkı yok.'
   let emptyHint = 'Farklı bir şarkı adı deneyebilirsin.'
   if (initialEmpty) {
     emptyTitle = 'Müziklerini buraya bırak'
     emptyHint = 'MP3 dosyalarını veya bir klasörü buraya sürükleyip bırakabilirsin.'
+  } else if (playlistFilterActive && selectedPlaylist && !hasAnyItems) {
+    emptyTitle = selectedPlaylist.tracks.length > 0 ? 'Kayıtlı çalma listen burada' : 'Bu çalma listesi henüz boş'
+    emptyHint = selectedPlaylist.tracks.length > 0
+      ? 'Kuyruk henüz kalıcı olmadığı için listedeki dosyaları tekrar eklediğinde burada görünürler.'
+      : 'Liste filtresini kapatıp satırlardaki liste düğmesiyle şarkı ekleyebilirsin.'
+  } else if (playlistFilterActive && selectedPlaylist && query.trim()) {
+    emptyTitle = 'Aramaya uygun çalma listesi şarkısı yok.'
+    emptyHint = 'Aramayı temizlemeyi veya farklı bir şarkı adı denemeyi deneyebilirsin.'
+  } else if (playlistFilterActive && selectedPlaylist) {
+    emptyTitle = 'Çalma listesinde kuyrukta eşleşen şarkı yok.'
+    emptyHint = selectedPlaylist.tracks.length > 0
+      ? 'Listedeki dosyaları tekrar ekleyebilir veya liste filtresini kapatabilirsin.'
+      : 'Liste filtresini kapatıp satırlardaki liste düğmesiyle şarkı ekleyebilirsin.'
   } else if (favoritesOnly && !hasAnyItems) {
     emptyTitle = favoriteCount > 0 ? 'Kayıtlı favorilerin burada' : 'Henüz favori şarkı yok'
     emptyHint = favoriteCount > 0
@@ -172,6 +216,19 @@ export default function QueuePanel({
         </select>
       </div>
 
+      <PlaylistControls
+        key={selectedPlaylist?.id ?? 'no-playlist'}
+        playlists={playlists}
+        selectedPlaylist={selectedPlaylist}
+        filterActive={playlistFilterActive}
+        busy={busy}
+        onSelect={onSelectPlaylist}
+        onCreate={onCreatePlaylist}
+        onRename={onRenamePlaylist}
+        onDelete={onDeletePlaylist}
+        onFilterChange={onPlaylistFilterChange}
+      />
+
       {summaryError ? (
         <p className="queue-error" role="alert">
           {summaryError}
@@ -181,7 +238,13 @@ export default function QueuePanel({
       {items.length === 0 ? (
         <div className={initialEmpty ? 'queue-empty' : 'queue-empty queue-empty--search'}>
           <span className="queue-empty-icon">
-            {initialEmpty ? <ImportIcon /> : favoritesOnly ? <HeartIcon filled={favoriteCount > 0} /> : <SearchIcon />}
+            {initialEmpty
+              ? <ImportIcon />
+              : playlistFilterActive
+                ? <PlaylistIcon active={Boolean(selectedPlaylist?.tracks.length)} />
+                : favoritesOnly
+                  ? <HeartIcon filled={favoriteCount > 0} />
+                  : <SearchIcon />}
           </span>
           <h3 className="queue-empty-title">{emptyTitle}</h3>
           <p className="empty-hint">{emptyHint}</p>
@@ -194,6 +257,7 @@ export default function QueuePanel({
           {items.map((item) => {
             const isCurrent = item.id === currentId
             const favorite = favoriteIds.has(getTrackLibraryId(item))
+            const inPlaylist = selectedPlaylist ? playlistTrackIds.has(getTrackLibraryId(item)) : false
             return (
               <li key={item.id} className={isCurrent ? 'queue-item queue-item--current' : 'queue-item'}>
                 <span className="queue-item-marker" aria-hidden="true">
@@ -209,33 +273,52 @@ export default function QueuePanel({
                 >
                   {item.title}
                 </button>
-                <button
-                  type="button"
-                  className={favorite ? 'icon-button queue-item-favorite queue-item-favorite--active' : 'icon-button queue-item-favorite'}
-                  disabled={busy}
-                  aria-pressed={favorite}
-                  aria-label={`${item.title} parçasını ${favorite ? 'favorilerden çıkar' : 'favorilere ekle'}`}
-                  title={`${item.title} parçasını ${favorite ? 'favorilerden çıkar' : 'favorilere ekle'}`}
-                  onClick={() => {
-                    onToggleFavorite(item.id)
-                  }}
-                >
-                  <HeartIcon filled={favorite} />
-                </button>
-                <button
-                  type="button"
-                  className="icon-button queue-item-remove"
-                  disabled={busy}
-                  aria-label={`${item.title} parçasını çıkar`}
-                  title={`${item.title} parçasını çıkar`}
-                  onClick={() => {
-                    onRemoveItem(item.id)
-                  }}
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M18 6 6 18M6 6l12 12" />
-                  </svg>
-                </button>
+                <div className="queue-item-actions">
+                  {selectedPlaylist ? (
+                    <button
+                      type="button"
+                      className={inPlaylist ? 'icon-button queue-item-playlist queue-item-playlist--active' : 'icon-button queue-item-playlist'}
+                      disabled={busy || !item.libraryId}
+                      aria-pressed={inPlaylist}
+                      aria-label={`${item.title} parçasını ${selectedPlaylist.name} ${inPlaylist ? 'listesinden çıkar' : 'listesine ekle'}`}
+                      title={item.libraryId
+                        ? `${item.title} parçasını ${selectedPlaylist.name} ${inPlaylist ? 'listesinden çıkar' : 'listesine ekle'}`
+                        : 'Şarkı içerik kimliği henüz hazır değil'}
+                      onClick={() => {
+                        onTogglePlaylistTrack(item.id)
+                      }}
+                    >
+                      <PlaylistIcon active={inPlaylist} />
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className={favorite ? 'icon-button queue-item-favorite queue-item-favorite--active' : 'icon-button queue-item-favorite'}
+                    disabled={busy}
+                    aria-pressed={favorite}
+                    aria-label={`${item.title} parçasını ${favorite ? 'favorilerden çıkar' : 'favorilere ekle'}`}
+                    title={`${item.title} parçasını ${favorite ? 'favorilerden çıkar' : 'favorilere ekle'}`}
+                    onClick={() => {
+                      onToggleFavorite(item.id)
+                    }}
+                  >
+                    <HeartIcon filled={favorite} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button queue-item-remove"
+                    disabled={busy}
+                    aria-label={`${item.title} parçasını çıkar`}
+                    title={`${item.title} parçasını çıkar`}
+                    onClick={() => {
+                      onRemoveItem(item.id)
+                    }}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M18 6 6 18M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
               </li>
             )
           })}
