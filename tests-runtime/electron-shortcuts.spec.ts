@@ -121,10 +121,10 @@ test('klavye kısayolları gerçek Electron ve HTMLAudioElement ile çalışır'
     await expect.poll(async () => (await storedSettings(page)).muted).toBe(false)
 
     await page.keyboard.press('f')
-    await expect(page.getByRole('button', { name: 'Favorilerden çıkar' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: 'Favorilerden çıkar', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect.poll(() => storedFavoriteCount(page)).toBe(1)
     await page.keyboard.press('f')
-    await expect(page.getByRole('button', { name: 'Favorilere ekle' })).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.getByRole('button', { name: 'Favorilere ekle', exact: true })).toHaveAttribute('aria-pressed', 'false')
     await expect.poll(() => storedFavoriteCount(page)).toBe(0)
 
     await page.keyboard.press('n')

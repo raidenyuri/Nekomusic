@@ -159,7 +159,7 @@ describe('App klavye kısayolları', () => {
 
   it('yazı alanlarını, değiştirici tuşları ve düğmenin doğal Space davranışını korur', async () => {
     const { engine } = await renderWithTracks()
-    const search = screen.getByPlaceholder('Şarkı adına göre ara…')
+    const search = screen.getByPlaceholderText('Şarkı adına göre ara…')
 
     expect(fireEvent.keyDown(search, { key: 'm' })).toBe(true)
     expect(engine.state.muted).toBe(false)
