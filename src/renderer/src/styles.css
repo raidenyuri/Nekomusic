@@ -300,6 +300,17 @@ button {
   max-width: 38ch;
 }
 
+.favorite-button {
+  align-self: center;
+  margin-top: 2px;
+}
+
+.favorite-button--active {
+  border-color: rgba(167, 139, 250, 0.38);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .playback-error {
   max-width: 48ch;
   margin: 0 auto;
@@ -527,6 +538,38 @@ button {
   color: var(--text-muted);
   font-size: 0.7rem;
   font-variant-numeric: tabular-nums;
+}
+
+.queue-heading-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.favorites-filter {
+  height: 32px;
+  padding: 0 9px;
+  font-size: 0.72rem;
+}
+
+.favorites-filter--active {
+  border-color: rgba(167, 139, 250, 0.38);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.favorites-count {
+  min-width: 20px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #15151c;
+  color: var(--text-secondary);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
 .queue-controls {
@@ -765,6 +808,25 @@ button {
   color: #f0abfc;
 }
 
+.queue-item-favorite {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  padding: 0;
+  border-color: transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.queue-item-favorite:hover:not(:disabled),
+.queue-item-favorite--active {
+  border-color: rgba(167, 139, 250, 0.24);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 @media (max-width: 720px) {
   .header-inner {
     align-items: flex-start;
@@ -802,6 +864,16 @@ button {
   .queue-sort {
     max-width: none;
     flex: 1;
+  }
+
+  .queue-heading-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .queue-heading-actions {
+    width: 100%;
+    justify-content: space-between;
   }
 }
 

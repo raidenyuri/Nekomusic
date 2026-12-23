@@ -4,7 +4,7 @@ export default defineConfig({
   testDir: 'tests-runtime',
   timeout: 60_000,
   workers: 1,
-  reporter: 'list',
+  reporter: [['list'], ['json', { outputFile: 'test-results/playwright-report.json' }]],
   use: {
     trace: 'off'
   }

@@ -54,6 +54,10 @@ jobs:
       - name: Runtime smoke testi (gerçek Electron)
         run: npm run test:runtime
 
+      - name: Runtime hata ayrıntılarını annotation olarak raporla
+        if: failure()
+        run: node tests-runtime/print-failures.mjs
+
       - name: Ekran görüntüsü dosyalarını ve PNG boyutlarını raporla
         if: always()
         run: >-
@@ -65,6 +69,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: nekomusic-stage4-screenshots
+          name: nekomusic-favorites-screenshots
           path: test-results/screenshots/
           if-no-files-found: error

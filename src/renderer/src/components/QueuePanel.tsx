@@ -1,5 +1,6 @@
 import type { DragEvent, JSX } from 'react'
 import type { QueueItem, SortMode } from '../queue/queue'
+import { getTrackLibraryId } from '../favorites/favorites'
 
 function SearchIcon(): JSX.Element {
   return (
@@ -30,6 +31,14 @@ function MusicNoteIcon(): JSX.Element {
   )
 }
 
+function HeartIcon({ filled }: { filled: boolean }): JSX.Element {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z" />
+    </svg>
+  )
+}
+
 export interface QueuePanelProps {
   items: QueueItem[]
   totalItems: number
@@ -39,6 +48,11 @@ export interface QueuePanelProps {
   busy?: boolean
   dragActive?: boolean
   summaryError?: string | null
+  favoriteIds: ReadonlySet<string>
+  favoritesOnly: boolean
+  favoriteCount: number
+  onToggleFavorite: (id: string) => void
+  onFavoritesOnlyChange: (only: boolean) => void
   onQueryChange: (query: string) => void
   onSortChange: (sort: SortMode) => void
   onSelectItem: (id: string) => void
@@ -57,6 +71,11 @@ export default function QueuePanel({
   busy = false,
   dragActive = false,
   summaryError = null,
+  favoriteIds,
+  favoritesOnly,
+  favoriteCount,
+  onToggleFavorite,
+  onFavoritesOnlyChange,
   onQueryChange,
   onSortChange,
   onSelectItem,
@@ -66,6 +85,27 @@ export default function QueuePanel({
   onDrop
 }: QueuePanelProps): JSX.Element {
   const hasAnyItems = totalItems > 0
+  const initialEmpty = !hasAnyItems && !favoritesOnly
+
+  let emptyTitle = 'Aramaya uygun şarkı yok.'
+  let emptyHint = 'Farklı bir şarkı adı deneyebilirsin.'
+  if (initialEmpty) {
+    emptyTitle = 'Müziklerini buraya bırak'
+    emptyHint = 'MP3 dosyalarını veya bir klasörü buraya sürükleyip bırakabilirsin.'
+  } else if (favoritesOnly && !hasAnyItems) {
+    emptyTitle = favoriteCount > 0 ? 'Kayıtlı favorilerin burada' : 'Henüz favori şarkı yok'
+    emptyHint = favoriteCount > 0
+      ? 'Kuyruk henüz kalıcı olmadığı için favori dosyalarını tekrar eklediğinde burada görünürler.'
+      : 'Bir şarkının kalp düğmesini kullanarak favorilere ekleyebilirsin.'
+  } else if (favoritesOnly && query.trim()) {
+    emptyTitle = 'Aramaya uygun favori şarkı yok.'
+    emptyHint = 'Aramayı temizlemeyi veya farklı bir şarkı adı denemeyi deneyebilirsin.'
+  } else if (favoritesOnly) {
+    emptyTitle = 'Kuyrukta favori şarkı yok.'
+    emptyHint = favoriteCount > 0
+      ? 'Kayıtlı favorilerinin dosyaları bu kuyrukta değil. Dosyaları tekrar ekleyebilirsin.'
+      : 'Şarkı satırlarındaki kalp düğmesiyle favori ekleyebilirsin.'
+  }
 
   return (
     <section
@@ -79,7 +119,23 @@ export default function QueuePanel({
         <h2 className="panel-heading" id="queue-heading">
           Çalma Kuyruğu
         </h2>
-        <span className="queue-count">{totalItems} şarkı</span>
+        <div className="queue-heading-actions">
+          <button
+            type="button"
+            className={favoritesOnly ? 'icon-button favorites-filter favorites-filter--active' : 'icon-button favorites-filter'}
+            aria-pressed={favoritesOnly}
+            aria-label={favoritesOnly ? 'Tüm kuyruğu göster' : 'Favorileri göster'}
+            title={favoritesOnly ? 'Tüm kuyruğu göster' : 'Yalnızca kuyruktaki favorileri göster'}
+            onClick={() => {
+              onFavoritesOnlyChange(!favoritesOnly)
+            }}
+          >
+            <HeartIcon filled={favoritesOnly} />
+            <span aria-hidden="true">Favoriler</span>
+            <span className="favorites-count" aria-hidden="true">{favoriteCount}</span>
+          </button>
+          <span className="queue-count">{totalItems} şarkı</span>
+        </div>
       </div>
 
       <div className="queue-controls">
@@ -122,27 +178,22 @@ export default function QueuePanel({
         </p>
       ) : null}
 
-      {!hasAnyItems ? (
-        <div className="queue-empty">
+      {items.length === 0 ? (
+        <div className={initialEmpty ? 'queue-empty' : 'queue-empty queue-empty--search'}>
           <span className="queue-empty-icon">
-            <ImportIcon />
+            {initialEmpty ? <ImportIcon /> : favoritesOnly ? <HeartIcon filled={favoriteCount > 0} /> : <SearchIcon />}
           </span>
-          <h3 className="queue-empty-title">Müziklerini buraya bırak</h3>
-          <p className="empty-hint">MP3 dosyalarını veya bir klasörü buraya sürükleyip bırakabilirsin.</p>
-          <p className="queue-empty-hint">Üstteki Dosya Aç ve Klasör Aç düğmelerini de kullanabilirsin.</p>
-        </div>
-      ) : items.length === 0 ? (
-        <div className="queue-empty queue-empty--search">
-          <span className="queue-empty-icon">
-            <SearchIcon />
-          </span>
-          <h3 className="queue-empty-title">Aramaya uygun şarkı yok.</h3>
-          <p className="empty-hint">Farklı bir şarkı adı deneyebilirsin.</p>
+          <h3 className="queue-empty-title">{emptyTitle}</h3>
+          <p className="empty-hint">{emptyHint}</p>
+          {initialEmpty ? (
+            <p className="queue-empty-hint">Üstteki Dosya Aç ve Klasör Aç düğmelerini de kullanabilirsin.</p>
+          ) : null}
         </div>
       ) : (
         <ul className="queue-list" aria-label="Kuyruktaki şarkılar">
           {items.map((item) => {
             const isCurrent = item.id === currentId
+            const favorite = favoriteIds.has(getTrackLibraryId(item))
             return (
               <li key={item.id} className={isCurrent ? 'queue-item queue-item--current' : 'queue-item'}>
                 <span className="queue-item-marker" aria-hidden="true">
@@ -157,6 +208,19 @@ export default function QueuePanel({
                   }}
                 >
                   {item.title}
+                </button>
+                <button
+                  type="button"
+                  className={favorite ? 'icon-button queue-item-favorite queue-item-favorite--active' : 'icon-button queue-item-favorite'}
+                  disabled={busy}
+                  aria-pressed={favorite}
+                  aria-label={`${item.title} parçasını ${favorite ? 'favorilerden çıkar' : 'favorilere ekle'}`}
+                  title={`${item.title} parçasını ${favorite ? 'favorilerden çıkar' : 'favorilere ekle'}`}
+                  onClick={() => {
+                    onToggleFavorite(item.id)
+                  }}
+                >
+                  <HeartIcon filled={favorite} />
                 </button>
                 <button
                   type="button"

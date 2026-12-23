@@ -127,6 +127,7 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
 
     await waitForQueueItem('ahmet')
+    await waitForQueueItem('burak')
     expect(queueItem('burak')).toBeDefined()
     expect(queueItem('ahmet').getAttribute('aria-current')).toBe('true')
     // Otomatik çalmaz: play hiç çağrılmadı, Duraklat düğmesi yok.
@@ -145,9 +146,11 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
 
     await waitForQueueItem('ahmet')
     expect(within(queueList()).queryByText('notlar')).toBeNull()
-    const alert = screen.getByRole('alert')
-    expect(alert.textContent).toContain('notlar.txt')
-    expect(alert.textContent).toContain('yalnızca MP3')
+    await waitFor(() => {
+      const alert = screen.getByRole('alert')
+      expect(alert.textContent).toContain('notlar.txt')
+      expect(alert.textContent).toContain('yalnızca MP3')
+    })
   })
 
   it('dialog iptali (null) no-op: kuyruk değişmez, hata üretilmez', async () => {
@@ -190,10 +193,12 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     // Başarısız dosya kuyruğa girmedi:
     expect(within(queueList()).queryByText('bozuk')).toBeNull()
     // Mesaj format reddi DEĞİL, okunamayan dosya mesajı:
-    const alert = screen.getByRole('alert')
-    expect(alert.textContent).toContain('Okunamayan dosyalar')
-    expect(alert.textContent).toContain('bozuk.mp3')
-    expect(alert.textContent).not.toContain('yalnızca MP3')
+    await waitFor(() => {
+      const alert = screen.getByRole('alert')
+      expect(alert.textContent).toContain('Okunamayan dosyalar')
+      expect(alert.textContent).toContain('bozuk.mp3')
+      expect(alert.textContent).not.toContain('yalnızca MP3')
+    })
   })
 
   it('okuma tamamlandığında selection release edilir (hata durumlarında da)', async () => {
@@ -639,7 +644,9 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
       expect(releaseSelection).toHaveBeenCalledWith('sel-1')
     })
     // Dosya okunamadı mesajı gösterilir; kuyruk boş kalır.
-    expect(screen.getByRole('alert').textContent).toContain('Okunamayan dosyalar')
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('Okunamayan dosyalar')
+    })
   })
 
   it('unmount sonrası tamamlanan okuma: yeni object URL, kuyruk veya engine güncellemesi olmaz; release edilir', async () => {
@@ -688,9 +695,11 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
 
     await waitForQueueItem('klasik')
     expect(within(queueList()).queryByText('notlar')).toBeNull()
-    const alert = screen.getByRole('alert')
-    expect(alert.textContent).toContain('notlar.txt')
-    expect(alert.textContent).toContain('yalnızca MP3')
+    await waitFor(() => {
+      const alert = screen.getByRole('alert')
+      expect(alert.textContent).toContain('notlar.txt')
+      expect(alert.textContent).toContain('yalnızca MP3')
+    })
   })
 
   it('drop: birden fazla dosyada kısmi okuma hatası — başarılı dosyalar eklenir', async () => {
@@ -707,9 +716,11 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
 
     await waitForQueueItem('iyi')
     expect(within(queueList()).queryByText('bozuk2')).toBeNull()
-    const alert = screen.getByRole('alert')
-    expect(alert.textContent).toContain('Okunamayan dosyalar')
-    expect(alert.textContent).toContain('bozuk2.mp3')
+    await waitFor(() => {
+      const alert = screen.getByRole('alert')
+      expect(alert.textContent).toContain('Okunamayan dosyalar')
+      expect(alert.textContent).toContain('bozuk2.mp3')
+    })
   })
 
   it('Klasör Aç akışı dosyaları ekler', async () => {
@@ -720,6 +731,69 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Klasör Aç' }))
     await waitForQueueItem('klasor')
+  })
+
+  it('favoriler içerik kimliğiyle kalıcı olur; filtre ve Now Playing toggle çalışır', async () => {
+    installNeko({
+      selectFiles: async () => fakeSelection([
+        { id: 'file-ahmet', name: 'ahmet.mp3' },
+        { id: 'file-burak', name: 'burak.mp3' }
+      ])
+    })
+    const first = render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
+    await waitForQueueItem('ahmet')
+    await waitForQueueItem('burak')
+    await waitFor(() => {
+      expect((screen.getByRole('button', { name: 'Dosya Aç' }) as HTMLButtonElement).disabled).toBe(false)
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını favorilere ekle' }))
+    expect(screen.getByRole('button', { name: 'ahmet parçasını favorilerden çıkar' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Favorilerden çıkar' })).toBeDefined()
+    expect(JSON.parse(window.localStorage.getItem('nekomusic.favorites.v1') ?? '[]')).toHaveLength(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Favorileri göster' }))
+    expect(queueItem('ahmet')).toBeDefined()
+    expect(within(queueList()).queryByText('burak')).toBeNull()
+    expect(queueItem('ahmet').getAttribute('aria-current')).toBe('true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tüm kuyruğu göster' }))
+    expect(queueItem('burak')).toBeDefined()
+    first.unmount()
+
+    // Yeni App ve yeni geçici kuyruk ID'leri: favori içerik hash'i ile geri gelmeli.
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
+    await waitForQueueItem('ahmet')
+    await waitForQueueItem('burak')
+    expect(screen.getByRole('button', { name: 'ahmet parçasını favorilerden çıkar' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'burak parçasını favorilere ekle' })).toBeDefined()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Favorilerden çıkar' }))
+    expect(screen.getByRole('button', { name: 'ahmet parçasını favorilere ekle' })).toBeDefined()
+    expect(JSON.parse(window.localStorage.getItem('nekomusic.favorites.v1') ?? '[]')).toHaveLength(0)
+  })
+
+  it('şarkıyı kuyruktan çıkarmak favori kaydını silmez', async () => {
+    installNeko({
+      selectFiles: async () => fakeSelection([{ id: 'file-ahmet', name: 'ahmet.mp3' }])
+    })
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
+    await waitForQueueItem('ahmet')
+    await waitFor(() => {
+      expect((screen.getByRole('button', { name: 'Dosya Aç' }) as HTMLButtonElement).disabled).toBe(false)
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını favorilere ekle' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını çıkar' }))
+    expect(screen.getByText('Müziklerini buraya bırak')).toBeDefined()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
+    await waitForQueueItem('ahmet')
+    expect(screen.getByRole('button', { name: 'ahmet parçasını favorilerden çıkar' })).toBeDefined()
   })
 
   it('window.neko.version stage-4 olur', () => {

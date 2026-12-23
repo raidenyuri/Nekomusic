@@ -62,6 +62,14 @@ function MusicNoteIcon(): JSX.Element {
   )
 }
 
+function HeartIcon({ filled }: { filled: boolean }): JSX.Element {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z" />
+    </svg>
+  )
+}
+
 export interface NowPlayingPanelProps {
   /** Panel yalnızca id/title kullanır; src playback state içinde kalır. */
   track?: Pick<Track, 'id' | 'title'> | null
@@ -74,6 +82,8 @@ export interface NowPlayingPanelProps {
   onNext?: () => void
   canGoPrevious?: boolean
   canGoNext?: boolean
+  isFavorite?: boolean
+  onToggleFavorite?: () => void
 }
 
 function formatTime(seconds: number): string {
@@ -115,7 +125,9 @@ export default function NowPlayingPanel({
   onPrevious,
   onNext,
   canGoPrevious = false,
-  canGoNext = false
+  canGoNext = false,
+  isFavorite = false,
+  onToggleFavorite
 }: NowPlayingPanelProps): JSX.Element {
   const hasTrack = track !== null
   const status = playback?.status ?? 'idle'
@@ -166,6 +178,26 @@ export default function NowPlayingPanel({
           <p className="empty-hint">Dosya aç, klasör seç veya MP3 dosyalarını sürükleyip bırak.</p>
         )}
       </div>
+
+      {hasTrack ? (
+        <button
+          type="button"
+          className={isFavorite ? 'icon-button favorite-button favorite-button--active' : 'icon-button favorite-button'}
+          disabled={onToggleFavorite === undefined}
+          aria-pressed={isFavorite}
+          aria-label={isFavorite ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+          title={onToggleFavorite ? (isFavorite ? 'Bu şarkıyı favorilerden çıkar' : 'Bu şarkıyı favorilere ekle') : 'Favori kontrolü kullanılamıyor'}
+          onClick={() => {
+            if (onToggleFavorite) {
+              onToggleFavorite()
+            }
+          }}
+        >
+          <HeartIcon filled={isFavorite} />
+          <span aria-hidden="true">{isFavorite ? 'Favorilerde' : 'Favori'}</span>
+        </button>
+      ) : null}
+
       {hasTrack && playback?.error ? (
         <p className="playback-error" role="alert">
           {playback.error}

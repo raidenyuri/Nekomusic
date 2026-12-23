@@ -26,14 +26,20 @@
 - Yuvarlatılmış paneller
 - Solda oynatıcı, sağda çalma kuyruğu
 
+## v0.2 Onaylanan Kapsam
+
+Kullanıcı bu üç özelliği istedi; her biri ayrı stage ve ayrı PR ile uygulanır:
+
+- Favoriler: kuyruk satırı ve Şimdi Çalınan üzerinden ekleme/çıkarma, favori filtresi, içerik kimliğiyle yerel kalıcılık.
+- Çalma listeleri: sonraki ayrı stage; favorilerin içerik kimliği altyapısını kullanacak.
+- Dinleme istatistikleri: sonraki ayrı stage; oynatma olaylarından ölçülebilecek verileri kullanacak.
+
 ## v0.2 Adayları
 
-Aşağıdaki özellikler v0.1 kapsamı dışındadır; ayrı değerlendirilir:
+Aşağıdaki özellikler henüz onaylanmamıştır; ayrı değerlendirilir:
 
 - Ek ses formatları (FLAC, OGG, WAV vb.)
 - LRC söz desteği
-- Dinleme istatistikleri
-- Favoriler
 - Ekolayzer
 - Görselleştirici
 - Ek oynatma modları

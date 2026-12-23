@@ -27,6 +27,16 @@ import {
 } from './queue/queue'
 import { ObjectUrlRegistry } from './queue/object-urls'
 import { captureDataTransfer, collectDroppedFiles, readDroppedFile, titleFromFileName, type CapturedDropData } from './queue/drop-utils'
+import { createTrackIdentity } from './library/track-identity'
+import {
+  getTrackLibraryId,
+  isFavorite,
+  readFavorites,
+  toggleFavorite,
+  writeFavorites,
+  type FavoriteItem,
+  type FavoriteTrack
+} from './favorites/favorites'
 import Header from './components/Header'
 import NowPlayingPanel from './components/NowPlayingPanel'
 import QueuePanel from './components/QueuePanel'
@@ -55,8 +65,22 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const [summaryError, setSummaryError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [dragActive, setDragActive] = useState(false)
+  const [initialFavorites] = useState(() => readFavorites())
+  const [favorites, setFavorites] = useState<FavoriteTrack[]>(initialFavorites.favorites)
+  const [favoritesSaveError, setFavoritesSaveError] = useState<string | null>(null)
+  const [favoritesOnly, setFavoritesOnly] = useState(false)
 
   const registry = useMemo(() => new ObjectUrlRegistry(), [])
+  const favoritesRef = useRef(favorites)
+
+  // Favori değişiklikleri event handler içinde senkron yazılır; effect
+  // gecikmesi veya StrictMode çift çalıştırması depolamayı etkilemez.
+  const updateFavorites = useCallback((item: FavoriteItem): void => {
+    const next = toggleFavorite(favoritesRef.current, item)
+    favoritesRef.current = next
+    setFavorites(next)
+    setFavoritesSaveError(writeFavorites(next))
+  }, [])
 
   // Kuyruk referansı her geçişte senkron güncellenir: async akışlar bir
   // render'ı beklemeden art arda çalışsa bile hep güncel kuyruğu okur.
@@ -118,14 +142,19 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
 
   /** Tek bir dosyayı okunan byte'larla kuyruğa ekler. */
   const appendOne = useCallback(
-    (title: string, bytes: Uint8Array): void => {
+    async (title: string, bytes: Uint8Array): Promise<void> => {
       // Unmount sonrası tamamlanan okuma: URL oluşturma, kuyruk ve engine
       // güncellemesi yapılmaz.
       if (!mountedRef.current) {
         return
       }
+      const libraryId = await createTrackIdentity(bytes)
+      // Hash işlemi sırasında da unmount olmuş olabilir.
+      if (!mountedRef.current) {
+        return
+      }
       const id = createQueueItemId()
-      const result = addItem(queueRef.current, id, title)
+      const result = addItem(queueRef.current, id, title, libraryId)
       registry.create(id, bytes)
       setQueue(result.state)
       if (result.becameCurrent) {
@@ -150,7 +179,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
               unreadable.push(file.name)
               continue
             }
-            appendOne(titleFromFileName(file.name), bytes)
+            await appendOne(titleFromFileName(file.name), bytes)
           } catch {
             unreadable.push(file.name)
           }
@@ -240,7 +269,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
         for (const dropped of result.accepted) {
           try {
             const bytes = await readDroppedFile(dropped.file)
-            appendOne(titleFromFileName(dropped.name), bytes)
+            await appendOne(titleFromFileName(dropped.name), bytes)
           } catch {
             unreadable.push(dropped.name)
           }
@@ -334,14 +363,38 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     }
   }, [engineClear, injectedEngine, registry])
 
-  const visibleItems = useMemo(() => filterItems(queue, searchQuery), [queue, searchQuery])
+  const favoriteIds = useMemo(
+    () => new Set(favorites.map((favorite) => favorite.libraryId)),
+    [favorites]
+  )
+  const visibleItems = useMemo(() => {
+    const filtered = filterItems(queue, searchQuery)
+    if (!favoritesOnly) {
+      return filtered
+    }
+    return filtered.filter((item) => favoriteIds.has(getTrackLibraryId(item)))
+  }, [favoriteIds, favoritesOnly, queue, searchQuery])
   const currentTrack = useMemo(
     () => queue.items.find((item) => item.id === queue.currentId) ?? null,
     [queue]
   )
+  const currentIsFavorite = currentTrack ? isFavorite(favorites, currentTrack) : false
+  const handleToggleCurrentFavorite = useCallback((): void => {
+    if (currentTrack) {
+      updateFavorites(currentTrack)
+    }
+  }, [currentTrack, updateFavorites])
+  const handleToggleQueueFavorite = useCallback((id: string): void => {
+    const item = queueRef.current.items.find((candidate) => candidate.id === id)
+    if (item) {
+      updateFavorites(item)
+    }
+  }, [updateFavorites])
   const handleMuteToggle = useCallback(() => {
     engineSetMuted(!engineState.muted)
   }, [engineSetMuted, engineState.muted])
+  const panelError =
+    [summaryError, initialFavorites.error, favoritesSaveError].filter((value) => value !== null).join(' ') || null
 
   return (
     <div className="app">
@@ -358,6 +411,8 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
           onNext={handleNext}
           canGoPrevious={canGoPrevious(queue)}
           canGoNext={canGoNext(queue)}
+          isFavorite={currentIsFavorite}
+          onToggleFavorite={handleToggleCurrentFavorite}
         />
         <QueuePanel
           items={visibleItems}
@@ -367,7 +422,12 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
           sort={queue.sort}
           busy={busy}
           dragActive={dragActive}
-          summaryError={summaryError}
+          summaryError={panelError}
+          favoriteIds={favoriteIds}
+          favoritesOnly={favoritesOnly}
+          favoriteCount={favorites.length}
+          onToggleFavorite={handleToggleQueueFavorite}
+          onFavoritesOnlyChange={setFavoritesOnly}
           onQueryChange={setSearchQuery}
           onSortChange={(sort: SortMode) => setQueue(sortItems(queueRef.current, sort))}
           onSelectItem={handleSelectItem}
