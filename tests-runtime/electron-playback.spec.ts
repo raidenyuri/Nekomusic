@@ -51,8 +51,13 @@ function parseTimeToSeconds(text: string): number | null {
 
 async function readTimeLabel(page: Page): Promise<string> {
   return page.evaluate(() => {
-    const labels = Array.from(document.querySelectorAll('.empty-hint'))
-    return labels.map((el) => el.textContent ?? '').find((t) => t.includes('/')) ?? ''
+    const labels = Array.from(document.querySelectorAll('.progress-times span'))
+    if (labels.length < 2) {
+      return ''
+    }
+    const current = labels[0]?.textContent ?? ''
+    const duration = labels[1]?.textContent ?? ''
+    return current + ' / ' + duration
   })
 }
 

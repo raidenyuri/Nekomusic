@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { CSSProperties, JSX } from 'react'
 import { canSeekPlayback, type PlaybackState, type Track } from '../playback/engine'
 
 function SkipBackIcon(): JSX.Element {
@@ -11,7 +11,7 @@ function SkipBackIcon(): JSX.Element {
 
 function PlayIcon(): JSX.Element {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M7 4l14 8-14 8z" />
     </svg>
   )
@@ -19,7 +19,7 @@ function PlayIcon(): JSX.Element {
 
 function PauseIcon(): JSX.Element {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M6 4h4v16H6zM14 4h4v16h-4z" />
     </svg>
   )
@@ -33,10 +33,31 @@ function SkipForwardIcon(): JSX.Element {
   )
 }
 
-function VolumeIcon(): JSX.Element {
+function VolumeIcon({ muted }: { muted: boolean }): JSX.Element {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M11 5 6 9H2v6h4l5 4z" />
+      {muted ? (
+        <>
+          <path d="m16 9 5 5" />
+          <path d="m21 9-5 5" />
+        </>
+      ) : (
+        <>
+          <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+          <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+        </>
+      )}
+    </svg>
+  )
+}
+
+function MusicNoteIcon(): JSX.Element {
+  return (
+    <svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9 18V5l12-2v13" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="18" cy="16" r="3" />
     </svg>
   )
 }
@@ -63,6 +84,25 @@ function formatTime(seconds: number): string {
   const mins = Math.floor(total / 60)
   const secs = total % 60
   return `${mins}:${secs.toString().padStart(2, '0')}`
+}
+
+function playbackStatusLabel(status: PlaybackState['status']): string {
+  switch (status) {
+    case 'idle':
+      return 'Yüklenmedi'
+    case 'loading':
+      return 'Yükleniyor'
+    case 'playing':
+      return 'Çalıyor'
+    case 'paused':
+      return 'Duraklatıldı'
+    case 'ended':
+      return 'Bitti'
+    case 'error':
+      return 'Oynatılamadı'
+    default:
+      return 'Hazır'
+  }
 }
 
 export default function NowPlayingPanel({
@@ -105,36 +145,45 @@ export default function NowPlayingPanel({
   const canMute = hasTrack && onMuteToggle !== undefined
 
   return (
-    <section className="panel" aria-labelledby="now-playing-heading">
-      <h2 className="panel-heading" id="now-playing-heading">
+    <section className="panel now-playing-panel" aria-labelledby="now-playing-heading">
+      <h2 className="panel-heading now-playing-heading" id="now-playing-heading">
         Şimdi Çalınan
       </h2>
 
-      <div className="cover-placeholder" aria-hidden="true" />
+      <div className="cover-placeholder" aria-hidden="true">
+        <MusicNoteIcon />
+      </div>
 
-      {hasTrack ? (
-        <h3 className="empty-title">{track.title}</h3>
-      ) : (
-        <h3 className="empty-title">Çalan şarkı yok</h3>
-      )}
-      {hasTrack ? (
-        <p className="empty-hint">{formatTime(currentTime)} / {formatTime(duration)}</p>
-      ) : (
-        <p className="empty-hint">Henüz hiçbir şarkı seçilmedi. Dosya eklemek için üstteki Dosya Aç ya da Klasör Aç düğmelerini kullan veya dosyaları sağdaki kuyruğa sürükle.</p>
-      )}
+      <div className="track-meta">
+        {hasTrack ? (
+          <h3 className="empty-title track-title">{track.title}</h3>
+        ) : (
+          <h3 className="empty-title track-title">Çalan şarkı yok</h3>
+        )}
+        {hasTrack ? (
+          <p className="track-status">{playbackStatusLabel(status)}</p>
+        ) : (
+          <p className="empty-hint">Dosya aç, klasör seç veya MP3 dosyalarını sürükleyip bırak.</p>
+        )}
+      </div>
       {hasTrack && playback?.error ? (
-        <p className="empty-hint" role="alert">
+        <p className="playback-error" role="alert">
           {playback.error}
         </p>
       ) : null}
 
       <div className="progress-row">
-        <label className="time-label" htmlFor="seek">
+        <div className="progress-times" aria-hidden="true">
+          <span>{formatTime(currentTime)}</span>
+          <span>{formatTime(duration)}</span>
+        </div>
+        <label className="sr-only" htmlFor="seek">
           İlerleme
         </label>
         <input
           id="seek"
-          className="range"
+          className="range seek-range"
+          style={{ '--range-progress': `${duration > 0 ? (currentTime / duration) * 100 : 0}%` } as CSSProperties}
           type="range"
           min={0}
           max={Math.max(duration, 1)}
@@ -153,7 +202,7 @@ export default function NowPlayingPanel({
       <div className="transport-row">
         <button
           type="button"
-          className="transport-button"
+          className="transport-button transport-button--skip"
           disabled={!(onPrevious !== undefined && canGoPrevious)}
           aria-label="Önceki şarkı"
           title={onPrevious !== undefined && canGoPrevious ? 'Önceki şarkı' : 'Önceki şarkı (kuyruğun başındasınız)'}
@@ -181,7 +230,7 @@ export default function NowPlayingPanel({
         </button>
         <button
           type="button"
-          className="transport-button"
+          className="transport-button transport-button--skip"
           disabled={!(onNext !== undefined && canGoNext)}
           aria-label="Sonraki şarkı"
           title={onNext !== undefined && canGoNext ? 'Sonraki şarkı' : 'Sonraki şarkı (kuyruğun sonundasınız)'}
@@ -198,7 +247,7 @@ export default function NowPlayingPanel({
       <div className="volume-row">
         <button
           type="button"
-          className="icon-button"
+          className="icon-button volume-button"
           disabled={!canMute}
           aria-label={muted ? 'Sesi aç' : 'Sessize al'}
           title={canMute ? (muted ? 'Sesi aç' : 'Sessize al') : 'Sessize alma (şarkı yüklenmedi)'}
@@ -208,12 +257,13 @@ export default function NowPlayingPanel({
             }
           }}
         >
-          <VolumeIcon />
+          <VolumeIcon muted={muted} />
         </button>
-        <label htmlFor="volume">Ses düzeyi</label>
+        <label className="volume-label" htmlFor="volume">Ses düzeyi</label>
         <input
           id="volume"
-          className="range"
+          className="range volume-range"
+          style={{ '--range-progress': `${Math.round(volume * 100)}%` } as CSSProperties}
           type="range"
           min={0}
           max={100}
@@ -227,6 +277,9 @@ export default function NowPlayingPanel({
             }
           }}
         />
+        <span className="volume-value" aria-hidden="true">
+          {muted ? 'Kapalı' : `${Math.round(volume * 100)}%`}
+        </span>
       </div>
     </section>
   )

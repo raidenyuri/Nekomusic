@@ -159,7 +159,7 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     await waitFor(() => {
       expect(selectFiles).toHaveBeenCalledTimes(1)
     })
-    expect(screen.getByText('Henüz şarkı eklenmedi.')).toBeDefined()
+    expect(screen.getByText('Müziklerini buraya bırak')).toBeDefined()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -603,7 +603,7 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
       expect(screen.getByRole('alert').textContent).toContain('başarısız')
     })
     // Kuyruk boş kaldı:
-    expect(screen.getByText('Henüz şarkı eklenmedi.')).toBeDefined()
+    expect(screen.getByText('Müziklerini buraya bırak')).toBeDefined()
   })
 
   it('releaseSelection rejection: mesaj gösterilir, unhandled rejection yok, kuyruk korunur', async () => {

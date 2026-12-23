@@ -76,7 +76,7 @@ describe('NowPlayingPanel', () => {
   it('boş durum başlığını ve dürüst açıklamayı gösterir', () => {
     render(<NowPlayingPanel />)
     expect(screen.getByText('Çalan şarkı yok')).toBeDefined()
-    expect(screen.getByText(/Dosya eklemek için üstteki/)).toBeDefined()
+    expect(screen.getByText(/Dosya aç, klasör seç veya MP3 dosyalarını/)).toBeDefined()
   })
 
   it('oynatma ve ses kontrolleri track yokken disabled durumdadır', () => {
@@ -126,7 +126,8 @@ describe('NowPlayingPanel', () => {
 
 describe('QueuePanel', () => {  it('boş kuyrukta dürüst mesaj ve öneri gösterir', () => {
     render(<QueuePanel {...emptyQueuePanelProps} />)
-    expect(screen.getByText('Henüz şarkı eklenmedi.')).toBeDefined()
+    expect(screen.getByText(/MP3 dosyalarını veya bir klasörü/)).toBeDefined()
+    expect(screen.getByText('Müziklerini buraya bırak')).toBeDefined()
     expect(screen.queryByText('Aramaya uygun şarkı yok.')).toBeNull()
   })
 
@@ -141,7 +142,7 @@ describe('QueuePanel', () => {  it('boş kuyrukta dürüst mesaj ve öneri göst
       />
     )
     expect(screen.getByText('Aramaya uygun şarkı yok.')).toBeDefined()
-    expect(screen.queryByText('Henüz şarkı eklenmedi.')).toBeNull()
+    expect(screen.queryByText('Müziklerini buraya bırak')).toBeNull()
   })
 
   it('liste itemleri, current vurgusu ve çıkarma erişilebilir adları', () => {
