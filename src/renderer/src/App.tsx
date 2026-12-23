@@ -9,7 +9,9 @@ import {
   type DragEvent,
   type JSX
 } from 'react'
+import { canSeekPlayback } from './playback/engine'
 import type { PlaybackEngine, Track } from './playback/engine'
+import { resolveShortcutAction } from './shortcuts/shortcuts'
 import { parseQueueStateDto } from '../../shared/queue-persistence'
 import { usePlaybackEngine } from './playback/usePlaybackEngine'
 import {
@@ -110,6 +112,15 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const favoritesRef = useRef(favorites)
   const playlistsRef = useRef(playlists)
   const settingsRef = useRef(initialSettings.settings)
+  const engineStateRef = useRef(engineState)
+  const busyRef = useRef(busy)
+
+  // Klavye dinleyicisi timeupdate sırasında yeniden bağlanmaz; en güncel
+  // playback ve dialog durumunu bu referanslardan okur.
+  useEffect(() => {
+    engineStateRef.current = engineState
+    busyRef.current = busy
+  }, [busy, engineState])
 
   // Tema boyamadan önce uygulanır; kayıtlı açık tema açılışta koyu flash oluşturmaz.
   useLayoutEffect(() => {
@@ -742,6 +753,80 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     settingsRef.current = next
     setSettingsSaveError(writeSettings(next))
   }, [engineSetMuted])
+
+  const shortcutActionsRef = useRef({
+    togglePlay: engineTogglePlay,
+    seek: engineSeek,
+    setVolume: handleVolumeChange,
+    toggleMute: handleMuteToggle,
+    toggleFavorite: handleToggleCurrentFavorite,
+    next: handleNext,
+    previous: handlePrevious
+  })
+  useEffect(() => {
+    shortcutActionsRef.current = {
+      togglePlay: engineTogglePlay,
+      seek: engineSeek,
+      setVolume: handleVolumeChange,
+      toggleMute: handleMuteToggle,
+      toggleFavorite: handleToggleCurrentFavorite,
+      next: handleNext,
+      previous: handlePrevious
+    }
+  })
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      const playback = engineStateRef.current
+      const currentQueue = queueRef.current
+      const currentId = currentQueue.currentId
+      const action = resolveShortcutAction(event, {
+        busy: busyRef.current,
+        hasCurrentTrack: currentId !== null && playback.track?.id === currentId,
+        canSeek: canSeekPlayback(playback),
+        currentTime: playback.currentTime,
+        duration: playback.duration,
+        volume: settingsRef.current.volume,
+        canGoNext: canGoNext(currentQueue),
+        canGoPrevious: canGoPrevious(currentQueue)
+      })
+      if (!action) {
+        return
+      }
+
+      event.preventDefault()
+      const actions = shortcutActionsRef.current
+      switch (action.type) {
+        case 'togglePlay':
+          actions.togglePlay()
+          break
+        case 'seek':
+          actions.seek(action.seconds)
+          break
+        case 'setVolume':
+          actions.setVolume(action.volume)
+          break
+        case 'toggleMute':
+          actions.toggleMute()
+          break
+        case 'toggleFavorite':
+          actions.toggleFavorite()
+          break
+        case 'next':
+          actions.next()
+          break
+        case 'previous':
+          actions.previous()
+          break
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [])
+
   const panelError =
     [
       summaryError,
