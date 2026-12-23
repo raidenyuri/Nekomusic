@@ -1,4 +1,5 @@
 import type { JSX, ReactElement } from 'react'
+import { isThemeId, THEME_LABELS, THEME_IDS, type ThemeId } from '../settings/settings'
 
 function MusicLogo(): JSX.Element {
   return (
@@ -64,6 +65,8 @@ export interface HeaderProps {
   onOpenFiles?: () => void
   onOpenFolder?: () => void
   busy?: boolean
+  theme?: ThemeId
+  onThemeChange?: (theme: ThemeId) => void
 }
 
 interface HeaderButtonProps {
@@ -96,7 +99,14 @@ function HeaderButton({ label, title, icon, disabled, ariaBusy, onClick }: Heade
   )
 }
 
-export default function Header({ onOpenFiles, onOpenFolder, busy = false }: HeaderProps): JSX.Element {
+export default function Header({
+  onOpenFiles,
+  onOpenFolder,
+  busy = false,
+  theme = 'dark',
+  onThemeChange
+}: HeaderProps): JSX.Element {
+  const themeDisabled = onThemeChange === undefined
   return (
     <header className="header">
       <div className="header-inner">
@@ -123,8 +133,27 @@ export default function Header({ onOpenFiles, onOpenFolder, busy = false }: Head
             ariaBusy={busy}
             onClick={onOpenFolder}
           />
-          {/* Tema ve Yardım henüz uygulanmadı; disabled ve dürüst biçimde görünür. */}
-          <HeaderButton label="Tema" title="Tema seçimi (henüz uygulanmadı)" icon={<PaletteIcon />} disabled />
+          <div className="theme-control" data-disabled={themeDisabled} title="Arayüz temasını seç">
+            <PaletteIcon />
+            <span className="theme-control-label" aria-hidden="true">Tema</span>
+            <select
+              className="theme-select"
+              aria-label="Tema"
+              value={theme}
+              disabled={themeDisabled}
+              onChange={(event) => {
+                const nextTheme: unknown = event.target.value
+                if (isThemeId(nextTheme)) {
+                  onThemeChange?.(nextTheme)
+                }
+              }}
+            >
+              {THEME_IDS.map((id) => (
+                <option key={id} value={id}>{THEME_LABELS[id]}</option>
+              ))}
+            </select>
+          </div>
+          {/* Yardım 6. aşamada uygulanacak; o zamana kadar dürüst biçimde disabled. */}
           <HeaderButton label="Yardım" title="Yardım (henüz uygulanmadı)" icon={<HelpIcon />} disabled />
         </div>
       </div>

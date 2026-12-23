@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -54,7 +55,7 @@ import {
   readStatistics,
   type PlaybackSample
 } from './statistics/statistics'
-import { readSettings, writeSettings } from './settings/settings'
+import { readSettings, writeSettings, type ThemeId } from './settings/settings'
 import Header from './components/Header'
 import NowPlayingPanel from './components/NowPlayingPanel'
 import QueuePanel from './components/QueuePanel'
@@ -82,6 +83,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const [queueRestoreError, setQueueRestoreError] = useState<string | null>(null)
   const [queueSaveError, setQueueSaveError] = useState<string | null>(null)
   const [initialSettings] = useState(() => readSettings())
+  const [theme, setTheme] = useState<ThemeId>(initialSettings.settings.theme)
   const [settingsSaveError, setSettingsSaveError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [summaryError, setSummaryError] = useState<string | null>(null)
@@ -108,6 +110,17 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const favoritesRef = useRef(favorites)
   const playlistsRef = useRef(playlists)
   const settingsRef = useRef(initialSettings.settings)
+
+  // Tema boyamadan önce uygulanır; kayıtlı açık tema açılışta koyu flash oluşturmaz.
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.dataset.theme = theme
+    root.style.colorScheme = theme === 'light' ? 'light' : 'dark'
+    return () => {
+      delete root.dataset.theme
+      root.style.colorScheme = ''
+    }
+  }, [theme])
 
   // Kayıtlı ses ayarları yalnızca açılışta engine'e uygulanır; bu effect
   // varsayılanları kullanıcının kaydının üzerine yazmaz.
@@ -710,6 +723,12 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
       updateFavorites(item)
     }
   }, [updateFavorites])
+  const handleThemeChange = useCallback((nextTheme: ThemeId): void => {
+    const next = { ...settingsRef.current, theme: nextTheme }
+    settingsRef.current = next
+    setTheme(nextTheme)
+    setSettingsSaveError(writeSettings(next))
+  }, [])
   const handleVolumeChange = useCallback((volume: number): void => {
     engineSetVolume(volume)
     const next = { ...settingsRef.current, volume }
@@ -740,7 +759,13 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
 
   return (
     <div className="app">
-      <Header onOpenFiles={handleOpenFiles} onOpenFolder={handleOpenFolder} busy={busy} />
+      <Header
+        onOpenFiles={handleOpenFiles}
+        onOpenFolder={handleOpenFolder}
+        busy={busy}
+        theme={theme}
+        onThemeChange={handleThemeChange}
+      />
       <main className="content">
         <NowPlayingPanel
           track={currentTrack}

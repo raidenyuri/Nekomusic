@@ -72,7 +72,7 @@ describe('App queue and settings persistence', () => {
     createObjectUrlStub()
   })
 
-  it('kuyruk, current, sıralama, volume ve muted değerlerini yeniden mount’ta geri yükler', async () => {
+  it('kuyruk, current, sıralama, ses ve tema değerlerini yeniden mount’ta geri yükler', async () => {
     const queue = createQueueApiMock()
     const alphaBytes = new TextEncoder().encode('alpha-mp3')
     const betaBytes = new TextEncoder().encode('beta-mp3')
@@ -105,7 +105,10 @@ describe('App queue and settings persistence', () => {
     expect((screen.getByLabelText('Sıralama') as HTMLSelectElement).value).toBe('title-desc')
     expect((screen.getByLabelText('Ses düzeyi') as HTMLInputElement).value).toBe('37')
     expect(screen.getByRole('button', { name: 'Sesi aç' })).toBeDefined()
+    expect((screen.getByLabelText('Tema') as HTMLSelectElement).value).toBe('dark')
+    expect(document.documentElement.dataset.theme).toBe('dark')
 
+    fireEvent.change(screen.getByLabelText('Tema'), { target: { value: 'midnight' } })
     fireEvent.change(screen.getByLabelText('Ses düzeyi'), { target: { value: '62' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sesi aç' }))
     fireEvent.change(screen.getByLabelText('Sıralama'), { target: { value: 'added' } })
@@ -114,7 +117,11 @@ describe('App queue and settings persistence', () => {
       expect(queue.getState().currentId).toBe('q-alpha')
       expect(queue.getState().sort).toBe('added')
     })
-    expect(JSON.parse(window.localStorage.getItem(SETTINGS_STORAGE_KEY) ?? '{}')).toEqual({ volume: 0.62, muted: false })
+    expect(JSON.parse(window.localStorage.getItem(SETTINGS_STORAGE_KEY) ?? '{}')).toEqual({
+      volume: 0.62,
+      muted: false,
+      theme: 'midnight'
+    })
     firstView.unmount()
     first.engine.destroy()
 
@@ -128,6 +135,8 @@ describe('App queue and settings persistence', () => {
     expect((screen.getByLabelText('Sıralama') as HTMLSelectElement).value).toBe('added')
     expect((screen.getByLabelText('Ses düzeyi') as HTMLInputElement).value).toBe('62')
     expect(screen.getByRole('button', { name: 'Sessize al' })).toBeDefined()
+    expect((screen.getByLabelText('Tema') as HTMLSelectElement).value).toBe('midnight')
+    expect(document.documentElement.dataset.theme).toBe('midnight')
     expect(queueItem('Alfa').getAttribute('aria-current')).toBe('true')
     expect(second.adapter.playCount).toBe(0)
     secondView.unmount()
