@@ -1215,6 +1215,150 @@ button {
   color: var(--accent);
 }
 
+/* Yardım diyaloğu */
+
+.help-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(3, 3, 8, 0.78);
+  overscroll-behavior: contain;
+}
+
+.help-dialog {
+  width: min(760px, 100%);
+  max-height: calc(100vh - 48px);
+  padding: 28px;
+  overflow-y: auto;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: 0 24px 80px color-mix(in srgb, var(--shadow) 70%, transparent);
+  color: var(--text-primary);
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar) transparent;
+}
+
+.help-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.help-dialog-header h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.help-dialog-header p {
+  max-width: 60ch;
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.help-close {
+  width: auto;
+  min-height: 40px;
+  flex-shrink: 0;
+  padding: 8px 14px;
+}
+
+.help-section {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--surface-border-subtle);
+}
+
+.help-section h3 {
+  margin: 0 0 10px;
+  color: var(--accent);
+  font-size: 1rem;
+}
+
+.help-section p,
+.help-section li,
+.help-footer {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.help-section p {
+  margin: 8px 0;
+}
+
+.help-section ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+
+.help-section li + li {
+  margin-top: 6px;
+}
+
+.help-section strong,
+.help-footer strong {
+  color: var(--text-primary);
+}
+
+.help-shortcut-table {
+  width: 100%;
+  margin: 12px 0;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.help-shortcut-table th,
+.help-shortcut-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--surface-border-subtle);
+  text-align: left;
+  vertical-align: top;
+}
+
+.help-shortcut-table th {
+  background: var(--inset-bg);
+  color: var(--text-primary);
+}
+
+.help-shortcut-table td {
+  color: var(--text-secondary);
+}
+
+.help-shortcut-table td:first-child {
+  width: 42%;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.help-dialog kbd {
+  display: inline-block;
+  padding: 2px 6px;
+  border: 1px solid var(--surface-border);
+  border-radius: 6px;
+  background: var(--control-bg);
+  box-shadow: 0 1px 0 var(--surface-border);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.help-footer {
+  margin: 22px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--surface-border-subtle);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
 @media (max-width: 720px) {
   .header-inner {
     align-items: flex-start;
@@ -1230,6 +1374,28 @@ button {
   :root {
     --page-gutter: 16px;
     --panel-padding: 20px;
+  }
+
+  .help-backdrop {
+    padding: 12px;
+  }
+
+  .help-dialog {
+    max-height: calc(100vh - 24px);
+    padding: 20px;
+  }
+
+  .help-dialog-header {
+    flex-direction: column;
+  }
+
+  .help-close {
+    align-self: flex-end;
+  }
+
+  .help-shortcut-table {
+    display: block;
+    overflow-x: auto;
   }
 
   .header {
