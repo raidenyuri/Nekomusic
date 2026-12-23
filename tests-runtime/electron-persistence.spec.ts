@@ -28,7 +28,7 @@ async function dropFile(page: Page, name: string, base64: string): Promise<void>
       throw new Error('Kuyruk paneli bulunamadı')
     }
     target.dispatchEvent(new DragEvent('drop', { dataTransfer: transfer, bubbles: true, cancelable: true }))
-  }, [name, base64])
+  }, [name, base64] as [string, string])
 }
 
 function queueItem(page: Page, title: string) {

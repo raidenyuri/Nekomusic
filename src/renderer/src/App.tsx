@@ -168,7 +168,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
       if (!saved) {
         throw new Error('Kuyruk kaydedilemedi')
       }
-      for (const [id, bytes] of files) {
+      for (const { id, bytes } of files) {
         if (pendingQueueBytesRef.current.get(id) === bytes) {
           pendingQueueBytesRef.current.delete(id)
         }
