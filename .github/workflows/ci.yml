@@ -54,10 +54,17 @@ jobs:
       - name: Runtime smoke testi (gerçek Electron)
         run: npm run test:runtime
 
+      - name: Ekran görüntüsü dosyalarını ve PNG boyutlarını raporla
+        if: always()
+        run: >-
+          node -e "const fs=require('fs');const p='test-results/screenshots';
+          if(fs.existsSync(p)){for(const f of fs.readdirSync(p)){const b=fs.readFileSync(require('path').join(p,f));
+          console.log(f+': '+b.readUInt32BE(16)+'x'+b.readUInt32BE(20));}}else{console.log('screenshot klasörü yok');}"
+
       - name: Ekran görüntülerini artifact olarak yükle
         if: always()
         uses: actions/upload-artifact@v5
         with:
           name: nekomusic-stage2-screenshots
           path: test-results/screenshots/
-          if-no-files-found: warn
+          if-no-files-found: error

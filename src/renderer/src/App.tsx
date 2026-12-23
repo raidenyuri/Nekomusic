@@ -7,10 +7,10 @@ export default function App(): JSX.Element {
   return (
     <div className="app">
       <Header />
-      <div className="content">
+      <main className="content">
         <NowPlayingPanel />
         <QueuePanel />
-      </div>
+      </main>
     </div>
   )
 }

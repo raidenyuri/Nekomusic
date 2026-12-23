@@ -61,3 +61,16 @@ describe('QueuePanel', () => {
     expect(screen.getByText('Henüz şarkı eklenmedi.')).toBeDefined()
   })
 })
+
+describe('Erişilebilirlik', () => {
+  it('tüm dekoratif SVG ikonları aria-hidden taşır', () => {
+    render(<Header />)
+    render(<NowPlayingPanel />)
+
+    const svgs = document.querySelectorAll('svg')
+    expect(svgs.length).toBeGreaterThan(0)
+    for (const svg of svgs) {
+      expect(svg.getAttribute('aria-hidden')).toBe('true')
+    }
+  })
+})
