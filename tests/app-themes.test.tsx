@@ -17,12 +17,13 @@ function storedTheme(): unknown {
 }
 
 describe('App themes', () => {
-  it('üç temayı root dataset, color-scheme ve kalıcı ayarla uygular', () => {
+  it('dört temayı root dataset, color-scheme ve kalıcı ayarla uygular', () => {
     render(<App />)
     const cases: { id: ThemeId; colorScheme: string }[] = [
       { id: 'dark', colorScheme: 'dark' },
       { id: 'midnight', colorScheme: 'dark' },
-      { id: 'light', colorScheme: 'light' }
+      { id: 'light', colorScheme: 'light' },
+      { id: 'night', colorScheme: 'dark' }
     ]
 
     expect(themeSelect().value).toBe('dark')
@@ -54,6 +55,23 @@ describe('App themes', () => {
     render(<App />)
     expect(themeSelect().value).toBe('light')
     expect(document.documentElement.dataset.theme).toBe('light')
+  })
+
+  it('kayıtlı Gece temasını yeniden mount’ta koyu renk şemasıyla uygular', () => {
+    window.localStorage.setItem(
+      SETTINGS_STORAGE_KEY,
+      JSON.stringify({ volume: 0.37, muted: true, theme: 'night' })
+    )
+    const first = render(<App />)
+    expect(themeSelect().value).toBe('night')
+    expect(document.documentElement.dataset.theme).toBe('night')
+    expect(document.documentElement.style.colorScheme).toBe('dark')
+
+    first.unmount()
+    render(<App />)
+    expect(themeSelect().value).toBe('night')
+    expect(document.documentElement.dataset.theme).toBe('night')
+    expect(document.documentElement.style.colorScheme).toBe('dark')
   })
 
   it('tema alanından önceki kaydı Neko Koyu sayar', () => {

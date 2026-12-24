@@ -63,7 +63,7 @@ describe('Header', () => {
     expect((screen.getByRole('combobox', { name: 'Tema' }) as HTMLSelectElement).disabled).toBe(true)
   })
 
-  it('üç gerçek tema seçeneğini listeler ve değişikliği bildirir', () => {
+  it('dört gerçek tema seçeneğini listeler ve değişikliği bildirir', () => {
     const onThemeChange = vi.fn()
     render(<Header theme="dark" onThemeChange={onThemeChange} />)
 
@@ -71,7 +71,8 @@ describe('Header', () => {
     expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual([
       'Neko Koyu',
       'Gece Mavisi',
-      'Açık'
+      'Açık',
+      'Gece'
     ])
     fireEvent.change(select, { target: { value: 'midnight' } })
     expect(onThemeChange).toHaveBeenCalledWith('midnight')
