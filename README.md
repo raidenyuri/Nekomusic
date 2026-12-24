@@ -30,6 +30,8 @@ NekoMusic, kullanıcıların bilgisayarlarındaki MP3 dosyalarını basit ve hı
 
 **Windows x64 portable exe eklendi (PR #15): electron-builder 26.18.1 sabitlendi; CI, gerçek NSIS wrapper ve paketlenmiş ASAR uygulamasını sentetik MP3 ile test ettikten sonra exe ve SHA-256 artifact'ı üretir.**
 
+**Windows x64 NSIS setup exe eklendi (PR #16): kullanıcı bazlı tek tıklamalı kurulum masaüstü ve Başlat Menüsü kısayolları oluşturur; uninstaller kurulum dosyalarını ve kısayolları kaldırır, uygulama verilerini korur.**
+
 - Dosya ve klasör seçimi native Electron dialog ile main process'te yapılır. Main, seçim başına allowlist'li bir kayıt tutar; renderer yalnızca `selectionId + fileId` çifti ile **seçilmiş** dosyaların byte'larını dosya bazlı okuyabilir; keyfi path ile okuma yapılamaz. Klasör taraması recursive, deterministic sıralı ve symlink takipsizdir.
 - Sürükle-bırak dosya ve klasör destekler; dosya okuması renderer web API'siyle (webkitGetAsEntry + File.arrayBuffer) yapılır. Kalıcı kuyruk yazması aynı typed queue IPC akışını kullanır.
 - Favoriler `nekomusic.favorites.v1` yerel depolama anahtarında tutulur. Kalıcı şarkı kimliği dosya yolundan değil, byte içeriğinin SHA-256 hash'inden üretilir; aynı içerik dialog veya sürükle-bırak ile eklense de aynı favoriyi kullanır ve dosya yolu renderer'a sızmaz.
@@ -55,13 +57,15 @@ NekoMusic, kullanıcıların bilgisayarlarındaki MP3 dosyalarını basit ve hı
 
 **Portable kabul testi:** `tests-runtime/electron-portable.portable.ts`, üretilen exe’yi doğrudan başlatır ve NSIS wrapper’ın açtığı iç Electron process’ine Chromium ile Node inspector CDP bağlantıları kurar. `_electron.launch` dış wrapper’a bağlandığı için kullanılmaz; unpacked uygulama portable gibi kabul edilmez. `app.isPackaged`, ASAR uygulama yolu, iç Electron process'i ve NSIS'in `PORTABLE_EXECUTABLE_FILE`/`PORTABLE_EXECUTABLE_DIR` değerleri birlikte zorunludur. APPDATA, LOCALAPPDATA ve TEMP çevre değişkenleri testin geçici köküne yönlendirilir; Electron’un desteklenen `--user-data-dir` anahtarıyla userData ve sessionData da aynı köke izole edilir. Windows known-folder `appData` değerinin değiştiği varsayılmaz. userData, sessionData ve paket açılımı doğrulanmadan hiçbir kuyruk veya localStorage temizliği yapılmaz. Test ayrıca preload, gerçek MP3 metadata ve currentTime ilerlemesi, çalarken mor dalga animasyonu, pause, dinleme istatistiği, favori, shuffle/repeat, reload kalıcılığı, 1280×720 ekran görüntüsü ve renderer hatası olmamasını kontrol eder. Kapanışta wrapper’ın çıkması ve geçici paket klasörünü silmesi de doğrulanır. Duyulabilir speaker çıktısı yine kapsam dışındadır.
 
+**Installer kabul testi:** `tests-runtime/electron-installer.installer.ts`, gerçek setup exe’yi `/S /currentuser /D=...` ile temiz Windows CI kullanıcısına kurar. Kurulu `NekoMusic.exe`, `resources/app.asar`, tek uninstaller ve masaüstü ile Başlat Menüsü kısayollarının hedefleri doğrulanır. Paketlenmiş uygulama izole `--user-data-dir` ile açılır; gerçek sentetik MP3 metadata/currentTime, mor dalga, pause, istatistik ve favori akışı ile 1280×720 ekran görüntüsü kontrol edilir. Uygulama kapatıldıktan sonra kurulu dosyaların ve kısayolların kaldığı, sessiz uninstaller sonrasında kurulum klasörü ile iki kısayolun silindiği doğrulanır. `installation-facts.json` kurulum yollarını, kısayol hedeflerini ve kaldırma sonuçlarını artifact kanıtı olarak kaydeder. Test yalnızca benzersiz geçici kurulum ve profil köklerini kullanır; temizlik yalnızca doğrulanmış test yollarını kapsar. Duyulabilir speaker çıktısı kapsam dışındadır.
+
 ## Teknolojiler
 
 - **Electron** — masaüstü kabuğu
 - **React** — arayüz (renderer)
 - **TypeScript** (strict mod) — tüm katmanlar
 - **electron-vite** — main, preload ve renderer derlemesi
-- **electron-builder 26.18.1** — Windows x64 portable NSIS paketlemesi (exact pin)
+- **electron-builder 26.18.1** — Windows x64 portable ve kalıcı NSIS setup paketlemesi (exact pin)
 - **Vite** — renderer geliştirme sunucusu
 - **Vitest** — birim/smoke testleri
 - **ESLint** — kod kalitesi
@@ -75,16 +79,18 @@ NekoMusic, kullanıcıların bilgisayarlarındaki MP3 dosyalarını basit ve hı
 | `npm run dev` | Geliştirme modunda uygulamayı başlatır |
 | `npm run build` | main, preload ve renderer çıktılarını derler (`out/`) |
 | `npm run build:portable` | Build sonrası Windows x64 portable exe’yi `release/` altında üretir; publish yapmaz |
+| `npm run build:installer` | Build sonrası kullanıcı bazlı Windows x64 NSIS setup exe’yi `release/` altında üretir; publish yapmaz |
 | `npm run typecheck` | TypeScript tip kontrolü yapar |
 | `npm run lint` | ESLint kontrolü yapar |
 | `npm run test` | Vitest testlerini çalıştırır |
 | `npm run test:runtime` | Playwright ile gerçek Electron runtime smoke testini çalıştırır |
 | `npm run test:portable` | Ayrı config ile yalnızca CI’da, `NEKOMUSIC_PORTABLE_EXE` verilen gerçek portable exe’yi test eder |
+| `npm run test:installer` | Ayrı config ile yalnızca CI’da, `NEKOMUSIC_INSTALLER_EXE` verilen setup exe’yi kurar, çalıştırır ve kaldırır |
 | `npm run check` | lint + typecheck + test + build'i sırayla çalıştırır |
 
-Node sürümü `.nvmrc` dosyasında tanımlıdır (v22 LTS). Portable derleme için önce `npm ci`, ardından Windows x64 üzerinde `npm run build:portable` çalıştırılır. `test:portable` bilerek CI dışında çalışmaz; geliştirme bilgisayarındaki gerçek uygulama verisine dokunmaz.
+Node sürümü `.nvmrc` dosyasında tanımlıdır (v22 LTS). Windows x64 üzerinde `npm run build:portable` portable, `npm run build:installer` ise setup exe üretir; ikisi de önce `npm ci` ister. `test:portable` ve `test:installer` bilerek yalnız temiz CI runner'da çalışır; sırasıyla `NEKOMUSIC_PORTABLE_EXE` ve `NEKOMUSIC_INSTALLER_EXE` zorunludur, geliştirme bilgisayarındaki gerçek uygulama verisine ve kısayollarına dokunmaz.
 
-Üretilen exe imzasızdır. Windows SmartScreen bu nedenle uyarı gösterebilir. Artifact ile birlikte verilen `.sha256` dosyası indirilen exe’nin bütünlüğünü kontrol etmek içindir. Bit-for-bit deterministic binary veya code-signing kimliği vaat edilmez; bağımlılıklar exact pin ve lockfile ile sabitlenir.
+Üretilen portable ve setup exe dosyaları imzasızdır. Windows SmartScreen bu nedenle uyarı gösterebilir. Artifact ile birlikte verilen `.sha256` dosyası indirilen dosyanın bütünlüğünü kontrol etmek içindir. Bit-for-bit deterministic binary veya code-signing kimliği vaat edilmez; bağımlılıklar exact pin ve lockfile ile sabitlenir.
 
 ## Mimari
 
@@ -120,7 +126,11 @@ src/
 - **runtime-smoke (windows-latest):** build sonrası `npm run test:runtime` ile gerçek Electron uygulamasını başlatır, arayüz kabuğunu, preload API'sini, özellikleri ve 1280×720 ile 1024×768 çözünürlüklerinde yatay taşma olmadığını doğrular. Ekran görüntülerini `nekomusic-runtime-screenshots` artifact'ı olarak yükler.
 - **portable (windows-latest):** `npm ci` ve `npm run build:portable` ile Windows x64 NSIS portable exe üretir. Tam olarak bir exe ve en az 25 MiB boyut zorunludur; SHA-256 hesaplanıp `.sha256` dosyası yazılır. Ardından `npm run test:portable` gerçek NSIS wrapper ve paketlenmiş ASAR uygulamasını izole kullanıcı verisiyle test eder. Başarılı iş `nekomusic-windows-portable` artifact'ında exe + checksum, `nekomusic-portable-smoke-screenshots` artifact'ında 1280×720 çalma ekran görüntüsü üretir. Test başarısızsa exe artifact'ı yüklenmez.
 
-Portable job `--publish never` kullanır. Herhangi bir release, tag veya otomatik yayın oluşturmaz. Exe imzasızdır; SmartScreen uyarısı beklenebilir. Exe, ilgili Actions run'ının **Artifacts** bölümündeki **nekomusic-windows-portable** artifact'ından indirilir. İndirilen dosyanın SHA-256 değeri run özetindeki, paket annotation'ındaki ve `.sha256` dosyasındaki değerle karşılaştırılmalıdır.
+- **installer (windows-latest):** `npm ci` ve `npm run build:installer` ile ayrı Windows x64 one-click, per-user NSIS setup exe üretir. Tam olarak bir setup exe ve en az 25 MiB boyut zorunludur; SHA-256 ve Authenticode durumu raporlanır. `npm run test:installer` gerçek kurulumu, masaüstü/Başlat Menüsü kısayollarını, paketlenmiş ASAR uygulamasını, gerçek MP3 çalmayı ve sessiz kaldırmayı test eder. Başarılı iş `nekomusic-windows-installer` artifact'ında setup exe + checksum, `nekomusic-installer-smoke-screenshots` artifact'ında 1280×720 ekran görüntüsü + `installation-facts.json` üretir. Test başarısızsa setup artifact'ı yüklenmez.
+
+Portable ve installer job'lar `--publish never` kullanır. Herhangi bir release, tag veya otomatik yayın oluşturmaz. Exe dosyaları imzasızdır; SmartScreen uyarısı beklenebilir. Portable exe, ilgili Actions run'ının **Artifacts** bölümündeki **nekomusic-windows-portable** artifact'ından; kalıcı kurulum için setup exe ise **nekomusic-windows-installer** artifact'ından indirilir. Setup çalıştırıldığında kullanıcı bazlı kurulum masaüstü ve Başlat Menüsü kısayolları oluşturur. İndirilen dosyaların SHA-256 değerleri run özetindeki, paket annotation'larındaki ve `.sha256` dosyalarındaki değerlerle karşılaştırılmalıdır.
+
+Setup ile kurulan uygulamayı kaldırmak için Windows **Ayarlar → Uygulamalar → Yüklü uygulamalar → NekoMusic → Kaldır** akışı kullanılır. Uninstaller uygulama verilerini silmez.
 
 ## Dokümantasyon
 
