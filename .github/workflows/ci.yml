@@ -157,3 +157,85 @@ jobs:
           name: nekomusic-portable-smoke-screenshots
           path: test-results/portable-screenshots/
           if-no-files-found: error
+
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Node sürümünü .nvmrc dosyasından ayarla
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Bağımlılıkları kur
+        run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
+      - name: Windows x64 NSIS setup exe derle
+        run: npm run build:installer
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Setup exe ve SHA-256 değerini doğrula
+        id: package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(Get-ChildItem -Path 'release' -Filter '*-setup.exe' -File)
+          if ($files.Count -ne 1) {
+            throw "Tam olarak bir setup exe bekleniyordu; bulunan: $($files.Count)"
+          }
+          $exe = $files[0]
+          if ($exe.Length -lt 25MB) {
+            throw "Setup exe beklenenden küçük: $($exe.Length) bayt"
+          }
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $exe.FullName).Hash.ToLowerInvariant()
+          $checksumPath = "$($exe.FullName).sha256"
+          "$hash  $($exe.Name)" | Set-Content -Path $checksumPath -Encoding ascii
+          $signatureStatus = (Get-AuthenticodeSignature -FilePath $exe.FullName).Status
+          $sizeMiB = [math]::Round($exe.Length / 1MB, 2)
+          "exe_path=$($exe.FullName)" | Add-Content -Path $env:GITHUB_OUTPUT
+          "exe_name=$($exe.Name)" | Add-Content -Path $env:GITHUB_OUTPUT
+          "sha256=$hash" | Add-Content -Path $env:GITHUB_OUTPUT
+          "size_bytes=$($exe.Length)" | Add-Content -Path $env:GITHUB_OUTPUT
+          @(
+            "Installer artifact: $($exe.Name)",
+            "Boyut: $sizeMiB MiB ($($exe.Length) bayt)",
+            "SHA-256: $hash",
+            "Authenticode durumu: $signatureStatus"
+          ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+          $notice = "Installer artifact: $($exe.Name) | Boyut: $sizeMiB MiB ($($exe.Length) bayt) | SHA-256: $hash | Authenticode: $signatureStatus"
+          Write-Host "::notice title=Installer paket doğrulaması::$notice"
+
+      - name: NSIS setup smoke testi (kurulum, kısayollar, çalma ve kaldırma)
+        id: installer-test
+        run: npm run test:installer
+        env:
+          NEKOMUSIC_INSTALLER_EXE: ${{ steps.package.outputs.exe_path }}
+
+      - name: Installer test hata ayrıntılarını annotation olarak raporla
+        if: failure() && steps.installer-test.outcome == 'failure'
+        run: node tests-runtime/print-failures.mjs
+
+      - name: Installer ekran görüntüsünü ve kabul kanıtını doğrula
+        run: >-
+          node -e "const fs=require('fs');const p='test-results/installer-screenshots/1280x720-installer-playing.png';const b=fs.readFileSync(p);const w=b.readUInt32BE(16);const h=b.readUInt32BE(20);if(w!==1280||h!==720){throw new Error('Beklenmeyen ekran görüntüsü boyutu: '+w+'x'+h)}const f=JSON.parse(fs.readFileSync('test-results/installer-screenshots/installation-facts.json','utf8'));if(!f.isPackaged||!f.uninstalled||!f.installDirRemoved||!f.desktopShortcutRemoved||!f.startMenuShortcutRemoved){throw new Error('Installer kabul kanıtı eksik')};console.log('::notice title=Installer kabul kanıtı::1280x720 çalma ekranı, packaged ASAR, iki kısayol ve temiz kaldırma doğrulandı; PNG '+b.length+' bayt');"
+
+      - name: Doğrulanmış setup exe ve checksum artifact'ını yükle
+        uses: actions/upload-artifact@v5
+        with:
+          name: nekomusic-windows-installer
+          path: |
+            release/*-setup.exe
+            release/*-setup.exe.sha256
+          if-no-files-found: error
+
+      - name: Installer smoke ekran görüntüsünü ve kabul kanıtını yükle
+        uses: actions/upload-artifact@v5
+        with:
+          name: nekomusic-installer-smoke-screenshots
+          path: test-results/installer-screenshots/
+          if-no-files-found: error
