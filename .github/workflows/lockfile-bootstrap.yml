@@ -1,0 +1,39 @@
+name: Lockfile bootstrap
+
+on:
+  push:
+    branches: [feature/portable-exe]
+    paths:
+      - package.json
+      - package-lock.json
+      - .github/workflows/lockfile-bootstrap.yml
+
+permissions:
+  contents: write
+
+jobs:
+  lockfile:
+    if: github.event.head_commit.message != 'chore: generate portable lockfile'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Node sürümünü .nvmrc dosyasından ayarla
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
+      - name: Kilit dosyasını scripts çalıştırmadan üret
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Yalnızca package manifest dosyalarını aynı branch'e commit et
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add package.json package-lock.json
+          if git diff --cached --quiet; then
+            echo 'Kilit dosyası zaten güncel.'
+            exit 0
+          fi
+          git commit -m 'chore: generate portable lockfile'
+          git push origin "HEAD:${GITHUB_REF_NAME}"
