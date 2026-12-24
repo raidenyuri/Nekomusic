@@ -675,7 +675,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(18px, 3vw, 32px);
+  gap: clamp(8px, 2vw, 20px);
   padding: 2px 0;
 }
 
@@ -692,6 +692,28 @@ button {
   color: var(--text-secondary);
   cursor: pointer;
   transition: color 160ms ease, background 160ms ease, transform 160ms ease, opacity 160ms ease;
+}
+
+.transport-button--mode {
+  width: 48px;
+  height: 50px;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: 14px;
+  font-size: 0.56rem;
+  line-height: 1.1;
+}
+
+.transport-button--mode svg {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+
+.transport-button--mode:hover:not(:disabled),
+.transport-button--mode-active {
+  background: var(--control-bg-hover);
+  color: var(--accent);
 }
 
 .transport-button--skip:hover:not(:disabled) {
@@ -1539,6 +1561,14 @@ button {
 
   .volume-label {
     display: none;
+  }
+
+  .transport-row {
+    gap: 7px;
+  }
+
+  .transport-button--mode {
+    width: 44px;
   }
 
   .now-playing-panel {

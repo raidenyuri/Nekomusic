@@ -1,6 +1,7 @@
 import type { CSSProperties, JSX } from 'react'
 import { canSeekPlayback, type PlaybackState, type Track } from '../playback/engine'
 import type { ListeningStatistic } from '../statistics/statistics'
+import { REPEAT_LABELS, type RepeatMode } from '../settings/settings'
 import StatisticsPanel from './StatisticsPanel'
 import PlaybackWave from './PlaybackWave'
 
@@ -32,6 +33,29 @@ function SkipForwardIcon(): JSX.Element {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M16 5h2v14h-2zM4 5v14l11-7z" />
+    </svg>
+  )
+}
+
+function ShuffleIcon(): JSX.Element {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M16 3h5v5" />
+      <path d="M4 20 21 3" />
+      <path d="M21 16v5h-5" />
+      <path d="m15 15 6 6" />
+      <path d="m4 4 5 5" />
+    </svg>
+  )
+}
+
+function RepeatIcon(): JSX.Element {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m17 2 4 4-4 4" />
+      <path d="M3 11V9a3 3 0 0 1 3-3h15" />
+      <path d="m7 22-4-4 4-4" />
+      <path d="M21 13v2a3 3 0 0 1-3 3H3" />
     </svg>
   )
 }
@@ -85,6 +109,10 @@ export interface NowPlayingPanelProps {
   onNext?: () => void
   canGoPrevious?: boolean
   canGoNext?: boolean
+  shuffle?: boolean
+  onToggleShuffle?: () => void
+  repeat?: RepeatMode
+  onCycleRepeat?: () => void
   isFavorite?: boolean
   onToggleFavorite?: () => void
   statistics?: ListeningStatistic[]
@@ -130,6 +158,10 @@ export default function NowPlayingPanel({
   onNext,
   canGoPrevious = false,
   canGoNext = false,
+  shuffle = false,
+  onToggleShuffle,
+  repeat = 'off',
+  onCycleRepeat,
   isFavorite = false,
   onToggleFavorite,
   statistics = []
@@ -160,6 +192,8 @@ export default function NowPlayingPanel({
   // Track yokken callback verilmiş olsa bile kontroller disabled kalır.
   const canVolume = hasTrack && onVolumeChange !== undefined
   const canMute = hasTrack && onMuteToggle !== undefined
+  const canShuffle = hasTrack && onToggleShuffle !== undefined
+  const canRepeat = hasTrack && onCycleRepeat !== undefined
 
   return (
     <section className="panel now-playing-panel" aria-labelledby="now-playing-heading">
@@ -240,10 +274,26 @@ export default function NowPlayingPanel({
       <div className="transport-row">
         <button
           type="button"
+          className={shuffle ? 'transport-button transport-button--mode transport-button--mode-active' : 'transport-button transport-button--mode'}
+          disabled={!canShuffle}
+          aria-label="Karışık çalma"
+          aria-pressed={shuffle}
+          title={!canShuffle ? 'Karışık çalma için şarkı gerekli' : shuffle ? 'Karışık çalmayı kapat' : 'Karışık çalmayı aç'}
+          onClick={() => {
+            if (canShuffle && onToggleShuffle) {
+              onToggleShuffle()
+            }
+          }}
+        >
+          <ShuffleIcon />
+          <span aria-hidden="true">Karışık</span>
+        </button>
+        <button
+          type="button"
           className="transport-button transport-button--skip"
           disabled={!(onPrevious !== undefined && canGoPrevious)}
           aria-label="Önceki şarkı"
-          title={onPrevious !== undefined && canGoPrevious ? 'Önceki şarkı' : 'Önceki şarkı (kuyruğun başındasınız)'}
+          title={onPrevious !== undefined && canGoPrevious ? 'Önceki şarkı' : 'Önceki şarkı (oynatma sırasında önceki parça yok)'}
           onClick={() => {
             if (onPrevious && canGoPrevious) {
               onPrevious()
@@ -271,7 +321,7 @@ export default function NowPlayingPanel({
           className="transport-button transport-button--skip"
           disabled={!(onNext !== undefined && canGoNext)}
           aria-label="Sonraki şarkı"
-          title={onNext !== undefined && canGoNext ? 'Sonraki şarkı' : 'Sonraki şarkı (kuyruğun sonundasınız)'}
+          title={onNext !== undefined && canGoNext ? 'Sonraki şarkı' : 'Sonraki şarkı (oynatma sırasında sonraki parça yok)'}
           onClick={() => {
             if (onNext && canGoNext) {
               onNext()
@@ -279,6 +329,22 @@ export default function NowPlayingPanel({
           }}
         >
           <SkipForwardIcon />
+        </button>
+        <button
+          type="button"
+          className={repeat !== 'off' ? 'transport-button transport-button--mode transport-button--mode-active' : 'transport-button transport-button--mode'}
+          disabled={!canRepeat}
+          aria-label={`Tekrar modu: ${REPEAT_LABELS[repeat]}`}
+          data-repeat={repeat}
+          title={!canRepeat ? 'Tekrar modu için şarkı gerekli' : `Tekrar modunu değiştir. Şu an: ${REPEAT_LABELS[repeat]}`}
+          onClick={() => {
+            if (canRepeat && onCycleRepeat) {
+              onCycleRepeat()
+            }
+          }}
+        >
+          <RepeatIcon />
+          <span aria-hidden="true">{REPEAT_LABELS[repeat]}</span>
         </button>
       </div>
 

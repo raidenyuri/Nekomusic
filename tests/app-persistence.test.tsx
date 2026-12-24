@@ -120,7 +120,9 @@ describe('App queue and settings persistence', () => {
     expect(JSON.parse(window.localStorage.getItem(SETTINGS_STORAGE_KEY) ?? '{}')).toEqual({
       volume: 0.62,
       muted: false,
-      theme: 'midnight'
+      theme: 'midnight',
+      shuffle: false,
+      repeat: 'off'
     })
     firstView.unmount()
     first.engine.destroy()

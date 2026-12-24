@@ -1,3 +1,5 @@
+import type { RepeatMode } from '../settings/settings'
+
 export type SortMode = 'added' | 'title-asc' | 'title-desc'
 
 export interface QueueItem {
@@ -83,7 +85,8 @@ export function sortItems(state: QueueState, sort: SortMode): QueueState {
       items.sort((a, b) => compareTitles(b, a))
       break
   }
-  // Current track ID'si korunur; sıralama oynatma sırasını da değiştirir.
+  // Current ID korunur. Shuffle kapalıyken bu dizi oynatma sırasıdır;
+  // shuffle açıkken App yeni dizi referansıyla gizli sırayı yeniden kurar.
   return { items, currentId: state.currentId, sort, nextAddedAt: state.nextAddedAt }
 }
 
@@ -99,11 +102,20 @@ export interface StepResult {
   nextItem: QueueItem | null
 }
 
-/** Sonraki parça; döngü yok. Son parçada nextItem null. */
-export function nextTrack(state: QueueState): StepResult {
+/** Sonraki parça. `all` sonda başa sarar; `one` manuel adımda off sayılır. */
+export function nextTrack(state: QueueState, repeat: RepeatMode = 'off'): StepResult {
   const index = indexOfCurrent(state)
-  if (index === -1 || index >= state.items.length - 1) {
+  if (index === -1 || state.items.length === 0) {
     return { state, nextItem: null }
+  }
+  if (index >= state.items.length - 1) {
+    if (repeat !== 'all') {
+      return { state, nextItem: null }
+    }
+    const first = state.items[0]
+    return first
+      ? { state: { ...state, currentId: first.id }, nextItem: first }
+      : { state, nextItem: null }
   }
   const nextItem = state.items[index + 1]
   if (!nextItem) {
@@ -112,11 +124,20 @@ export function nextTrack(state: QueueState): StepResult {
   return { state: { ...state, currentId: nextItem.id }, nextItem }
 }
 
-/** Önceki parça; döngü yok. İlk parçada nextItem null. */
-export function previousTrack(state: QueueState): StepResult {
+/** Önceki parça. `all` başta sona sarar; `one` manuel adımda off sayılır. */
+export function previousTrack(state: QueueState, repeat: RepeatMode = 'off'): StepResult {
   const index = indexOfCurrent(state)
-  if (index <= 0) {
+  if (index === -1 || state.items.length === 0) {
     return { state, nextItem: null }
+  }
+  if (index === 0) {
+    if (repeat !== 'all') {
+      return { state, nextItem: null }
+    }
+    const last = state.items[state.items.length - 1]
+    return last
+      ? { state: { ...state, currentId: last.id }, nextItem: last }
+      : { state, nextItem: null }
   }
   const nextItem = state.items[index - 1]
   if (!nextItem) {
@@ -132,13 +153,14 @@ export function selectItem(state: QueueState, id: string): QueueState {
   return { ...state, currentId: id }
 }
 
-export function canGoNext(state: QueueState): boolean {
+export function canGoNext(state: QueueState, repeat: RepeatMode = 'off'): boolean {
   const index = indexOfCurrent(state)
-  return index !== -1 && index < state.items.length - 1
+  return index !== -1 && state.items.length > 0 && (index < state.items.length - 1 || repeat === 'all')
 }
 
-export function canGoPrevious(state: QueueState): boolean {
-  return indexOfCurrent(state) > 0
+export function canGoPrevious(state: QueueState, repeat: RepeatMode = 'off'): boolean {
+  const index = indexOfCurrent(state)
+  return index > 0 || (index === 0 && state.items.length > 0 && repeat === 'all')
 }
 
 export interface RemoveResult {

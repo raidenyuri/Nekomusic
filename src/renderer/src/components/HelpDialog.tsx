@@ -113,6 +113,15 @@ export default function HelpDialog({ onClose }: HelpDialogProps): JSX.Element {
           </p>
         </section>
 
+        <section className="help-section" aria-labelledby="help-modes">
+          <h3 id="help-modes">Oynatma modları ve dalga</h3>
+          <ul>
+            <li><strong>Karışık</strong> düğmesi görünür kuyruğun sırasını değiştirmez; sonraki ve önceki parça ayrı bir karışık sırayı izler. Düğmeyi her açışında sıra yeniden kurulur.</li>
+            <li><strong>Tekrar</strong> düğmesi Kapalı, Tümü ve Tek modları arasında döner. Tümü sona gelince başa sarar. Tek yalnızca şarkı kendiliğinden bittiğinde aynı şarkıyı yeniden başlatır; manuel sonraki/önceki ve N/P komutlarında normal kuyruk sınırları geçerlidir.</li>
+            <li>Karışık çalma ve tekrar seçimi diğer ayarlarla birlikte kaydedilir. Cover içindeki mor dalga dekoratiftir, ses frekansı ölçmez ve azaltılmış hareket tercihi açıkken animasyon yapmaz.</li>
+          </ul>
+        </section>
+
         <section className="help-section" aria-labelledby="help-shortcuts">
           <h3 id="help-shortcuts">Klavye kısayolları</h3>
           <table className="help-shortcut-table">
@@ -150,7 +159,7 @@ export default function HelpDialog({ onClose }: HelpDialogProps): JSX.Element {
             Kuyruk ve MP3 kopyaları Electron’un yerel uygulama verisinde, favoriler, çalma listeleri, istatistikler ve ayarlar cihazındaki yerel depolamada tutulur. Müzik çalmak için dosyaların karşıya yüklenmez ve orijinal dosya yolları arayüze açılmaz.
           </p>
           <p>
-            Uygulamayı tamamen kapatıp açtığında kuyruk, ses ayarları ve tema geri yüklenir; current şarkı otomatik çalmadan ve baştan hazırlanır. Kuyruktaki MP3 kopyaları depolama alanı kullanır ve şarkı kuyruktan çıkarılınca kopyası silinir.
+            Uygulamayı tamamen kapatıp açtığında kuyruk, ses ayarları, tema, karışık çalma ve tekrar modu geri yüklenir; current şarkı otomatik çalmadan ve baştan hazırlanır. Kuyruktaki MP3 kopyaları depolama alanı kullanır ve şarkı kuyruktan çıkarılınca kopyası silinir.
           </p>
         </section>
 
