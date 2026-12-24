@@ -64,6 +64,12 @@ v0.1 kapsamındaki üç tema ve PR #10 kaydı değiştirilmez. `night` ID'li **G
 
 Ek tema kabul kriterleri: tema seçicisi ve Yardım içeriği Gece'yi listeler; App/settings testleri `night` değerini, koyu `color-scheme` davranışını ve kalıcılığını kapsar; gerçek Electron runtime testi dört temayı 1280×720 ve 1024×768'de (sekiz ekran görüntüsü) kontrol eder ve Gece dahil alternatif temaların process restart sonrası korunduğunu doğrular.
 
+## Ek Tema: Sakura
+
+Gece'nin ayrı PR geçmişi korunur. `sakura` ID'li **Sakura** teması, mevcut `dark`, `midnight`, `light` ve `night` ID'leriyle kayıtlı ayarları koruyarak ayrı bir semantik CSS paleti ekler. Paletin ana renkleri `#FFF5F7` arka plan, `#FFFFFF` yüzey, `#3A2730` birincil metin ve `#D96C8A` Sakura vurgusudur. Açık zeminde normal metin ve kontroller için `#A03F5B` koyu pembe kullanılır. `THEME_COLOR_SCHEMES` haritası `sakura` için `light` değerini App ve Electron runtime testi ile paylaşır; böylece açık temalar koyu sistem kontrolleriyle açılmaz.
+
+Ek tema kabul kriterleri: tema seçicisi ve Yardım içeriği Sakura'yı listeler; App testleri `sakura` değerini, açık `color-scheme` davranışını ve yeniden mount kalıcılığını kapsar; settings testleri `THEME_IDS` üzerinden `sakura` kaydını otomatik olarak kapsar. Gerçek Electron runtime testi beş temayı 1280×720 ve 1024×768'de (on ekran görüntüsü) kontrol eder ve Sakura dahil alternatif temaların process restart sonrası korunduğunu doğrular.
+
 ## Geliştirme Süreci Kuralı
 
 Her stage kendi içinde tek odaklı, ayrı bir PR ile ilerler. Bir stage'in kapsamı dışındaki özellikler o PR'a eklenmez. Her özellik için test ve kabul kriteri tanımlanır; CI'daki hiçbir adım bypass edilmez.

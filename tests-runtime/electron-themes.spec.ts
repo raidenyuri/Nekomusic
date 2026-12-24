@@ -2,12 +2,13 @@ import { expect, test, type Page } from '@playwright/test'
 import { _electron, type ElectronApplication } from 'playwright'
 import { join } from 'node:path'
 import { mkdirSync, readFileSync } from 'node:fs'
+import { THEME_COLOR_SCHEMES } from '../src/renderer/src/settings/settings'
 
 const ROOT = join(import.meta.dirname, '..')
 const SCREENSHOT_DIR = join(ROOT, 'test-results', 'screenshots')
 // İlk seçenek varsayılan dark olduğundan farklı bir değerle başla; her
 // selectOption gerçek bir değişiklik ve change olayı üretsin.
-const THEMES = ['midnight', 'light', 'night', 'dark'] as const
+const THEMES = ['midnight', 'light', 'night', 'sakura', 'dark'] as const
 
 type ThemeId = (typeof THEMES)[number]
 
@@ -94,7 +95,7 @@ async function capture(
 async function expectTheme(page: Page, theme: ThemeId): Promise<void> {
   await expect(page.getByLabel('Tema', { exact: true })).toHaveValue(theme)
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
-  const colorScheme = theme === 'light' ? 'light' : 'dark'
+  const colorScheme = THEME_COLOR_SCHEMES[theme]
   await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme)
   await expect.poll(() => page.evaluate(() => {
     const settings = JSON.parse(window.localStorage.getItem('nekomusic.settings.v1') ?? '{}') as { theme?: string }
@@ -102,8 +103,8 @@ async function expectTheme(page: Page, theme: ThemeId): Promise<void> {
   })).toBe(theme)
 }
 
-test('dört tema gerçek Electron’da uygulanır, taşmaz ve process restart sonrası kalır', async () => {
-  test.setTimeout(240_000)
+test('beş tema gerçek Electron’da uygulanır, taşmaz ve process restart sonrası kalır', async () => {
+  test.setTimeout(300_000)
   let app = await launch()
   const pageErrors: string[] = []
   const consoleErrors: string[] = []
