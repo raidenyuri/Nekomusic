@@ -34,10 +34,12 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
+    "build:portable": "npm run build && electron-builder --win portable --x64 --publish never",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
     "check": "npm run lint && npm run typecheck && npm run test && npm run build",
-    "test:runtime": "playwright test"
+    "test:runtime": "playwright test",
+    "test:portable": "playwright test --config playwright.portable.config.ts"
   }
 }

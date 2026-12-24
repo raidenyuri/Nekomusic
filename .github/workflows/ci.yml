@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -69,6 +72,82 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: nekomusic-playback-modes-screenshots
+          name: nekomusic-runtime-screenshots
           path: test-results/screenshots/
+          if-no-files-found: error
+
+  portable:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Node sürümünü .nvmrc dosyasından ayarla
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Bağımlılıkları kur
+        run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
+      - name: Windows x64 portable exe derle
+        run: npm run build:portable
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Portable exe ve SHA-256 değerini doğrula
+        id: package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(Get-ChildItem -Path 'release' -Filter '*-portable.exe' -File)
+          if ($files.Count -ne 1) {
+            throw "Tam olarak bir portable exe bekleniyordu; bulunan: $($files.Count)"
+          }
+          $exe = $files[0]
+          if ($exe.Length -lt 25MB) {
+            throw "Portable exe beklenenden küçük: $($exe.Length) bayt"
+          }
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $exe.FullName).Hash.ToLowerInvariant()
+          $checksumPath = "$($exe.FullName).sha256"
+          "$hash  $($exe.Name)" | Set-Content -Path $checksumPath -Encoding ascii
+          $signatureStatus = (Get-AuthenticodeSignature -FilePath $exe.FullName).Status
+          $sizeMiB = [math]::Round($exe.Length / 1MB, 2)
+          "exe_path=$($exe.FullName)" | Add-Content -Path $env:GITHUB_OUTPUT
+          "exe_name=$($exe.Name)" | Add-Content -Path $env:GITHUB_OUTPUT
+          "sha256=$hash" | Add-Content -Path $env:GITHUB_OUTPUT
+          "size_bytes=$($exe.Length)" | Add-Content -Path $env:GITHUB_OUTPUT
+          @(
+            "Portable artifact: $($exe.Name)",
+            "Boyut: $sizeMiB MiB ($($exe.Length) bayt)",
+            "SHA-256: $hash",
+            "Authenticode durumu: $signatureStatus"
+          ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+
+      - name: Portable exe smoke testi (gerçek NSIS wrapper ve paketlenmiş Electron)
+        id: portable-test
+        run: npm run test:portable
+        env:
+          NEKOMUSIC_PORTABLE_EXE: ${{ steps.package.outputs.exe_path }}
+
+      - name: Portable test hata ayrıntılarını annotation olarak raporla
+        if: failure() && steps.portable-test.outcome == 'failure'
+        run: node tests-runtime/print-failures.mjs
+
+      - name: Doğrulanmış portable exe ve checksum artifact'ını yükle
+        uses: actions/upload-artifact@v5
+        with:
+          name: nekomusic-windows-portable
+          path: |
+            release/*-portable.exe
+            release/*-portable.exe.sha256
+          if-no-files-found: error
+
+      - name: Portable smoke ekran görüntüsünü yükle
+        uses: actions/upload-artifact@v5
+        with:
+          name: nekomusic-portable-smoke-screenshots
+          path: test-results/portable-screenshots/
           if-no-files-found: error
