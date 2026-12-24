@@ -1,0 +1,36 @@
+name: Temporary Lockfile Bootstrap
+
+on:
+  push:
+    branches: [feature/auto-update]
+    paths: [package.json]
+
+permissions:
+  contents: write
+
+jobs:
+  lockfile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: feature/auto-update
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
+      - name: Mevcut lockfile korunarak yeni exact pinleri ekle
+        run: npm install --package-lock-only --ignore-scripts
+
+      - name: Üretilen lockfile dosyasını feature branch'ine commit et
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if git diff --cached --quiet; then
+            echo "Lockfile zaten güncel"
+            exit 0
+          fi
+          git commit -m "chore: update updater dependency lockfile"
+          git push origin HEAD:feature/auto-update

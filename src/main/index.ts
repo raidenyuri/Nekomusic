@@ -1,8 +1,13 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, dialog } from 'electron'
+import electronUpdater from 'electron-updater'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { isNavigationAllowed } from './navigation-policy'
 import { FileSelectionRegistry, disposeFileIpcSelections, registerFileIpcHandlers } from './files'
 import { QueueStore, registerQueueIpcHandlers } from './queue-store'
+import { isInstalledNsisApp, startUpdateController } from './update-controller'
+
+const { autoUpdater } = electronUpdater
 
 function currentDevOrigin(): string | null {
   if (app.isPackaged) {
@@ -48,6 +53,28 @@ void app.whenReady().then(() => {
   const queueStore = new QueueStore(join(app.getPath('userData'), 'queue-v1'))
   registerQueueIpcHandlers(queueStore)
   createWindow()
+
+  // app-update.yml yalnızca imzalı release config ile üretilir. Development,
+  // portable ve imzasız CI paketleri güncelleme taraması başlatmaz.
+  const stopUpdateController = startUpdateController({
+    updater: autoUpdater,
+    enabled: isInstalledNsisApp(process.platform, app.isPackaged, process.env) &&
+      existsSync(join(process.resourcesPath, 'app-update.yml')),
+    promptForInstall: async (version) => {
+      const { response } = await dialog.showMessageBox({
+        type: 'info',
+        title: 'NekoMusic güncellemesi hazır',
+        message: `NekoMusic ${version} indirildi`,
+        detail: 'Kurulum için NekoMusic kapanacak ve güncelleme yüklenecek. Şimdi kurmak ister misiniz?',
+        buttons: ['Şimdi kur', 'Sonra'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true
+      })
+      return response === 0
+    }
+  })
+  app.once('will-quit', stopUpdateController)
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

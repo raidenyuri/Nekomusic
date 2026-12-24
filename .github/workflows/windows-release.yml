@@ -1,0 +1,213 @@
+name: Windows Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: package.json ile aynı sürüm (örnek 0.2.0)
+        required: true
+        type: string
+      notes:
+        description: Release notları
+        required: true
+        type: string
+
+concurrency:
+  group: nekomusic-windows-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: İmzalı NSIS release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Node sürümünü .nvmrc dosyasından ayarla
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Main branch, sürüm ve imza sırlarını doğrula
+        shell: pwsh
+        env:
+          EXPECTED_VERSION: ${{ inputs.version }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_REF -ne 'refs/heads/main') {
+            throw 'Windows Release yalnızca main branch üzerinde elle başlatılabilir.'
+          }
+          if ($env:EXPECTED_VERSION -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') {
+            throw 'Sürüm X.Y.Z biçiminde olmalıdır.'
+          }
+          $package = Get-Content -Path 'package.json' -Raw | ConvertFrom-Json
+          if ($package.version -ne $env:EXPECTED_VERSION) {
+            throw "Workflow sürümü $env:EXPECTED_VERSION ama package.json sürümü $($package.version)."
+          }
+          if ([string]::IsNullOrWhiteSpace($env:CSC_LINK)) {
+            throw 'CSC_LINK GitHub Actions secret değeri zorunludur.'
+          }
+          if ([string]::IsNullOrWhiteSpace($env:CSC_KEY_PASSWORD)) {
+            throw 'CSC_KEY_PASSWORD GitHub Actions secret değeri zorunludur.'
+          }
+
+      - name: Bağımlılıkları kur
+        run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
+      - name: İmzalı NSIS setup ve güncelleme metaverilerini derle
+        run: npm run build:release
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Authenticode ve güncelleme yapılandırmasını doğrula
+        id: verify
+        shell: pwsh
+        env:
+          EXPECTED_VERSION: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setups = @(Get-ChildItem -Path 'release' -Filter '*-setup.exe' -File)
+          if ($setups.Count -ne 1) {
+            throw "Tam olarak bir setup exe bekleniyordu; bulunan: $($setups.Count)"
+          }
+          $setup = $setups[0]
+          $signature = Get-AuthenticodeSignature -FilePath $setup.FullName
+          if ($signature.Status -ne 'Valid' -or $null -eq $signature.SignerCertificate) {
+            throw "Setup Authenticode imzası geçerli değil: $($signature.Status)"
+          }
+          $subject = $signature.SignerCertificate.Subject
+
+          $innerExe = Join-Path 'release' 'win-unpacked/NekoMusic.exe'
+          $innerSignature = Get-AuthenticodeSignature -FilePath $innerExe
+          if ($innerSignature.Status -ne 'Valid' -or $innerSignature.SignerCertificate.Subject -ne $subject) {
+            throw "Uygulama exe imzası setup sertifikasıyla eşleşmiyor: $($innerSignature.Status)"
+          }
+
+          $appUpdatePath = Join-Path 'release' 'win-unpacked/resources/app-update.yml'
+          if (-not (Test-Path -Path $appUpdatePath -PathType Leaf)) {
+            throw 'app-update.yml üretilmedi; otomatik güncelleme aktif olamaz.'
+          }
+          $appUpdate = Get-Content -Path $appUpdatePath -Raw
+          $requiredPatterns = @(
+            'provider:\s*github',
+            'owner:\s*raidenyuri',
+            'repo:\s*Nekomusic',
+            'verifyUpdateCodeSignature:\s*true',
+            'publisherName:\s*\S+'
+          )
+          foreach ($pattern in $requiredPatterns) {
+            if ($appUpdate -notmatch $pattern) {
+              throw "app-update.yml gerekli değeri içermiyor: $pattern"
+            }
+          }
+          if ($appUpdate -match 'verifyUpdateCodeSignature:\s*false') {
+            throw 'İmza doğrulaması devre dışı bırakılamaz.'
+          }
+
+          $latestPath = Join-Path 'release' 'latest.yml'
+          if (-not (Test-Path -Path $latestPath -PathType Leaf)) {
+            throw 'latest.yml üretilmedi.'
+          }
+          $latest = Get-Content -Path $latestPath -Raw
+          if ($latest -notmatch [regex]::Escape($setup.Name)) {
+            throw 'latest.yml setup exe dosyasını içermiyor.'
+          }
+          if ($latest -notmatch 'sha512:\s*\S+') {
+            throw 'latest.yml SHA-512 değerini içermiyor.'
+          }
+          $versionLine = @($latest -split "`n" | Where-Object { $_ -match '^version:' })[0]
+          if ($versionLine -notmatch [regex]::Escape($env:EXPECTED_VERSION)) {
+            throw "latest.yml sürümü $env:EXPECTED_VERSION ile eşleşmiyor."
+          }
+
+          "setup_path=$($setup.FullName)" | Add-Content -Path $env:GITHUB_OUTPUT
+          "setup_name=$($setup.Name)" | Add-Content -Path $env:GITHUB_OUTPUT
+          @(
+            "Imzalı setup: $($setup.Name)",
+            "Authenticode: Valid",
+            "Signer: $subject",
+            'app-update.yml: GitHub provider, publisherName ve verifyUpdateCodeSignature=true doğrulandı',
+            'latest.yml: setup dosyası, sürüm ve SHA-512 doğrulandı'
+          ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+
+      - name: İmzalı kurulum ve uygulama smoke testi
+        run: npm run test:installer
+        env:
+          NEKOMUSIC_INSTALLER_EXE: ${{ steps.verify.outputs.setup_path }}
+          NEKOMUSIC_EXPECT_UPDATE_CONFIG: 'true'
+
+      - name: Setup SHA-256 değerini oluştur
+        id: checksum
+        shell: pwsh
+        env:
+          SETUP_PATH: ${{ steps.verify.outputs.setup_path }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $env:SETUP_PATH).Hash.ToLowerInvariant()
+          $name = Split-Path -Path $env:SETUP_PATH -Leaf
+          "$hash  $name" | Set-Content -Path "$env:SETUP_PATH.sha256" -Encoding ascii
+          "sha256=$hash" | Add-Content -Path $env:GITHUB_OUTPUT
+
+      - name: İmzalı release kanıtlarını artifact olarak yükle
+        uses: actions/upload-artifact@v5
+        with:
+          name: nekomusic-signed-release-${{ inputs.version }}
+          path: |
+            release/*-setup.exe
+            release/*-setup.exe.sha256
+            release/*-setup.exe.blockmap
+            release/latest.yml
+            test-results/installer-screenshots/
+          if-no-files-found: error
+
+      - name: GitHub release ve tag oluştur
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_NOTES: ${{ inputs.notes }}
+          SETUP_PATH: ${{ steps.verify.outputs.setup_path }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "v$env:RELEASE_VERSION"
+          gh release view $tag --json id 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            throw "Release zaten var: $tag"
+          }
+          $existingTag = git ls-remote --tags origin "refs/tags/$tag"
+          if ($existingTag) {
+            throw "Tag zaten var: $tag"
+          }
+          $artifacts = @($env:SETUP_PATH, "$env:SETUP_PATH.sha256", 'release/latest.yml')
+          $blockmap = "$env:SETUP_PATH.blockmap"
+          if (Test-Path -Path $blockmap -PathType Leaf) {
+            $artifacts += $blockmap
+          }
+          gh release create $tag $artifacts --target $env:GITHUB_SHA --title "NekoMusic $env:RELEASE_VERSION" --notes $env:RELEASE_NOTES
+          if ($LASTEXITCODE -ne 0) {
+            throw "gh release create başarısız oldu: $tag"
+          }
+
+      - name: Yayın sonucunu özetle
+        if: success()
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          SETUP_NAME: ${{ steps.verify.outputs.setup_name }}
+          SHA256: ${{ steps.checksum.outputs.sha256 }}
+        run: |
+          @(
+            "Yayınlandı: https://github.com/raidenyuri/Nekomusic/releases/tag/v$env:RELEASE_VERSION",
+            "Dosya: $env:SETUP_NAME",
+            "SHA-256: $env:SHA256"
+          ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY

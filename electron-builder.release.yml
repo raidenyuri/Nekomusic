@@ -1,0 +1,10 @@
+extends: electron-builder.yml
+
+# Bu config yalnızca manuel Windows Release workflow tarafından kullanılır.
+# Sertifika yoksa veya paket imzasızsa build başarısız olur.
+forceCodeSigning: true
+
+publish:
+  provider: github
+  owner: raidenyuri
+  repo: Nekomusic
