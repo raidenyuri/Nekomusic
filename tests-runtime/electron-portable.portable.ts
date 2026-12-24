@@ -1,6 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
-import { _electron, type ElectronApplication } from 'playwright'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { expect, test, chromium, type Browser, type Page } from '@playwright/test'
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs'
+import { createServer as createSocketServer, type AddressInfo, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { generateSilentMp3, toBase64 } from './fixtures'
@@ -8,7 +9,30 @@ import { generateSilentMp3, toBase64 } from './fixtures'
 const ROOT = join(import.meta.dirname, '..')
 const SCREENSHOT_DIR = join(ROOT, 'test-results', 'portable-screenshots')
 const MINIMUM_EXE_BYTES = 25 * 1024 * 1024
+const INNER_EXECUTABLE = 'NekoMusic.exe'
 const FIXTURE = { name: 'neko-portable.mp3', title: 'neko-portable', frames: 1200 }
+const ELECTRON_MODULE = "process.getBuiltinModule('module').createRequire(process.execPath)('electron')"
+const PACKAGED_FACTS_EXPRESSION = `(() => {
+  const electron = ${ELECTRON_MODULE}
+  const app = electron.app
+  return {
+    isPackaged: app.isPackaged,
+    appPath: app.getAppPath(),
+    appData: app.getPath('appData'),
+    userData: app.getPath('userData'),
+    sessionData: app.getPath('sessionData'),
+    execPath: process.execPath,
+    portableFile: process.env.PORTABLE_EXECUTABLE_FILE ?? null,
+    portableDir: process.env.PORTABLE_EXECUTABLE_DIR ?? null
+  }
+})()`
+const SET_CONTENT_SIZE_EXPRESSION = `(() => {
+  const electron = ${ELECTRON_MODULE}
+  const win = electron.BrowserWindow.getAllWindows()[0]
+  if (!win) throw new Error('NekoMusic BrowserWindow bulunamadı')
+  win.setContentSize(1280, 720)
+  return true
+})()`
 
 interface PackagedFacts {
   isPackaged: boolean
@@ -36,8 +60,47 @@ interface StoredStatistic {
   listenedMs: number
 }
 
+interface Win32Process {
+  ProcessId: number
+  ParentProcessId: number
+  ExecutablePath: string | null
+  CommandLine: string | null
+}
+
+interface AppProcess {
+  pid: number
+  parent: number
+  path: string
+  commandLine: string
+}
+
+interface InspectorTarget {
+  webSocketDebuggerUrl?: string
+}
+
+interface CdpResponse {
+  id?: number
+  result?: {
+    result?: { value?: unknown }
+    exceptionDetails?: {
+      text?: string
+      exception?: { description?: string }
+    }
+  }
+  error?: { message?: string }
+}
+
+interface PendingCall {
+  resolve: (value: unknown) => void
+  reject: (reason: Error) => void
+}
+
 function canonical(path: string): string {
-  return resolve(path).toLowerCase()
+  try {
+    return realpathSync.native(path).toLowerCase()
+  } catch {
+    return resolve(path).toLowerCase()
+  }
 }
 
 function isWithin(parent: string, child: string): boolean {
@@ -47,6 +110,222 @@ function isWithin(parent: string, child: string): boolean {
     !pathFromParent.startsWith(`..${sep}`) &&
     !isAbsolute(pathFromParent)
   )
+}
+
+function powershell(script: string): string {
+  const encoded = Buffer.from(`$ProgressPreference = 'SilentlyContinue'\n${script}`, 'utf16le').toString('base64')
+  return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], {
+    encoding: 'utf8',
+    windowsHide: true,
+    stdio: ['ignore', 'pipe', 'pipe']
+  })
+}
+
+function appProcesses(wrapperPid: number): AppProcess[] {
+  const output = powershell(
+    `$processes = @(Get-CimInstance Win32_Process -Filter "Name='${INNER_EXECUTABLE}'" | ` +
+    `Where-Object { $_.ParentProcessId -eq ${wrapperPid} } | ` +
+    'Select-Object ProcessId, ParentProcessId, ExecutablePath, CommandLine); ' +
+    'ConvertTo-Json -InputObject $processes -Compress'
+  )
+  const records = JSON.parse(output.trim() || '[]') as Win32Process[]
+  return records.map((record) => ({
+    pid: record.ProcessId,
+    parent: record.ParentProcessId,
+    path: record.ExecutablePath ?? '',
+    commandLine: record.CommandLine ?? ''
+  }))
+}
+
+function extractedAppDirs(tempRoot: string): string[] {
+  const found: string[] = []
+  for (const name of readdirSync(tempRoot)) {
+    for (const directory of [join(tempRoot, name), join(tempRoot, name, 'app')]) {
+      try {
+        if (
+          statSync(directory).isDirectory() &&
+          existsSync(join(directory, INNER_EXECUTABLE)) &&
+          existsSync(join(directory, 'resources', 'app.asar'))
+        ) {
+          found.push(directory)
+        }
+      } catch {
+        // Wrapper dosyaları taşırken klasör kaybolabilir.
+      }
+    }
+  }
+  return found
+}
+
+function listenOnLoopback(server: Server): Promise<void> {
+  return new Promise<void>((resolveListen, rejectListen) => {
+    server.once('error', rejectListen)
+    server.listen(0, '127.0.0.1', () => {
+      server.off('error', rejectListen)
+      resolveListen()
+    })
+  })
+}
+
+function closeServer(server: Server): Promise<void> {
+  return new Promise<void>((resolveClose) => {
+    server.close(() => resolveClose())
+  })
+}
+
+async function freePortPair(): Promise<[number, number]> {
+  const cdpProbe = createSocketServer()
+  const inspectProbe = createSocketServer()
+  try {
+    await Promise.all([listenOnLoopback(cdpProbe), listenOnLoopback(inspectProbe)])
+    const cdpAddress = cdpProbe.address() as AddressInfo
+    const inspectAddress = inspectProbe.address() as AddressInfo
+    return [cdpAddress.port, inspectAddress.port]
+  } finally {
+    await Promise.all([closeServer(cdpProbe), closeServer(inspectProbe)])
+  }
+}
+
+async function waitFor<T>(
+  what: string,
+  timeoutMs: number,
+  probe: () => T | undefined | false | Promise<T | undefined | false>
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs
+  let lastError: unknown
+  for (;;) {
+    try {
+      const value = await probe()
+      if (value !== undefined && value !== false) {
+        return value
+      }
+    } catch (error) {
+      lastError = error
+    }
+    if (Date.now() >= deadline) {
+      throw new Error(`Timed out after ${timeoutMs}ms waiting for ${what}${lastError ? `: ${String(lastError)}` : ''}`)
+    }
+    await new Promise<void>((resolveWait) => {
+      setTimeout(resolveWait, 250)
+    })
+  }
+}
+
+async function readInspectorWebSocketUrl(port: number): Promise<string | undefined> {
+  const response = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(2_000) })
+  if (!response.ok) {
+    return undefined
+  }
+  const targets = await response.json() as InspectorTarget[]
+  return targets.find((target) => typeof target.webSocketDebuggerUrl === 'string')?.webSocketDebuggerUrl
+}
+
+function taskkill(pid: number): void {
+  try {
+    execFileSync('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true })
+  } catch {
+    // İşlem çoktan kapanmış olabilir.
+  }
+}
+
+class MainProcessConnection {
+  private nextId = 0
+  private readonly pending = new Map<number, PendingCall>()
+
+  private constructor(private readonly socket: WebSocket) {
+    socket.onmessage = (event) => this.onMessage(event)
+    socket.onclose = () => this.rejectAll(new Error('Main process CDP bağlantısı kapandı'))
+    socket.onerror = () => this.rejectAll(new Error('Main process CDP bağlantı hatası'))
+  }
+
+  static async connect(url: string): Promise<MainProcessConnection> {
+    const socket = new WebSocket(url)
+    await new Promise<void>((resolveOpen, rejectOpen) => {
+      const timeout = setTimeout(() => {
+        socket.close()
+        rejectOpen(new Error('Main process CDP bağlantısı zaman aşımına uğradı'))
+      }, 15_000)
+      socket.onopen = () => {
+        clearTimeout(timeout)
+        resolveOpen()
+      }
+      socket.onerror = () => {
+        clearTimeout(timeout)
+        socket.close()
+        rejectOpen(new Error('Main process CDP websocket bağlantısı kurulamadı'))
+      }
+    })
+    return new MainProcessConnection(socket)
+  }
+
+  evaluate<T>(expression: string): Promise<T> {
+    const id = ++this.nextId
+    return new Promise<T>((resolveEvaluate, rejectEvaluate) => {
+      const timeout = setTimeout(() => {
+        this.pending.delete(id)
+        rejectEvaluate(new Error(`Main process Runtime.evaluate zaman aşımı (id ${id})`))
+      }, 15_000)
+      this.pending.set(id, {
+        resolve: (value) => {
+          clearTimeout(timeout)
+          resolveEvaluate(value as T)
+        },
+        reject: (reason) => {
+          clearTimeout(timeout)
+          rejectEvaluate(reason)
+        }
+      })
+      this.socket.send(JSON.stringify({
+        id,
+        method: 'Runtime.evaluate',
+        params: { expression, returnByValue: true, awaitPromise: true }
+      }))
+    })
+  }
+
+  close(): void {
+    this.rejectAll(new Error('Main process CDP bağlantısı test tarafından kapatıldı'))
+    this.socket.onmessage = null
+    this.socket.onclose = null
+    this.socket.onerror = null
+    this.socket.onopen = null
+    this.socket.close()
+  }
+
+  private onMessage(event: MessageEvent): void {
+    let message: CdpResponse
+    try {
+      message = JSON.parse(String(event.data)) as CdpResponse
+    } catch {
+      return
+    }
+    if (typeof message.id !== 'number') {
+      return
+    }
+    const pending = this.pending.get(message.id)
+    if (!pending) {
+      return
+    }
+    this.pending.delete(message.id)
+    if (message.error?.message) {
+      pending.reject(new Error(message.error.message))
+      return
+    }
+    const exception = message.result?.exceptionDetails
+    if (exception) {
+      pending.reject(new Error(exception.exception?.description ?? exception.text ?? 'Runtime.evaluate başarısız'))
+      return
+    }
+    pending.resolve(message.result?.result?.value)
+  }
+
+  private rejectAll(reason: Error): void {
+    const calls = Array.from(this.pending.values())
+    this.pending.clear()
+    for (const call of calls) {
+      call.reject(reason)
+    }
+  }
 }
 
 function collectErrors(page: Page): { pageErrors: string[]; consoleErrors: string[] } {
@@ -121,9 +400,9 @@ async function readPersistedSummary(page: Page): Promise<string> {
 }
 
 test('Windows portable exe gerçek paketlenmiş uygulamayı izole veriyle çalıştırır', async () => {
-  test.setTimeout(240_000)
-  if (process.env.CI !== 'true') {
-    throw new Error('Portable smoke testi yalnızca temiz CI runner üzerinde çalışabilir')
+  test.setTimeout(300_000)
+  if (process.env.CI !== 'true' || process.platform !== 'win32') {
+    throw new Error('Portable smoke testi yalnızca temiz Windows CI runner üzerinde çalışabilir')
   }
   const configuredExecutable = process.env.NEKOMUSIC_PORTABLE_EXE
   if (!configuredExecutable) {
@@ -150,7 +429,10 @@ test('Windows portable exe gerçek paketlenmiş uygulamayı izole veriyle çalı
   }
   for (const key of Object.keys(env)) {
     const upperKey = key.toUpperCase()
-    if (['APPDATA', 'LOCALAPPDATA', 'TEMP', 'TMP', 'TMPDIR'].includes(upperKey) || upperKey.startsWith('PORTABLE_EXECUTABLE_')) {
+    if (
+      ['APPDATA', 'LOCALAPPDATA', 'TEMP', 'TMP', 'TMPDIR', 'ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS'].includes(upperKey) ||
+      upperKey.startsWith('PORTABLE_EXECUTABLE_')
+    ) {
       delete env[key]
     }
   }
@@ -160,34 +442,104 @@ test('Windows portable exe gerçek paketlenmiş uygulamayı izole veriyle çalı
   env.TMP = tempData
   env.TMPDIR = tempData
 
-  let app: ElectronApplication | undefined
+  const [cdpPort, inspectPort] = await freePortPair()
+  let wrapper: ChildProcess | undefined
+  let wrapperExited = false
+  let wrapperCode: number | null = null
+  let wrapperError: Error | undefined
+  let wrapperOutput = ''
+  let browser: Browser | undefined
+  let mainProcess: MainProcessConnection | undefined
+  let appPid: number | undefined
+
   try {
-    app = await _electron.launch({ executablePath, args: [], cwd: testRoot, env })
-    const facts = await app.evaluate(({ app: electronApp }): PackagedFacts => ({
-      isPackaged: electronApp.isPackaged,
-      appPath: electronApp.getAppPath(),
-      appData: electronApp.getPath('appData'),
-      userData: electronApp.getPath('userData'),
-      sessionData: electronApp.getPath('sessionData'),
-      execPath: process.execPath,
-      portableFile: process.env.PORTABLE_EXECUTABLE_FILE ?? null,
-      portableDir: process.env.PORTABLE_EXECUTABLE_DIR ?? null
-    }))
+    // NSIS wrapper'ı _electron.launch ile değil doğrudan başlatıyoruz. Playwright
+    // dış extractor'a değil, wrapper'ın başlattığı iç Electron'a CDP ile bağlanıyor.
+    wrapper = spawn(executablePath, [
+      `--inspect=127.0.0.1:${inspectPort}`,
+      `--remote-debugging-port=${cdpPort}`
+    ], {
+      cwd: testRoot,
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true
+    })
+    wrapper.stdout?.on('data', (chunk: Buffer) => {
+      wrapperOutput = `${wrapperOutput}${chunk.toString()}`.slice(-4_000)
+    })
+    wrapper.stderr?.on('data', (chunk: Buffer) => {
+      wrapperOutput = `${wrapperOutput}${chunk.toString()}`.slice(-4_000)
+    })
+    wrapper.on('error', (error) => {
+      wrapperError = error
+    })
+    wrapper.on('exit', (code) => {
+      wrapperExited = true
+      wrapperCode = code
+    })
+
+    const wrapperPid = await waitFor('portable wrapper işlemini', 30_000, () => {
+      if (wrapperError) {
+        throw wrapperError
+      }
+      if (wrapperExited) {
+        throw new Error(`Portable wrapper erkenden kapandı (kod ${String(wrapperCode)}): ${wrapperOutput}`)
+      }
+      return wrapper?.pid
+    })
+
+    const extractDir = await waitFor('NSIS paketinin test TEMP köküne açılmasını', 120_000, () => {
+      return extractedAppDirs(tempData)[0]
+    })
+    expect(extractedAppDirs(tempData), 'Beklenmeyen birden fazla paket açılımı').toHaveLength(1)
+
+    const appProcess = await waitFor('iç Electron işleminin wrapper çocuğu olmasını', 60_000, () => {
+      return appProcesses(wrapperPid)[0]
+    })
+    appPid = appProcess.pid
+    expect(appProcess.parent).toBe(wrapperPid)
+    expect(isWithin(canonical(extractDir), canonical(appProcess.path)), 'İç işlem açılan ASAR paketinin dışından çalışıyor').toBe(true)
+    expect(appProcess.commandLine).toContain(`--inspect=127.0.0.1:${inspectPort}`)
+    expect(appProcess.commandLine).toContain(`--remote-debugging-port=${cdpPort}`)
+    expect(wrapperExited, 'NSIS wrapper iç işlem boyunca ExecWait ile beklemeli').toBe(false)
+
+    const endpoint = `http://127.0.0.1:${cdpPort}`
+    const [, inspectorWebSocketUrl] = await Promise.all([
+      waitFor('Chromium DevTools endpoint değerini', 90_000, async () => {
+        const response = await fetch(`${endpoint}/json/version`, { signal: AbortSignal.timeout(2_000) })
+        return response.ok
+      }),
+      waitFor('Node inspector websocket adresini', 90_000, () => readInspectorWebSocketUrl(inspectPort))
+    ])
+
+    const connectedBrowser = await chromium.connectOverCDP(endpoint)
+    browser = connectedBrowser
+    const main = await MainProcessConnection.connect(inspectorWebSocketUrl)
+    mainProcess = main
+    const facts = await main.evaluate<PackagedFacts>(PACKAGED_FACTS_EXPRESSION)
 
     expect(facts.isPackaged, 'Uygulama packaged modda değil').toBe(true)
     expect(facts.appPath.toLowerCase(), 'Uygulama ASAR içinden açılmadı').toContain('app.asar')
+    expect(isWithin(canonical(extractDir), canonical(facts.appPath)), 'ASAR yolu açılan paketin dışında').toBe(true)
     expect(canonical(facts.appData), 'APPDATA yalıtımı uygulanmadı').toBe(canonical(appData))
     expect(isWithin(canonical(appData), canonical(facts.userData)), 'userData test kökünün dışına kaçtı').toBe(true)
     expect(isWithin(canonical(testRoot), canonical(facts.sessionData)), 'sessionData test kökünün dışına kaçtı').toBe(true)
-    expect(canonical(facts.execPath), 'Playwright doğrudan NSIS wrapper yerine iç Electron işlemine bağlanmadı').not.toBe(canonical(executablePath))
+    expect(canonical(facts.execPath), 'Main process beklenen iç Electron işlemi değil').toBe(canonical(appProcess.path))
+    expect(canonical(facts.execPath), 'NSIS wrapper iç Electron gibi kabul edildi').not.toBe(canonical(executablePath))
     if (!facts.portableFile || !facts.portableDir) {
       throw new Error('NSIS portable çevre değişkenleri doğrulanamadı; unpacked uygulama portable sayılmayacak')
     }
     expect(canonical(facts.portableFile), 'Farklı bir portable exe çalıştırıldı').toBe(canonical(executablePath))
     expect(canonical(facts.portableDir), 'PORTABLE_EXECUTABLE_DIR hatalı').toBe(canonical(dirname(executablePath)))
 
-    const page = await app.firstWindow()
+    const page = await waitFor('NekoMusic renderer penceresini', 60_000, () => {
+      return connectedBrowser.contexts().flatMap((context) => context.pages())[0]
+    })
+    await page.waitForLoadState('domcontentloaded')
     const errors = collectErrors(page)
+
+    // Temizlik yalnızca packaged kimliği ve tüm veri yollarının izole olduğu
+    // doğrulandıktan sonra yapılır.
     await page.evaluate(async () => {
       await window.neko.queue.clear()
       window.localStorage.clear()
@@ -214,10 +566,7 @@ test('Windows portable exe gerçek paketlenmiş uygulamayı izole veriyle çalı
     await expect(wave).toHaveAttribute('data-playing', 'true')
     await expect.poll(() => wave.locator('.playback-wave-bar').first().evaluate((element) => getComputedStyle(element).animationName)).not.toBe('none')
 
-    const windowHandle = await app.browserWindow(page)
-    await windowHandle.evaluate((win: { setContentSize(width: number, height: number): void }) => {
-      win.setContentSize(1280, 720)
-    })
+    await main.evaluate<boolean>(SET_CONTENT_SIZE_EXPRESSION)
     await expect.poll(() => page.evaluate(() => `${window.innerWidth}x${window.innerHeight}`)).toBe('1280x720')
     const dimensions = await page.evaluate(() => ({ viewport: window.innerWidth, document: document.documentElement.scrollWidth }))
     expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport + 1)
@@ -262,13 +611,32 @@ test('Windows portable exe gerçek paketlenmiş uygulamayı izole veriyle çalı
 
     expect(errors.pageErrors, `pageerror: ${errors.pageErrors.join(' | ')}`).toEqual([])
     expect(errors.consoleErrors, `console error: ${errors.consoleErrors.join(' | ')}`).toEqual([])
-  } finally {
-    try {
-      if (app) {
-        await app.close()
+
+    await page.close()
+    await waitFor('uygulama kapandıktan sonra NSIS wrapper çıkışını', 90_000, () => {
+      if (wrapperError) {
+        throw wrapperError
       }
-    } finally {
-      rmSync(testRoot, { recursive: true, force: true })
+      return wrapperExited
+    })
+    expect(wrapperCode, `Wrapper çıkış kodu ve çıktısı: ${wrapperOutput}`).toBe(0)
+    await waitFor('NSIS wrapper geçici paket klasörünü silmesini', 90_000, () => !existsSync(extractDir))
+    appPid = undefined
+  } finally {
+    mainProcess?.close()
+    if (browser) {
+      try {
+        await browser.close()
+      } catch {
+        // Uygulama kapanınca CDP bağlantısı çoktan kapanmış olabilir.
+      }
     }
+    if (appPid !== undefined) {
+      taskkill(appPid)
+    }
+    if (wrapper?.pid !== undefined && !wrapperExited) {
+      taskkill(wrapper.pid)
+    }
+    rmSync(testRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 })
   }
 })
