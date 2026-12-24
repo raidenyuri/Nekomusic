@@ -191,6 +191,79 @@ async function assertAccessibleRangeLabels(page: Page): Promise<void> {
   }
 }
 
+async function assertPixelDecorations(page: Page): Promise<void> {
+  await expect(page.locator('.cover-placeholder > .pixel-decor')).toHaveCount(2)
+  await expect(page.locator('.queue-empty > .pixel-decor')).toHaveCount(3)
+
+  const metrics = await page.evaluate(() => {
+    const read = (element: Element) => {
+      const rect = element.getBoundingClientRect()
+      const style = getComputedStyle(element)
+      return {
+        className: element.getAttribute('class') ?? '',
+        width: rect.width,
+        height: rect.height,
+        opacity: Number(style.opacity),
+        pointerEvents: style.pointerEvents,
+        animationName: style.animationName,
+        ariaHidden: element.getAttribute('aria-hidden')
+      }
+    }
+    const icon = document.querySelector('.queue-empty-icon')
+
+    return {
+      decorations: Array.from(document.querySelectorAll('.pixel-decor')).map(read),
+      iconWidth: icon ? icon.getBoundingClientRect().width : 0,
+      iconHeight: icon ? icon.getBoundingClientRect().height : 0
+    }
+  })
+
+  const cover = metrics.decorations.filter((item) => item.className.includes('pixel-decor--cover-'))
+  const queue = metrics.decorations.filter((item) => item.className.includes('pixel-decor--queue-'))
+  expect(cover).toHaveLength(2)
+  expect(queue).toHaveLength(3)
+
+  for (const item of [...cover, ...queue]) {
+    expect(item.opacity).toBeGreaterThanOrEqual(0.08)
+    expect(item.opacity).toBeLessThanOrEqual(0.12)
+    expect(item.pointerEvents).toBe('none')
+    expect(item.animationName).toBe('none')
+    expect(item.ariaHidden).toBe('true')
+  }
+  for (const item of cover) {
+    expect(item.width).toBe(16)
+    expect(item.height).toBe(16)
+  }
+
+  const cat = queue.find((item) => item.className.includes('pixel-decor--queue-cat'))
+  if (!cat) {
+    throw new Error('Kuyruk pixel kedisi bulunamadı')
+  }
+  expect(cat.width).toBe(32)
+  expect(cat.height).toBe(32)
+  const stars = queue.filter((item) => item.className.includes('pixel-decor--queue-star-'))
+  expect(stars).toHaveLength(2)
+  for (const star of stars) {
+    expect(star.width).toBe(16)
+    expect(star.height).toBe(16)
+  }
+  expect(metrics.iconWidth).toBe(64)
+  expect(metrics.iconHeight).toBe(64)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  try {
+    const reducedAnimations = await page.evaluate(() => {
+      return Array.from(document.querySelectorAll('.pixel-decor')).map((element) => getComputedStyle(element).animationName)
+    })
+    expect(reducedAnimations).toHaveLength(5)
+    for (const animationName of reducedAnimations) {
+      expect(animationName).toBe('none')
+    }
+  } finally {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+  }
+}
+
 async function captureViewportScreenshot(page: Page, fileName: string, expectedCss: ContentSize): Promise<void> {
   const path = join(SCREENSHOT_DIR, fileName)
   // scale: 'css' ile CSS piksel boyutu korunur.
@@ -262,6 +335,7 @@ test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async 
     expect((wideLayout.queue?.x ?? 0)).toBeGreaterThan((wideLayout.nowPlaying?.x ?? 0) + (wideLayout.nowPlaying?.width ?? 0) / 2)
     await assertNoHorizontalOverflow(page)
     await assertAccessibleRangeLabels(page)
+    await assertPixelDecorations(page)
     await captureViewportScreenshot(page, '1280x720.png', { width: 1280, height: 720 })
 
     // 1024x768 içerik viewport'u: tek sütun, paneller alt alta
@@ -277,6 +351,7 @@ test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async 
     expect((tallLayout.queue?.y ?? 0)).toBeGreaterThanOrEqual((tallLayout.nowPlaying?.y ?? 0) + (tallLayout.nowPlaying?.height ?? 0))
     await assertNoHorizontalOverflow(page)
     await assertAccessibleRangeLabels(page)
+    await assertPixelDecorations(page)
     await captureViewportScreenshot(page, '1024x768.png', { width: 1024, height: 768 })
 
     // Tek sütunda kuyruk paneli görünür alanın dışında kalabileceği için
