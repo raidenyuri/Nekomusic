@@ -54,7 +54,7 @@ foreach ($pattern in $requiredPatterns) {
   }
 }
 foreach ($key in @('provider', 'owner', 'repo', 'verifyUpdateCodeSignature')) {
-  $keyLines = [regex]::Matches($appUpdate, "(?m)^$key:.*$")
+  $keyLines = [regex]::Matches($appUpdate, "(?m)^${key}:.*$")
   if ($keyLines.Count -ne 1) {
     throw "app-update.yml içinde top-level $key anahtarı tam olarak bir kez olmalı."
   }
