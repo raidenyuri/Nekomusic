@@ -18,7 +18,6 @@ const PACKAGED_FACTS_EXPRESSION = `(() => {
   return {
     isPackaged: app.isPackaged,
     appPath: app.getAppPath(),
-    appData: app.getPath('appData'),
     userData: app.getPath('userData'),
     sessionData: app.getPath('sessionData'),
     execPath: process.execPath,
@@ -37,7 +36,6 @@ const SET_CONTENT_SIZE_EXPRESSION = `(() => {
 interface PackagedFacts {
   isPackaged: boolean
   appPath: string
-  appData: string
   userData: string
   sessionData: string
   execPath: string
@@ -417,7 +415,8 @@ test('Windows portable exe gerçek paketlenmiş uygulamayı izole veriyle çalı
   const appData = join(testRoot, 'appdata')
   const localAppData = join(testRoot, 'local-appdata')
   const tempData = join(testRoot, 'temp')
-  for (const directory of [appData, localAppData, tempData]) {
+  const userDataDir = join(testRoot, 'user-data')
+  for (const directory of [appData, localAppData, tempData, userDataDir]) {
     mkdirSync(directory, { recursive: true })
   }
 
@@ -456,6 +455,7 @@ test('Windows portable exe gerçek paketlenmiş uygulamayı izole veriyle çalı
     // NSIS wrapper'ı _electron.launch ile değil doğrudan başlatıyoruz. Playwright
     // dış extractor'a değil, wrapper'ın başlattığı iç Electron'a CDP ile bağlanıyor.
     wrapper = spawn(executablePath, [
+      `--user-data-dir=${userDataDir}`,
       `--inspect=127.0.0.1:${inspectPort}`,
       `--remote-debugging-port=${cdpPort}`
     ], {
@@ -499,6 +499,7 @@ test('Windows portable exe gerçek paketlenmiş uygulamayı izole veriyle çalı
     appPid = appProcess.pid
     expect(appProcess.parent).toBe(wrapperPid)
     expect(isWithin(canonical(extractDir), canonical(appProcess.path)), 'İç işlem açılan ASAR paketinin dışından çalışıyor').toBe(true)
+    expect(appProcess.commandLine).toContain(`--user-data-dir=${userDataDir}`)
     expect(appProcess.commandLine).toContain(`--inspect=127.0.0.1:${inspectPort}`)
     expect(appProcess.commandLine).toContain(`--remote-debugging-port=${cdpPort}`)
     expect(wrapperExited, 'NSIS wrapper iç işlem boyunca ExecWait ile beklemeli').toBe(false)
@@ -521,9 +522,9 @@ test('Windows portable exe gerçek paketlenmiş uygulamayı izole veriyle çalı
     expect(facts.isPackaged, 'Uygulama packaged modda değil').toBe(true)
     expect(facts.appPath.toLowerCase(), 'Uygulama ASAR içinden açılmadı').toContain('app.asar')
     expect(isWithin(canonical(extractDir), canonical(facts.appPath)), 'ASAR yolu açılan paketin dışında').toBe(true)
-    expect(canonical(facts.appData), 'APPDATA yalıtımı uygulanmadı').toBe(canonical(appData))
-    expect(isWithin(canonical(appData), canonical(facts.userData)), 'userData test kökünün dışına kaçtı').toBe(true)
-    expect(isWithin(canonical(testRoot), canonical(facts.sessionData)), 'sessionData test kökünün dışına kaçtı').toBe(true)
+    expect(canonical(facts.userData), '--user-data-dir yalıtımı uygulanmadı').toBe(canonical(userDataDir))
+    expect(isWithin(canonical(userDataDir), canonical(facts.sessionData)), 'sessionData izole userData kökünün dışına kaçtı').toBe(true)
+    expect(isWithin(canonical(testRoot), canonical(facts.userData)), 'userData test kökünün dışına kaçtı').toBe(true)
     expect(canonical(facts.execPath), 'Main process beklenen iç Electron işlemi değil').toBe(canonical(appProcess.path))
     expect(canonical(facts.execPath), 'NSIS wrapper iç Electron gibi kabul edildi').not.toBe(canonical(executablePath))
     if (!facts.portableFile || !facts.portableDir) {
