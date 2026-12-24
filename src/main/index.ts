@@ -1,11 +1,11 @@
 import { app, BrowserWindow, dialog } from 'electron'
 import electronUpdater from 'electron-updater'
-import { existsSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isNavigationAllowed } from './navigation-policy'
 import { FileSelectionRegistry, disposeFileIpcSelections, registerFileIpcHandlers } from './files'
 import { QueueStore, registerQueueIpcHandlers } from './queue-store'
-import { isInstalledNsisApp, startUpdateController } from './update-controller'
+import { hasSecureUpdateConfig, isInstalledNsisApp, startUpdateController } from './update-controller'
 
 const { autoUpdater } = electronUpdater
 
@@ -14,6 +14,23 @@ function currentDevOrigin(): string | null {
     return null
   }
   return process.env.ELECTRON_RENDERER_URL ?? null
+}
+
+function shouldStartAutoUpdater(): boolean {
+  // CI smoke testleri gerçek GitHub Releases'a istek atmasın ve native
+  // güncelleme diyaloğu otomasyonu kilitlemesin.
+  if (process.env.CI === 'true') {
+    return false
+  }
+  if (!isInstalledNsisApp(process.platform, app.isPackaged, process.env)) {
+    return false
+  }
+  try {
+    const configPath = join(process.resourcesPath, 'app-update.yml')
+    return hasSecureUpdateConfig(readFileSync(configPath, 'utf8'))
+  } catch {
+    return false
+  }
 }
 
 function createWindow(): void {
@@ -54,12 +71,11 @@ void app.whenReady().then(() => {
   registerQueueIpcHandlers(queueStore)
   createWindow()
 
-  // app-update.yml yalnızca imzalı release config ile üretilir. Development,
-  // portable ve imzasız CI paketleri güncelleme taraması başlatmaz.
+  // Development, portable ve imzasız CI paketleri tarama başlatmaz. Kurulu
+  // NSIS uygulamasında publisherName ve Authenticode doğrulaması zorunludur.
   const stopUpdateController = startUpdateController({
     updater: autoUpdater,
-    enabled: isInstalledNsisApp(process.platform, app.isPackaged, process.env) &&
-      existsSync(join(process.resourcesPath, 'app-update.yml')),
+    enabled: shouldStartAutoUpdater(),
     promptForInstall: async (version) => {
       const { response } = await dialog.showMessageBox({
         type: 'info',

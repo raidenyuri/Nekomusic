@@ -42,6 +42,34 @@ export function isInstalledNsisApp(
   return platform === 'win32' && isPackaged && !isPortable
 }
 
+export function hasSecureUpdateConfig(content: string): boolean {
+  const lines = content.split(/\r?\n/).map((line) => line.trim())
+  if (
+    lines.some((line) => line === 'verifyUpdateCodeSignature: false') ||
+    !lines.some((line) => line === 'verifyUpdateCodeSignature: true')
+  ) {
+    return false
+  }
+
+  const publisherIndex = lines.findIndex((line) => line.startsWith('publisherName:'))
+  if (publisherIndex < 0) {
+    return false
+  }
+
+  const inlinePublisher = (lines[publisherIndex] ?? '').slice('publisherName:'.length).trim()
+  if (inlinePublisher && !['null', '[]', '~'].includes(inlinePublisher)) {
+    return true
+  }
+
+  for (const line of lines.slice(publisherIndex + 1)) {
+    if (!line || line.startsWith('#')) {
+      continue
+    }
+    return line.startsWith('- ') && line.slice(2).trim().length > 0
+  }
+  return false
+}
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }

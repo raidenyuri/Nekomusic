@@ -89,8 +89,11 @@ jobs:
 
           $innerExe = Join-Path 'release' 'win-unpacked/NekoMusic.exe'
           $innerSignature = Get-AuthenticodeSignature -FilePath $innerExe
-          if ($innerSignature.Status -ne 'Valid' -or $innerSignature.SignerCertificate.Subject -ne $subject) {
-            throw "Uygulama exe imzası setup sertifikasıyla eşleşmiyor: $($innerSignature.Status)"
+          if ($innerSignature.Status -ne 'Valid' -or $null -eq $innerSignature.SignerCertificate) {
+            throw "Uygulama exe Authenticode imzası geçerli değil: $($innerSignature.Status)"
+          }
+          if ($innerSignature.SignerCertificate.Thumbprint -ne $signature.SignerCertificate.Thumbprint) {
+            throw 'Uygulama exe imzası setup sertifikasıyla eşleşmiyor.'
           }
 
           $appUpdatePath = Join-Path 'release' 'win-unpacked/resources/app-update.yml'

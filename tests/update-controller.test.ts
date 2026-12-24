@@ -1,6 +1,7 @@
 import type { UpdateInfo } from 'electron-updater'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  hasSecureUpdateConfig,
   isInstalledNsisApp,
   startUpdateController,
   UPDATE_CHECK_INTERVAL_MS,
@@ -79,6 +80,40 @@ describe('isInstalledNsisApp', () => {
     expect(isInstalledNsisApp('win32', true, { PORTABLE_EXECUTABLE_DIR: 'C:/portable' })).toBe(false)
     expect(isInstalledNsisApp('win32', true, { portable_executable_file: 'NekoMusic.exe' })).toBe(false)
     expect(isInstalledNsisApp('win32', true, { OTHER_PORTABLE_VALUE: '1' })).toBe(true)
+  })
+})
+
+describe('hasSecureUpdateConfig', () => {
+  it('yalnız provider içeren imzasız CI configini reddeder', () => {
+    expect(hasSecureUpdateConfig('owner: raidenyuri\nrepo: Nekomusic\nprovider: github\n')).toBe(false)
+  })
+
+  it('imza doğrulaması kapalıysa veya publisherName yoksa reddeder', () => {
+    expect(hasSecureUpdateConfig(
+      'provider: github\nverifyUpdateCodeSignature: false\npublisherName: CN=NekoMusic\n'
+    )).toBe(false)
+    expect(hasSecureUpdateConfig('provider: github\nverifyUpdateCodeSignature: true\n')).toBe(false)
+    expect(hasSecureUpdateConfig(
+      'verifyUpdateCodeSignature: true\npublisherName: []\n'
+    )).toBe(false)
+  })
+
+  it('doğrulama ve inline publisherName değerini kabul eder', () => {
+    expect(hasSecureUpdateConfig(
+      'provider: github\nverifyUpdateCodeSignature: true\npublisherName: CN=NekoMusic\n'
+    )).toBe(true)
+  })
+
+  it('doğrulama ve publisherName listesini kabul eder', () => {
+    expect(hasSecureUpdateConfig(
+      'verifyUpdateCodeSignature: true\npublisherName:\n  - CN=NekoMusic\n  - CN=NekoMusic Backup\n'
+    )).toBe(true)
+  })
+
+  it('çelişkili true ve false değerlerini reddeder', () => {
+    expect(hasSecureUpdateConfig(
+      'verifyUpdateCodeSignature: true\nverifyUpdateCodeSignature: false\npublisherName: CN=NekoMusic\n'
+    )).toBe(false)
   })
 })
 
