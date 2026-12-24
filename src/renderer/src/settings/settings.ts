@@ -20,13 +20,14 @@ export function nextRepeatMode(mode: RepeatMode): RepeatMode {
   return mode === 'all' ? 'one' : 'off'
 }
 
-export const THEME_IDS = ['dark', 'midnight', 'light'] as const
+export const THEME_IDS = ['dark', 'midnight', 'light', 'night'] as const
 export type ThemeId = (typeof THEME_IDS)[number]
 
 export const THEME_LABELS: Record<ThemeId, string> = {
   dark: 'Neko Koyu',
   midnight: 'Gece Mavisi',
-  light: 'Açık'
+  light: 'Açık',
+  night: 'Gece'
 }
 
 export interface PlaybackSettings {

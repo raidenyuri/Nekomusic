@@ -58,6 +58,12 @@ Kabul testi; zamanlayıcı, çakışan tarama önleme, indirme politikası, onay
 
 Kullanıcı ekstra ses formatlarını (FLAC, OGG, WAV), LRC söz desteğini ve ekolayzeri bu planın dışında bıraktı.
 
+## Ek Tema: Gece
+
+v0.1 kapsamındaki üç tema ve PR #10 kaydı değiştirilmez. `night` ID'li **Gece** teması, mevcut `dark`, `midnight` ve `light` ID'leriyle kayıtlı ayarları koruyarak ayrı bir semantik CSS paleti ekler. Paletin ana renkleri `#12111A` arka plan, `#1D1B27` yüzey, `#F4F1FA` birincil metin ve `#B79CFF` vurgudur.
+
+Ek tema kabul kriterleri: tema seçicisi ve Yardım içeriği Gece'yi listeler; App/settings testleri `night` değerini, koyu `color-scheme` davranışını ve kalıcılığını kapsar; gerçek Electron runtime testi dört temayı 1280×720 ve 1024×768'de (sekiz ekran görüntüsü) kontrol eder ve Gece dahil alternatif temaların process restart sonrası korunduğunu doğrular.
+
 ## Geliştirme Süreci Kuralı
 
 Her stage kendi içinde tek odaklı, ayrı bir PR ile ilerler. Bir stage'in kapsamı dışındaki özellikler o PR'a eklenmez. Her özellik için test ve kabul kriteri tanımlanır; CI'daki hiçbir adım bypass edilmez.
