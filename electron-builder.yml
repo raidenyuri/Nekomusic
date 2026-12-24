@@ -14,8 +14,25 @@ win:
   executableName: NekoMusic
   requestedExecutionLevel: asInvoker
   signExecutable: false
-  artifactName: NekoMusic-${version}-portable.${ext}
   target:
     - target: portable
       arch:
         - x64
+    - target: nsis
+      arch:
+        - x64
+
+portable:
+  artifactName: NekoMusic-${version}-portable.${ext}
+
+nsis:
+  artifactName: NekoMusic-${version}-setup.${ext}
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: 'always'
+  createStartMenuShortcut: true
+  shortcutName: NekoMusic
+  menuCategory: false
+  runAfterFinish: false
+  deleteAppDataOnUninstall: false
+  differentialPackage: false
