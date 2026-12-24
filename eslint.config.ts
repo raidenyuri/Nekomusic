@@ -4,7 +4,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['out', 'dist', 'release', 'node_modules', 'coverage'] },
+  { ignores: ['out', 'dist', 'release', 'release-unsigned', 'node_modules', 'coverage'] },
   {
     extends: [tseslint.configs.recommended],
     files: ['src/**/*.{ts,tsx}', 'tests/**/*.{ts,tsx}', 'tests-runtime/**/*.ts', '*.config.ts'],

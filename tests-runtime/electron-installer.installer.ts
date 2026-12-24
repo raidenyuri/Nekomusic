@@ -15,7 +15,11 @@ import {
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { generateSilentMp3, toBase64 } from './fixtures'
-import { hasSecureUpdateConfig } from '../src/main/update-controller'
+import {
+  getUpdateConfigMode,
+  hasSecureUpdateConfig,
+  type UpdateConfigMode
+} from '../src/main/update-controller'
 
 const ROOT = join(import.meta.dirname, '..')
 const SCREENSHOT_DIR = join(ROOT, 'test-results', 'installer-screenshots')
@@ -233,7 +237,12 @@ test('Windows NSIS setup kalıcı kurulum, kısayollar, çalma ve kaldırma akı
   if (!configuredInstaller) {
     throw new Error('NEKOMUSIC_INSTALLER_EXE zorunludur')
   }
-  const expectedSecureUpdateConfig = process.env.NEKOMUSIC_EXPECT_UPDATE_CONFIG === 'true'
+  const configuredUpdateMode = process.env.NEKOMUSIC_EXPECT_UPDATE_MODE
+  const expectedUpdateMode = (configuredUpdateMode ?? (
+    process.env.NEKOMUSIC_EXPECT_UPDATE_CONFIG === 'true' ? 'signed' : 'disabled'
+  )) as UpdateConfigMode
+  expect(['disabled', 'signed', 'unsigned']).toContain(expectedUpdateMode)
+  const expectedSecureUpdateConfig = expectedUpdateMode === 'signed'
 
   const installerPath = resolve(configuredInstaller)
   expect(existsSync(installerPath), `Setup exe bulunamadı: ${installerPath}`).toBe(true)
@@ -331,19 +340,26 @@ test('Windows NSIS setup kalıcı kurulum, kısayollar, çalma ve kaldırma akı
     const updateConfigPresent = existsSync(updateConfigPath)
     const updateConfigContent = updateConfigPresent ? readFileSync(updateConfigPath, 'utf8') : ''
     const secureUpdateConfigPresent = hasSecureUpdateConfig(updateConfigContent)
+    const updateConfigMode = getUpdateConfigMode(updateConfigContent)
     mkdirSync(SCREENSHOT_DIR, { recursive: true })
     writeFileSync(join(SCREENSHOT_DIR, 'update-config-facts.json'), `${JSON.stringify({
       updateConfigPath,
       updateConfigPresent,
+      updateConfigMode,
+      expectedUpdateMode,
       secureUpdateConfigPresent,
       expectedSecureUpdateConfig,
       resourcesPath: facts.resourcesPath
     }, null, 2)}\n`, 'utf8')
     expect(
+      updateConfigMode,
+      `Kurulu paketin updater modu ${expectedUpdateMode} yerine ${updateConfigMode}`
+    ).toBe(expectedUpdateMode)
+    expect(
       secureUpdateConfigPresent,
       expectedSecureUpdateConfig
         ? 'İmzalı release paketinde güvenli güncelleme yapılandırması bulunamadı'
-        : 'İmzasız CI paketinde güncelleyiciyi açacak güvenli yapılandırma var'
+        : 'İmzalı olmayan pakette güvenli update config true olamaz'
     ).toBe(expectedSecureUpdateConfig)
     expect(facts.isPackaged, 'Kurulu uygulama packaged modda değil').toBe(true)
     expect(facts.appPath.toLowerCase(), 'Kurulu uygulama ASAR içinden açılmadı').toContain('app.asar')
@@ -364,6 +380,8 @@ test('Windows NSIS setup kalıcı kurulum, kısayollar, çalma ve kaldırma akı
       appPath: facts.appPath,
       updateConfigPath,
       updateConfigPresent,
+      updateConfigMode,
+      expectedUpdateMode,
       secureUpdateConfigPresent,
       userData: facts.userData,
       sessionData: facts.sessionData,

@@ -3,6 +3,16 @@ import type { UpdateInfo } from 'electron-updater'
 export const UPDATE_INITIAL_DELAY_MS = 10_000
 export const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
 
+export type UpdateConfigMode = 'disabled' | 'signed' | 'unsigned'
+
+export interface UpdatePromptContent {
+  type: 'info' | 'warning'
+  title: string
+  message: string
+  detail: string
+  defaultId: 0 | 1
+}
+
 export interface UpdateControllerUpdater {
   autoDownload: boolean
   autoInstallOnAppQuit: boolean
@@ -79,6 +89,53 @@ export function hasSecureUpdateConfig(content: string): boolean {
     return line.startsWith('- ') && isPresentPublisher(line.slice(2))
   }
   return false
+}
+
+export function getUpdateConfigMode(content: string): UpdateConfigMode {
+  if (hasSecureUpdateConfig(content)) {
+    return 'signed'
+  }
+
+  const rawLines = content.replace(/^\uFEFF/, '').split(/\r?\n/)
+  const verificationValues = rawLines
+    .filter((line) => line.startsWith('verifyUpdateCodeSignature:'))
+    .map((line) => line.slice('verifyUpdateCodeSignature:'.length).trim())
+  const hasPublisher = rawLines.some((line) => line.startsWith('publisherName:'))
+  if (hasPublisher || verificationValues.length !== 1 || verificationValues[0] !== 'false') {
+    return 'disabled'
+  }
+
+  const expectedValues = { provider: 'github', owner: 'raidenyuri', repo: 'Nekomusic' }
+  const hasExpectedProvider = Object.entries(expectedValues).every(([key, expected]) => {
+    const prefix = `${key}:`
+    const values = rawLines
+      .filter((line) => line.startsWith(prefix))
+      .map((line) => line.slice(prefix.length).trim())
+    return values.length === 1 && values[0] === expected
+  })
+  return hasExpectedProvider ? 'unsigned' : 'disabled'
+}
+
+export function getUpdatePromptContent(mode: UpdateConfigMode, version: string): UpdatePromptContent {
+  if (mode === 'disabled') {
+    throw new Error('Kapalı updater için kurulum diyaloğu oluşturulamaz.')
+  }
+  if (mode === 'unsigned') {
+    return {
+      type: 'warning',
+      title: 'İmzasız NekoMusic güncellemesi hazır',
+      message: `NekoMusic ${version} indirildi (imzasız)`,
+      detail: 'Authenticode imzası bulunmadığı için yayıncı doğrulaması yapılamaz. Devam etmek imzasız dosyayı kurma riskini kabul etmektir. NekoMusic kapanacak ve güncelleme yüklenecek.',
+      defaultId: 1
+    }
+  }
+  return {
+    type: 'info',
+    title: 'NekoMusic güncellemesi hazır',
+    message: `NekoMusic ${version} indirildi`,
+    detail: 'Kurulum için NekoMusic kapanacak ve güncelleme yüklenecek. Şimdi kurmak ister misiniz?',
+    defaultId: 0
+  }
 }
 
 function isPresentPublisher(value: string): boolean {
