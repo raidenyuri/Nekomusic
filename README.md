@@ -28,6 +28,8 @@ NekoMusic, kullanıcıların bilgisayarlarındaki MP3 dosyalarını basit ve hı
 
 **Karışık çalma ve tekrar modları eklendi: shuffle görünür kuyruğu değiştirmeden ayrı bir oynatma sırası kullanır; tekrar Kapalı → Tümü → Tek döngüsünü izler ve iki mod da yeniden açılışta korunur.**
 
+**Windows x64 portable exe eklendi (PR #15): electron-builder 26.18.1 sabitlendi; CI, gerçek NSIS wrapper ve paketlenmiş ASAR uygulamasını sentetik MP3 ile test ettikten sonra exe ve SHA-256 artifact'ı üretir.**
+
 - Dosya ve klasör seçimi native Electron dialog ile main process'te yapılır. Main, seçim başına allowlist'li bir kayıt tutar; renderer yalnızca `selectionId + fileId` çifti ile **seçilmiş** dosyaların byte'larını dosya bazlı okuyabilir; keyfi path ile okuma yapılamaz. Klasör taraması recursive, deterministic sıralı ve symlink takipsizdir.
 - Sürükle-bırak dosya ve klasör destekler; dosya okuması renderer web API'siyle (webkitGetAsEntry + File.arrayBuffer) yapılır. Kalıcı kuyruk yazması aynı typed queue IPC akışını kullanır.
 - Favoriler `nekomusic.favorites.v1` yerel depolama anahtarında tutulur. Kalıcı şarkı kimliği dosya yolundan değil, byte içeriğinin SHA-256 hash'inden üretilir; aynı içerik dialog veya sürükle-bırak ile eklense de aynı favoriyi kullanır ve dosya yolu renderer'a sızmaz.
@@ -47,9 +49,11 @@ NekoMusic, kullanıcıların bilgisayarlarındaki MP3 dosyalarını basit ve hı
 - Medya kaynağı Blob/object URL'dir (`src/renderer/src/queue/object-urls.ts` registry). Her URL bir kuyruk girdisine aittir; girdi kuyruktan çıktığında (current ise önce engine `clear()` ile ayrıştırılarak) tam olarak bir kez revoke edilir; unmount'ta önce engine temizlenir sonra tüm URL'ler revoke edilir.
 - Preload API'si minimal ve typed'dır (`window.neko.files`: selectFiles/selectFolder/readFile/releaseSelection; `window.neko.queue`: load/read/sync/clear; `version: 'stage-5'`). Electron güvenlik varsayılanları (`sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, `webSecurity: true`) ve merkezi navigation/window-open korumaları değişmedi.
 - CSP: production `index.html` ve development CSP'de yalnızca `media-src`'ye `blob:` eklendi; `script-src`, `style-src`, `connect-src` gevşetilmedi. `blob:` medya kaynağı gerçek playback ile CI'da doğrulanır.
-- Favoriler, çalma listeleri, dinleme istatistikleri, kuyruk/ayar kalıcılığı, üç tema, klavye kısayolları, Türkçe Yardım, mor dalga göstergesi ve ek oynatma modları uygulanmıştır. Dokuz aşamalık planda yalnızca Windows portable exe derlemesi kalmıştır.
+- Favoriler, çalma listeleri, dinleme istatistikleri, kuyruk/ayar kalıcılığı, üç tema, klavye kısayolları, Türkçe Yardım, mor dalga göstergesi ve ek oynatma modları uygulanmıştır. Dokuz aşamalık planın tüm maddeleri PR #15 ile tamamlanmıştır; Windows portable exe derlemesi de gerçek paketlenmiş uygulama testinden geçmiştir.
 
 **Kanıt notları:** Windows CI'da sentetik MP3 fixture'ları ile gerçek Electron + gerçek HTMLAudioElement üzerinden metadata duration, currentTime ilerlemesi, pause ve önceki/sonraki akışı doğrulanır (fixture üretim yöntemi `tests-runtime/fixtures.ts` içinde belgeli; tamamen sentetiktir). **Duyulabilir speaker çıktısı doğrulanmadı**, bu doğrulama laptop kabul testine aittir. Native dosya dialog'ları da gerçek Windows laptop'ta manuel kabul testiyle ayrıca doğrulanacaktır (CI'da otomasyon kilitlenmesin diye native dialog otomasyon testi çalıştırılmaz). Favori filtresi ve renderer reload'u sonrası kuyruk/favori kalıcılığı gerçek Electron runtime testiyle doğrulanır. Çalma listesi oluşturma, üyelik, filtre, reload sonrası geri yüklenen kuyrukta üyelikten çıkarma akışı ayrı runtime testiyle doğrulanır. Dinleme istatistikleri için gerçek audio ilerlemesi, pause sırasında süreyi dondurma, resume sonrası çalma sayısını koruma ve reload kalıcılığı ayrı runtime testiyle doğrulanır. Kuyruk/ayar kabul testi Electron'u tamamen kapatıp yeniden başlatır; iki MP3'ün, current/sort/volume/muted değerlerinin geri geldiğini, restore edilen sesin gerçekten çaldığını ve silmenin üçüncü açılışta da kalıcı olduğunu doğrular. Tema kabul testi üç paleti gerçek Electron'da uygular, 1280×720 ve 1024×768 için altı ekran görüntüsü ile yatay taşma kontrolü üretir; Gece Mavisi ve Açık temanın tam process restart sonrası korunduğunu doğrular. Klavye kabul testi gerçek Electron'da native düğme Space davranışını, oynat/duraklat, gerçek audio üzerinde sarma, kalıcı ses/sessize alma ve favori değişikliklerini, parça geçişlerini, düzenleme alanı ile modifier korumalarını doğrular. Yardım kabul testi gerçek Electron’da çalma sürerken global kısayol izolasyonunu, Tab odağı tuzağını, Escape/Kapat ve odak geri verme davranışını doğrular; Neko Koyu 1280×720 ve Açık tema 1024×768 ekran görüntüleri ile diyalog taşma kontrolleri üretir. Dalga kabul testi gerçek Electron’da computed style üzerinden animasyon adının ve play state'in yalnızca `playing` durumunda aktif olduğunu, çubuk transform değerinin fiilen değiştiğini, pause sonrası animasyonun kalkıp transform değerinin sabit kaldığını ve `prefers-reduced-motion: reduce` modunda hiç animasyon oluşmadığını doğrular; Neko Koyu çalarken 1280×720 ile Açık tema duraklatılmış ve azaltılmış hareketli 1024×768 ekran görüntüleri üretir. Oynatma modu kabul testi deterministik shuffle ile sonraki/önceki geçişleri ve değişmeyen görünür sırayı, repeat-all’in iki yönlü sarmasını, reload sonrası mod kalıcılığını ve 1280×720/1024×768 taşma kontrollerini doğrular. Ayrı bir gerçek audio testi yalnızca ilk çalmayı manuel başlatır; kısa sentetik MP3’ün doğal `ended` olayından sonra repeat-one aynı başlıkta `playCount` değerini 2’ye çıkarır.
+
+**Portable kabul testi:** `tests-runtime/electron-portable.portable.ts`, üretilen exe’yi doğrudan başlatır ve NSIS wrapper’ın açtığı iç Electron process’ine Chromium ile Node inspector CDP bağlantıları kurar. `_electron.launch` dış wrapper’a bağlandığı için kullanılmaz; unpacked uygulama portable gibi kabul edilmez. `app.isPackaged`, ASAR uygulama yolu, iç Electron process'i ve NSIS'in `PORTABLE_EXECUTABLE_FILE`/`PORTABLE_EXECUTABLE_DIR` değerleri birlikte zorunludur. APPDATA, LOCALAPPDATA ve TEMP çevre değişkenleri testin geçici köküne yönlendirilir; Electron’un desteklenen `--user-data-dir` anahtarıyla userData ve sessionData da aynı köke izole edilir. Windows known-folder `appData` değerinin değiştiği varsayılmaz. userData, sessionData ve paket açılımı doğrulanmadan hiçbir kuyruk veya localStorage temizliği yapılmaz. Test ayrıca preload, gerçek MP3 metadata ve currentTime ilerlemesi, çalarken mor dalga animasyonu, pause, dinleme istatistiği, favori, shuffle/repeat, reload kalıcılığı, 1280×720 ekran görüntüsü ve renderer hatası olmamasını kontrol eder. Kapanışta wrapper’ın çıkması ve geçici paket klasörünü silmesi de doğrulanır. Duyulabilir speaker çıktısı yine kapsam dışındadır.
 
 ## Teknolojiler
 
@@ -57,6 +61,7 @@ NekoMusic, kullanıcıların bilgisayarlarındaki MP3 dosyalarını basit ve hı
 - **React** — arayüz (renderer)
 - **TypeScript** (strict mod) — tüm katmanlar
 - **electron-vite** — main, preload ve renderer derlemesi
+- **electron-builder 26.18.1** — Windows x64 portable NSIS paketlemesi (exact pin)
 - **Vite** — renderer geliştirme sunucusu
 - **Vitest** — birim/smoke testleri
 - **ESLint** — kod kalitesi
@@ -69,13 +74,17 @@ NekoMusic, kullanıcıların bilgisayarlarındaki MP3 dosyalarını basit ve hı
 | --- | --- |
 | `npm run dev` | Geliştirme modunda uygulamayı başlatır |
 | `npm run build` | main, preload ve renderer çıktılarını derler (`out/`) |
+| `npm run build:portable` | Build sonrası Windows x64 portable exe’yi `release/` altında üretir; publish yapmaz |
 | `npm run typecheck` | TypeScript tip kontrolü yapar |
 | `npm run lint` | ESLint kontrolü yapar |
 | `npm run test` | Vitest testlerini çalıştırır |
 | `npm run test:runtime` | Playwright ile gerçek Electron runtime smoke testini çalıştırır |
+| `npm run test:portable` | Ayrı config ile yalnızca CI’da, `NEKOMUSIC_PORTABLE_EXE` verilen gerçek portable exe’yi test eder |
 | `npm run check` | lint + typecheck + test + build'i sırayla çalıştırır |
 
-Node sürümü `.nvmrc` dosyasında tanımlıdır (v22 LTS).
+Node sürümü `.nvmrc` dosyasında tanımlıdır (v22 LTS). Portable derleme için önce `npm ci`, ardından Windows x64 üzerinde `npm run build:portable` çalıştırılır. `test:portable` bilerek CI dışında çalışmaz; geliştirme bilgisayarındaki gerçek uygulama verisine dokunmaz.
+
+Üretilen exe imzasızdır. Windows SmartScreen bu nedenle uyarı gösterebilir. Artifact ile birlikte verilen `.sha256` dosyası indirilen exe’nin bütünlüğünü kontrol etmek içindir. Bit-for-bit deterministic binary veya code-signing kimliği vaat edilmez; bağımlılıklar exact pin ve lockfile ile sabitlenir.
 
 ## Mimari
 
@@ -108,9 +117,10 @@ src/
 `.github/workflows/ci.yml`, her pull request'te ve `main` branch'ine yapılan push'larda çalışır:
 
 - **check (ubuntu-latest):** `.nvmrc` dosyasındaki Node sürümüyle `npm ci`, lint, typecheck, test ve build adımlarını sırayla çalıştırır.
-- **runtime-smoke (windows-latest):** build sonrası `npm run test:runtime` ile gerçek Electron uygulamasını başlatır, arayüz kabuğunu, preload API'sini, 1280×720 ve 1024×768 çözünürlüklerinde yatay taşma olmadığını doğrular ve ekran görüntülerini `nekomusic-playback-modes-screenshots` adlı artifact olarak yükler.
+- **runtime-smoke (windows-latest):** build sonrası `npm run test:runtime` ile gerçek Electron uygulamasını başlatır, arayüz kabuğunu, preload API'sini, özellikleri ve 1280×720 ile 1024×768 çözünürlüklerinde yatay taşma olmadığını doğrular. Ekran görüntülerini `nekomusic-runtime-screenshots` artifact'ı olarak yükler.
+- **portable (windows-latest):** `npm ci` ve `npm run build:portable` ile Windows x64 NSIS portable exe üretir. Tam olarak bir exe ve en az 25 MiB boyut zorunludur; SHA-256 hesaplanıp `.sha256` dosyası yazılır. Ardından `npm run test:portable` gerçek NSIS wrapper ve paketlenmiş ASAR uygulamasını izole kullanıcı verisiyle test eder. Başarılı iş `nekomusic-windows-portable` artifact'ında exe + checksum, `nekomusic-portable-smoke-screenshots` artifact'ında 1280×720 çalma ekran görüntüsü üretir. Test başarısızsa exe artifact'ı yüklenmez.
 
-Windows portable exe derlemesi onaylanan dokuz aşamalık planın son aşamasında eklenecektir.
+Portable job `--publish never` kullanır. Herhangi bir release, tag veya otomatik yayın oluşturmaz. Exe imzasızdır; SmartScreen uyarısı beklenebilir. Exe, ilgili Actions run'ının **Artifacts** bölümündeki **nekomusic-windows-portable** artifact'ından indirilir. İndirilen dosyanın SHA-256 değeri run özetindeki, paket annotation'ındaki ve `.sha256` dosyasındaki değerle karşılaştırılmalıdır.
 
 ## Dokümantasyon
 

@@ -1,0 +1,21 @@
+appId: com.raidenyuri.nekomusic
+productName: NekoMusic
+asar: true
+npmRebuild: false
+
+directories:
+  output: release
+
+files:
+  - out/**/*
+  - package.json
+
+win:
+  executableName: NekoMusic
+  requestedExecutionLevel: asInvoker
+  signExecutable: false
+  artifactName: NekoMusic-${version}-portable.${ext}
+  target:
+    - target: portable
+      arch:
+        - x64
