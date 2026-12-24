@@ -53,6 +53,41 @@ describe('NowPlayingPanel (controlled)', () => {
     expect((screen.getByLabelText('Ses düzeyi') as HTMLInputElement).value).toBe('70')
   })
 
+  it('minimal kontroller DOM sırasını, erişilebilir adları ve ses değerini korur', () => {
+    const { container } = render(
+      <NowPlayingPanel
+        track={TRACK}
+        playback={makeState({})}
+        onTogglePlay={() => {}}
+        onSeek={() => {}}
+        onVolumeChange={() => {}}
+        onMuteToggle={() => {}}
+        shuffle
+        onToggleShuffle={() => {}}
+        repeat="one"
+        onCycleRepeat={() => {}}
+      />
+    )
+
+    const seek = screen.getByLabelText('Şarkı ilerlemesi')
+    const times = container.querySelector('.progress-times')
+    expect(times).not.toBeNull()
+    expect(times?.previousElementSibling).toBe(seek)
+    expect(container.querySelector('.progress-row')?.lastElementChild).toBe(times)
+
+    const shuffleButton = screen.getByRole('button', { name: 'Karışık çalma' })
+    const repeatButton = screen.getByRole('button', { name: 'Tekrar modu: Tek' })
+    expect(shuffleButton.textContent).toBe('')
+    expect(repeatButton.textContent).toBe('')
+    expect(shuffleButton.getAttribute('aria-pressed')).toBe('true')
+    expect(repeatButton.getAttribute('data-repeat')).toBe('one')
+
+    const volumeLabel = container.querySelector('label[for="volume"]')
+    expect(volumeLabel?.className).toBe('sr-only')
+    expect(screen.getByLabelText('Ses düzeyi')).toBe(container.querySelector('#volume'))
+    expect(screen.getByText('70%')).toBeDefined()
+  })
+
   it('playing durumunda oynat düğmesi duraklat olarak değişir ve toggle callback çalışır', () => {
     const onTogglePlay = vi.fn()
     render(

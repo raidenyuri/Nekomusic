@@ -746,7 +746,7 @@ button {
 .progress-row {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 4px;
   width: 100%;
 }
 
@@ -754,20 +754,26 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  padding-inline: 2px;
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-variant-numeric: tabular-nums;
+  line-height: 1.2;
 }
 
 .range {
   --range-progress: 0%;
+  --range-track-size: 4px;
+  --range-thumb-opacity: 0;
+  --range-thumb-scale: 0.8;
   width: 100%;
-  height: 18px;
+  height: 20px;
   margin: 0;
   padding: 0;
   appearance: none;
   -webkit-appearance: none;
   border: 0;
+  border-radius: 999px;
   background: transparent;
   accent-color: var(--accent);
   cursor: pointer;
@@ -775,7 +781,7 @@ button {
 
 .range::-webkit-slider-runnable-track {
   width: 100%;
-  height: 4px;
+  height: var(--range-track-size);
   border-radius: 999px;
   background: linear-gradient(
     to right,
@@ -787,26 +793,35 @@ button {
 }
 
 .range::-webkit-slider-thumb {
-  width: 14px;
-  height: 14px;
-  margin-top: -5px;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
   appearance: none;
   -webkit-appearance: none;
-  border: 2px solid var(--surface);
+  border: 0;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+  opacity: var(--range-thumb-opacity);
+  transform: scale(var(--range-thumb-scale));
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.range:hover,
+.range:focus-visible {
+  --range-thumb-opacity: 1;
+  --range-thumb-scale: 1;
 }
 
 .range::-moz-range-track {
   width: 100%;
-  height: 4px;
+  height: var(--range-track-size);
   border-radius: 999px;
   background: var(--range-track);
 }
 
 .range::-moz-range-progress {
-  height: 4px;
+  height: var(--range-track-size);
   border-radius: 999px;
   background: var(--accent);
 }
@@ -814,28 +829,55 @@ button {
 .range::-moz-range-thumb {
   width: 12px;
   height: 12px;
-  border: 2px solid var(--surface);
+  border: 0;
   border-radius: 50%;
   background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+  opacity: var(--range-thumb-opacity);
+  transform: scale(var(--range-thumb-scale));
+  transition: opacity 160ms ease, transform 160ms ease;
 }
 
-.seek-range:disabled::-webkit-slider-runnable-track {
-  background: radial-gradient(circle, var(--text-muted) 1px, transparent 1.4px);
-  background-size: 10px 4px;
-  opacity: 0.55;
+.range:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .range:disabled {
+  --range-thumb-opacity: 0;
+  --range-thumb-scale: 0.8;
   cursor: not-allowed;
 }
 
+.seek-range:disabled::-webkit-slider-runnable-track {
+  background: var(--range-track);
+  opacity: 0.45;
+}
+
+.seek-range:disabled::-moz-range-track {
+  background: var(--range-track);
+  opacity: 0.45;
+}
+
+.seek-range:disabled::-moz-range-progress {
+  background: var(--range-track);
+}
+
 .range:disabled::-webkit-slider-thumb {
-  background: var(--text-muted);
   box-shadow: none;
+  opacity: 0;
 }
 
 .range:disabled::-moz-range-thumb {
-  background: var(--text-muted);
+  box-shadow: none;
+  opacity: 0;
+}
+
+@media (hover: none) {
+  .range {
+    --range-thumb-opacity: 0.9;
+    --range-thumb-scale: 1;
+  }
 }
 
 .time-label {
@@ -847,8 +889,8 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(8px, 2vw, 20px);
-  padding: 2px 0;
+  gap: clamp(5px, 1.5vw, 16px);
+  padding: 0;
 }
 
 .transport-button {
@@ -857,6 +899,7 @@ button {
   justify-content: center;
   width: 42px;
   height: 42px;
+  flex-shrink: 0;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -867,25 +910,39 @@ button {
 }
 
 .transport-button--mode {
-  width: 48px;
-  height: 50px;
-  flex-direction: column;
-  gap: 2px;
-  border-radius: 14px;
-  font-size: 0.56rem;
-  line-height: 1.1;
+  position: relative;
+  width: 42px;
+  height: 42px;
 }
 
 .transport-button--mode svg {
-  width: 19px;
-  height: 19px;
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
 }
 
 .transport-button--mode:hover:not(:disabled),
 .transport-button--mode-active {
-  background: var(--control-bg-hover);
+  background: var(--accent-soft);
   color: var(--accent);
+}
+
+.transport-button--mode[data-repeat='one']::after {
+  content: '1';
+  position: absolute;
+  top: 0;
+  right: -1px;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--surface);
+  font-size: 0.54rem;
+  font-weight: 750;
+  line-height: 1;
 }
 
 .transport-button--skip:hover:not(:disabled) {
@@ -899,7 +956,7 @@ button {
   border: 1px solid var(--play-border);
   background: var(--play-bg);
   color: var(--play-icon);
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 35%, transparent);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 28%, transparent);
 }
 
 .transport-button--primary:hover:not(:disabled) {
@@ -920,26 +977,27 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
+  max-width: 420px;
+  margin-inline: auto;
   color: var(--text-secondary);
 }
 
 .volume-button {
-  width: 34px;
-  min-width: 34px;
-  height: 34px;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
   padding: 0;
   border-color: transparent;
+  border-radius: 50%;
   background: transparent;
   color: var(--text-secondary);
 }
 
-.volume-label {
-  flex-shrink: 0;
-  color: var(--text-muted);
-  font-size: 0.72rem;
-  white-space: nowrap;
+.volume-button:hover:not(:disabled) {
+  background: var(--control-bg-hover);
+  color: var(--text-primary);
 }
 
 .volume-row .range {
@@ -949,10 +1007,10 @@ button {
 }
 
 .volume-value {
-  min-width: 44px;
-  color: var(--text-secondary);
+  min-width: 38px;
+  color: var(--text-muted);
   text-align: right;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1731,16 +1789,18 @@ button {
     max-width: 112px;
   }
 
-  .volume-label {
-    display: none;
-  }
-
   .transport-row {
-    gap: 7px;
+    gap: 4px;
   }
 
-  .transport-button--mode {
-    width: 44px;
+  .transport-button {
+    width: 38px;
+    height: 38px;
+  }
+
+  .transport-button--primary {
+    width: 56px;
+    height: 56px;
   }
 
   .now-playing-panel {

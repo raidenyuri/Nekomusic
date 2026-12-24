@@ -127,6 +127,86 @@ async function dropFile(page: Page, name: string, base64: string): Promise<void>
   )
 }
 
+async function assertMinimalPlayerGeometry(page: Page): Promise<void> {
+  await page.mouse.move(0, 0)
+  const seek = page.getByRole('slider', { name: 'Şarkı ilerlemesi', exact: true })
+  await expect(seek).toBeVisible()
+  await expect(seek).toBeEnabled()
+  await expect(page.getByRole('slider', { name: 'Ses düzeyi', exact: true })).toBeVisible()
+
+  const geometry = await page.evaluate(() => {
+    const seekInput = document.getElementById('seek')
+    const volumeInput = document.getElementById('volume')
+    const times = document.querySelector('.progress-times')
+    const volume = document.querySelector('.volume-row')
+    const volumeValue = document.querySelector('.volume-value')
+    const primary = document.querySelector('.transport-button--primary')
+    const modes = Array.from(document.querySelectorAll('.transport-button--mode'))
+    if (!(seekInput instanceof HTMLInputElement) || !(volumeInput instanceof HTMLInputElement) || !times || !volume || !volumeValue || !(primary instanceof HTMLButtonElement)) {
+      throw new Error('Minimal oynatıcı geometrisi için gerekli öğeler bulunamadı')
+    }
+
+    const seekRect = seekInput.getBoundingClientRect()
+    const timesRect = times.getBoundingClientRect()
+    const measureButton = (button: Element) => {
+      const rect = button.getBoundingClientRect()
+      return {
+        width: rect.width,
+        height: rect.height,
+        radius: getComputedStyle(button).borderTopLeftRadius,
+        text: button.textContent?.trim() ?? ''
+      }
+    }
+
+    return {
+      seekHeight: seekRect.height,
+      seekBeforeTimes: timesRect.top >= seekRect.bottom,
+      modes: modes.map(measureButton),
+      primary: measureButton(primary),
+      volumeWidth: volume.getBoundingClientRect().width,
+      volumeRangeHeight: volumeInput.getBoundingClientRect().height,
+      volumeValue: volumeValue.textContent?.trim() ?? ''
+    }
+  })
+
+  expect(geometry.seekHeight).toBe(20)
+  expect(geometry.seekBeforeTimes, 'Süreler ilerleme çubuğunun altında olmalı').toBe(true)
+  expect(geometry.modes).toHaveLength(2)
+  for (const button of geometry.modes) {
+    expect(button.width).toBe(42)
+    expect(button.height).toBe(42)
+    expect(['50%', '50% 50%', `${button.width / 2}px`, `${button.width / 2}px ${button.height / 2}px`]).toContain(button.radius)
+    expect(button.text, 'Mod düğmeleri yalnız ikon içermeli').toBe('')
+  }
+  expect(geometry.primary.width).toBe(62)
+  expect(geometry.primary.height).toBe(62)
+  expect(['50%', '50% 50%', `${geometry.primary.width / 2}px`, `${geometry.primary.width / 2}px ${geometry.primary.height / 2}px`]).toContain(geometry.primary.radius)
+  expect(geometry.volumeWidth).toBeGreaterThan(0)
+  expect(geometry.volumeWidth).toBeLessThanOrEqual(420)
+  expect(geometry.volumeRangeHeight).toBe(20)
+  expect(geometry.volumeValue).toMatch(/^(?:\d+%|Kapalı)$/)
+
+  const readVisualState = () => seek.evaluate((input) => {
+    const style = getComputedStyle(input)
+    return {
+      trackSize: style.getPropertyValue('--range-track-size').trim(),
+      thumbOpacity: style.getPropertyValue('--range-thumb-opacity').trim(),
+      thumbScale: style.getPropertyValue('--range-thumb-scale').trim()
+    }
+  })
+
+  expect(await readVisualState()).toEqual({ trackSize: '4px', thumbOpacity: '0', thumbScale: '0.8' })
+  const beforeHover = await seek.screenshot()
+  await seek.hover()
+  await expect.poll(async () => (await readVisualState()).thumbOpacity).toBe('1')
+  await expect.poll(async () => (await readVisualState()).thumbScale).toBe('1')
+  await page.waitForTimeout(200)
+  const afterHover = await seek.screenshot()
+  expect(beforeHover.equals(afterHover), 'Tutamaç hover ile gerçek render üzerinde görünmelidir').toBe(false)
+  await page.mouse.move(0, 0)
+  await page.waitForTimeout(200)
+}
+
 function queueItemLocator(page: Page, title: string) {
   return page.locator('.queue-item-title', { hasText: title })
 }
@@ -230,6 +310,7 @@ test('sentetik MP3 ile gerçek oynatma, kuyruk ve navigasyon', async () => {
         })
       })
       .toBe('1280x720')
+    await assertMinimalPlayerGeometry(page)
     await assertNoHorizontalOverflow(page)
     await page.screenshot({ path: join(SCREENSHOT_DIR, '1280x720-populated.png'), scale: 'css' })
     const pngWide = readPngSize(join(SCREENSHOT_DIR, '1280x720-populated.png'))
@@ -247,6 +328,7 @@ test('sentetik MP3 ile gerçek oynatma, kuyruk ve navigasyon', async () => {
         })
       })
       .toBe('1024x768')
+    await assertMinimalPlayerGeometry(page)
     await assertNoHorizontalOverflow(page)
     await page.screenshot({ path: join(SCREENSHOT_DIR, '1024x768-populated.png'), scale: 'css' })
     const pngTall = readPngSize(join(SCREENSHOT_DIR, '1024x768-populated.png'))

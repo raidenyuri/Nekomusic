@@ -82,6 +82,12 @@ Matcha'nın ayrı PR geçmişi korunur. `karamel` ID'li **Karamel** teması, mev
 
 Ek tema kabul kriterleri: tema seçicisi ve Yardım içeriği Karamel'i listeler; App testleri `karamel` değerini, açık `color-scheme` davranışını ve yeniden mount kalıcılığını kapsar; settings testleri `THEME_IDS` üzerinden `karamel` kaydını otomatik olarak kapsar. Gerçek Electron runtime testi yedi temayı 1280×720 ve 1024×768'de (on dört ekran görüntüsü) kontrol eder ve Karamel dahil alternatif temaların process restart sonrası korunduğunu doğrular.
 
+## Minimal Oynatma Kontrolleri
+
+Karamel dahil yedi temanın ve mevcut oynatma davranışının ayrı PR geçmişi korunur. İlerleme çubuğu sürelerin üzerine alınır; çizgi 4 px, input'un tıklama yüksekliği 20 px olur. Tutamaç varsayılan olarak gizlenir, hover ve klavye odağında görünür. Karışık ve tekrar kontrolleri görünür metin olmadan mevcut erişilebilir adlarını, durum niteliklerini ve callback'lerini korur. Tek tekrar modu CSS ile oluşturulan gerçek bir `1` rozeti taşır. Ses etiketi ekran okuyucuya açık kalır, yüzde değeri görünür ve ses satırı en fazla 420 px genişler. İşlevsiz hız veya görselleştirici düğmeleri eklenmez.
+
+Kabul kriterleri: birim testi ilerleme/süre DOM sırasını, ikonlu mod düğmelerinin erişilebilir adlarını, `sr-only` ses etiketini ve yüzde değerini kapsar. Gerçek Electron testi 1280×720 ve 1024×768'de 20 px input yüksekliğini, sürelerin altta olmasını, 42×42 ikon düğmelerini, 62×62 oynat düğmesini, 4 px çizgi değişkenini, gizli/hover tutamaç durumunu, en fazla 420 px ses satırını ve yatay taşma olmamasını kontrol eder. Hover öncesi/sonrası gerçek element görüntüleri karşılaştırılır. Tekrar modu testi `::after` rozetinin computed content değerinin `"1"` olduğunu doğrular; mevcut shuffle, repeat ve sınır davranışları değişmez.
+
 ## Geliştirme Süreci Kuralı
 
 Her stage kendi içinde tek odaklı, ayrı bir PR ile ilerler. Bir stage'in kapsamı dışındaki özellikler o PR'a eklenmez. Her özellik için test ve kabul kriteri tanımlanır; CI'daki hiçbir adım bypass edilmez.

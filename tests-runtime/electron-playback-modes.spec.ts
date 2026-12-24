@@ -184,7 +184,9 @@ test('shuffle ve repeat all gerçek Electron kontrolleriyle çalışır, modlar 
 
     await shuffle.click()
     await page.getByRole('button', { name: 'Tekrar modu: Tümü' }).click()
-    await expect(page.getByRole('button', { name: 'Tekrar modu: Tek' })).toHaveAttribute('data-repeat', 'one')
+    const repeatOne = page.getByRole('button', { name: 'Tekrar modu: Tek' })
+    await expect(repeatOne).toHaveAttribute('data-repeat', 'one')
+    await expect.poll(() => repeatOne.evaluate((button) => getComputedStyle(button, '::after').content)).toBe('"1"')
     await expect.poll(() => readSettingsSummary(page)).toBe('true:one')
     await expect.poll(() => readPersistedSummary(page)).toBe(`3:${FIXTURES[2].title}`)
 

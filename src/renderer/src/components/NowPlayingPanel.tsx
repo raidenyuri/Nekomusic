@@ -245,10 +245,6 @@ export default function NowPlayingPanel({
       ) : null}
 
       <div className="progress-row">
-        <div className="progress-times" aria-hidden="true">
-          <span>{formatTime(currentTime)}</span>
-          <span>{formatTime(duration)}</span>
-        </div>
         <label className="sr-only" htmlFor="seek">
           İlerleme
         </label>
@@ -269,6 +265,10 @@ export default function NowPlayingPanel({
             }
           }}
         />
+        <div className="progress-times" aria-hidden="true">
+          <span>{formatTime(currentTime)}</span>
+          <span>{formatTime(duration)}</span>
+        </div>
       </div>
 
       <div className="transport-row">
@@ -286,7 +286,6 @@ export default function NowPlayingPanel({
           }}
         >
           <ShuffleIcon />
-          <span aria-hidden="true">Karışık</span>
         </button>
         <button
           type="button"
@@ -344,7 +343,6 @@ export default function NowPlayingPanel({
           }}
         >
           <RepeatIcon />
-          <span aria-hidden="true">{REPEAT_LABELS[repeat]}</span>
         </button>
       </div>
 
@@ -363,7 +361,7 @@ export default function NowPlayingPanel({
         >
           <VolumeIcon muted={muted} />
         </button>
-        <label className="volume-label" htmlFor="volume">Ses düzeyi</label>
+        <label className="sr-only" htmlFor="volume">Ses düzeyi</label>
         <input
           id="volume"
           className="range volume-range"
