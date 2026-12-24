@@ -1,6 +1,9 @@
 import type { UpdateInfo } from 'electron-updater'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import unsignedAfterPack from '../scripts/unsigned-after-pack.cjs'
 import {
+  getUpdateConfigMode,
+  getUpdatePromptContent,
   hasSecureUpdateConfig,
   isInstalledNsisApp,
   startUpdateController,
@@ -128,6 +131,72 @@ describe('hasSecureUpdateConfig', () => {
     expect(hasSecureUpdateConfig(
       'publisherName: CN=NekoMusic\npublisherName: CN=Baska\n'
     )).toBe(false)
+  })
+})
+
+describe('getUpdateConfigMode', () => {
+  const providerOnly = 'provider: github\nowner: raidenyuri\nrepo: Nekomusic\nupdaterCacheDirName: NekoMusic\n'
+
+  it('normal provider-only config kapalı, publisherName içeren config imzalı modda kalır', () => {
+    expect(getUpdateConfigMode(providerOnly)).toBe('disabled')
+    expect(getUpdateConfigMode(`${providerOnly}publisherName: CN=NekoMusic\n`)).toBe('signed')
+  })
+
+  it('imzasız mod yalnızca explicit false ve doğru GitHub provider ile açılır', () => {
+    const unsigned = `${providerOnly}verifyUpdateCodeSignature: false\n`
+    expect(getUpdateConfigMode(unsigned)).toBe('unsigned')
+    expect(getUpdateConfigMode(`${unsigned}publisherName: CN=NekoMusic\n`)).toBe('disabled')
+    expect(getUpdateConfigMode(unsigned.replace('owner: raidenyuri', 'owner: baskasi'))).toBe('disabled')
+    expect(getUpdateConfigMode(`${unsigned}verifyUpdateCodeSignature: false\n`)).toBe('disabled')
+    expect(getUpdateConfigMode(`${providerOnly}feed:\n  verifyUpdateCodeSignature: false\n`)).toBe('disabled')
+  })
+})
+
+describe('imzasız afterPack update config', () => {
+  it('26.18.1 provider-only çıktısına tek false ekler ve ikinci çalıştırmada değiştirmez', () => {
+    const initial = 'owner: raidenyuri\nrepo: Nekomusic\nprovider: github\nupdaterCacheDirName: NekoMusic\n'
+    const updated = unsignedAfterPack.ensureUnsignedUpdateConfig(initial)
+
+    expect(updated.match(/^verifyUpdateCodeSignature: false$/gm)).toHaveLength(1)
+    expect(updated).toContain('provider: github\n')
+    expect(updated).toContain('updaterCacheDirName: NekoMusic\n')
+    expect(unsignedAfterPack.ensureUnsignedUpdateConfig(updated)).toBe(updated)
+    expect(getUpdateConfigMode(updated)).toBe('unsigned')
+  })
+
+  it('publisher, true değeri, yinelenen işaret ve yanlış provider değerlerini reddeder', () => {
+    const initial = 'provider: github\nowner: raidenyuri\nrepo: Nekomusic\n'
+    expect(() => unsignedAfterPack.ensureUnsignedUpdateConfig(
+      `${initial}publisherName: CN=NekoMusic\n`
+    )).toThrow(/publisherName/)
+    expect(() => unsignedAfterPack.ensureUnsignedUpdateConfig(
+      `${initial}verifyUpdateCodeSignature: true\n`
+    )).toThrow(/verifyUpdateCodeSignature/)
+    expect(() => unsignedAfterPack.ensureUnsignedUpdateConfig(
+      `${initial}verifyUpdateCodeSignature: false\nverifyUpdateCodeSignature: false\n`
+    )).toThrow(/verifyUpdateCodeSignature/)
+    expect(() => unsignedAfterPack.ensureUnsignedUpdateConfig(
+      initial.replace('owner: raidenyuri', 'owner: baskasi')
+    )).toThrow(/owner/)
+  })
+})
+
+describe('getUpdatePromptContent', () => {
+  it('imzalı güncellemede mevcut bilgi diyaloğunu korur', () => {
+    const prompt = getUpdatePromptContent('signed', '0.3.0')
+    expect(prompt.type).toBe('info')
+    expect(prompt.defaultId).toBe(0)
+    expect(prompt.message).toBe('NekoMusic 0.3.0 indirildi')
+  })
+
+  it('imzasız güncellemede açık uyarı verir ve varsayılanı Sonra yapar', () => {
+    const prompt = getUpdatePromptContent('unsigned', '0.3.0')
+    expect(prompt.type).toBe('warning')
+    expect(prompt.defaultId).toBe(1)
+    expect(prompt.message).toContain('imzasız')
+    expect(prompt.detail).toContain('Authenticode')
+    expect(prompt.detail).toContain('yayıncı doğrulaması yapılamaz')
+    expect(() => getUpdatePromptContent('disabled', '0.3.0')).toThrow(/Kapalı updater/)
   })
 })
 

@@ -58,6 +58,16 @@ Kabul testi; zamanlayıcı, çakışan tarama önleme, indirme politikası, onay
 
 Kullanıcı ekstra ses formatlarını (FLAC, OGG, WAV), LRC söz desteğini ve ekolayzeri bu planın dışında bıraktı.
 
+## Ayrı İmzasız Auto-Update Release Yolu
+
+İmzalı release altyapısı ve normal CI güvenlik kapısı korunur. `electron-builder.unsigned.yml` yalnızca NSIS x64 hedefli ayrı bir pakettir ve `release-unsigned/` çıktısını kullanır. Buna bağlı `scripts/unsigned-after-pack.cjs`, builder 26.18.1 sistem `afterPack` yazımından sonra app-update.yml içine tek top-level `verifyUpdateCodeSignature: false` ekler. Doğru GitHub provider/owner/repo, tek false işareti ve publisherName yokluğu birlikte olmadıkça runtime modu `disabled` kalır. Normal CI config'i hook içermez ve provider-only paket `disabled`, dolu publisher içeren paket `signed` modda değerlendirilir.
+
+Pinned electron-updater 6.8.12 false alanını doğrudan okumaz; publisherName yoksa Authenticode doğrulamasını atlar. Bu ayrı mod bilinçli olarak yayıncı doğrulaması yapmaz. Kurulum onayında imzasız/Authenticode yok uyarısı gösterilir ve varsayılan düğme Sonra olur. SHA-256/SHA-512 bütünlük kontrolleri yayıncı kimliği kanıtı olarak sunulmaz. Renderer, preload, sandbox, context isolation, CSP ve navigation politikaları değişmez.
+
+Manuel `Windows Unsigned Release` workflow yalnızca main üzerinde açık dispatch ve `confirm_unsigned: true` risk onayıyla çalışır. Package/workflow sürüm eşitliği, lint/typecheck/test/build, setup ve iç exe için NotSigned, update metadata, latest.yml sürüm/dosya/SHA-512, gerçek installer smoke testi ve SHA-256 geçmeden tag veya release oluşturmaz. PR merge olmak bu workflow'u tetiklemez. Mevcut provider-only 0.2.0 binary'si updater'ı başlatamadığı için yeni imzasız setup bir kez elle kurulur; sonraki otomatik indirme için daha yeni bir release gereklidir.
+
+Kabul kriterleri: birim testleri disabled/signed/unsigned ayrımını, yanlış provider ve çelişkili config reddini, afterPack işaretinin tekilliğini ve imzasız uyarının varsayılan Sonra davranışını kapsar. Dört CI işinden `installer` işi normal setup için gerçek kurulum içinde `disabled`, ayrı imzasız setup için `unsigned` modunu; NotSigned exe durumunu, metadata değerlerini, kısayolları, paketlenmiş uygulamayı ve temiz kaldırmayı doğrular. **İki farklı release ile gerçek feed → indirme → kurulum E2E testi henüz çalıştırılmadı.** Manuel bootstrap ve sonraki daha yeni release olmadan uçtan uca otomatik güncelleme başarısı iddia edilmez.
+
 ## Ek Tema: Gece
 
 v0.1 kapsamındaki üç tema ve PR #10 kaydı değiştirilmez. `night` ID'li **Gece** teması, mevcut `dark`, `midnight` ve `light` ID'leriyle kayıtlı ayarları koruyarak ayrı bir semantik CSS paleti ekler. Paletin ana renkleri `#12111A` arka plan, `#1D1B27` yüzey, `#F4F1FA` birincil metin ve `#B79CFF` vurgudur.

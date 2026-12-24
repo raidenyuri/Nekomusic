@@ -43,6 +43,7 @@
     "build:portable": "npm run build && electron-builder --win portable --x64 --publish never",
     "build:installer": "npm run build && electron-builder --win nsis --x64 --publish never",
     "build:release": "npm run build && electron-builder --win nsis --x64 --publish never --config electron-builder.release.yml",
+    "build:unsigned-release": "npm run build && electron-builder --win nsis --x64 --publish never --config electron-builder.unsigned.yml",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",

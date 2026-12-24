@@ -1,0 +1,41 @@
+appId: com.raidenyuri.nekomusic
+productName: NekoMusic
+asar: true
+npmRebuild: false
+
+directories:
+  output: release-unsigned
+
+files:
+  - out/**/*
+  - package.json
+
+# Yalnızca bu ayrılmış config tarafından kullanılır. Normal CI ve imzalı
+# release config'leri bu hook'u çalıştırmaz.
+afterPack: ./scripts/unsigned-after-pack.cjs
+
+win:
+  executableName: NekoMusic
+  requestedExecutionLevel: asInvoker
+  verifyUpdateCodeSignature: false
+  target:
+    - target: nsis
+      arch:
+        - x64
+
+nsis:
+  artifactName: NekoMusic-${version}-setup.${ext}
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: 'always'
+  createStartMenuShortcut: true
+  shortcutName: NekoMusic
+  menuCategory: false
+  runAfterFinish: false
+  deleteAppDataOnUninstall: false
+  differentialPackage: false
+
+publish:
+  provider: github
+  owner: raidenyuri
+  repo: Nekomusic
