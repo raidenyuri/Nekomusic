@@ -16,6 +16,9 @@ describe('HelpDialog', () => {
     expect(within(dialog).getByText(/Yalnızca MP3 desteklenir/)).toBeDefined()
     expect(within(dialog).getByText(/Duraklatma süresi dinleme süresine eklenmez/)).toBeDefined()
     expect(within(dialog).getByText(/orijinal dosya yolları arayüze açılmaz/)).toBeDefined()
+    expect(within(dialog).getByText(/görünür kuyruğun sırasını değiştirmez/)).toBeDefined()
+    expect(within(dialog).getByText(/Tek yalnızca şarkı kendiliğinden bittiğinde/)).toBeDefined()
+    expect(within(dialog).getByText(/karışık çalma ve tekrar modu geri yüklenir/)).toBeDefined()
 
     const table = within(dialog).getByRole('table', { name: 'NekoMusic klavye kısayolları' })
     expect(within(table).getByText('Oynat / duraklat')).toBeDefined()

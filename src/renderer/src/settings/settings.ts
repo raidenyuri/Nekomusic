@@ -1,5 +1,25 @@
 export const SETTINGS_STORAGE_KEY = 'nekomusic.settings.v1'
 
+export const REPEAT_MODES = ['off', 'all', 'one'] as const
+export type RepeatMode = (typeof REPEAT_MODES)[number]
+
+export const REPEAT_LABELS: Record<RepeatMode, string> = {
+  off: 'Kapalı',
+  all: 'Tümü',
+  one: 'Tek'
+}
+
+export function isRepeatMode(value: unknown): value is RepeatMode {
+  return typeof value === 'string' && REPEAT_MODES.includes(value as RepeatMode)
+}
+
+export function nextRepeatMode(mode: RepeatMode): RepeatMode {
+  if (mode === 'off') {
+    return 'all'
+  }
+  return mode === 'all' ? 'one' : 'off'
+}
+
 export const THEME_IDS = ['dark', 'midnight', 'light'] as const
 export type ThemeId = (typeof THEME_IDS)[number]
 
@@ -13,9 +33,17 @@ export interface PlaybackSettings {
   volume: number
   muted: boolean
   theme: ThemeId
+  shuffle: boolean
+  repeat: RepeatMode
 }
 
-export const DEFAULT_PLAYBACK_SETTINGS: PlaybackSettings = { volume: 1, muted: false, theme: 'dark' }
+export const DEFAULT_PLAYBACK_SETTINGS: PlaybackSettings = {
+  volume: 1,
+  muted: false,
+  theme: 'dark',
+  shuffle: false,
+  repeat: 'off'
+}
 
 export interface ReadSettingsResult {
   settings: PlaybackSettings
@@ -32,21 +60,27 @@ function parseSettings(value: unknown): PlaybackSettings | null {
   }
   const candidate = value as Record<string, unknown>
   const theme = candidate.theme
+  const shuffle = candidate.shuffle
+  const repeat = candidate.repeat
   if (
     typeof candidate.volume !== 'number' ||
     !Number.isFinite(candidate.volume) ||
     candidate.volume < 0 ||
     candidate.volume > 1 ||
     typeof candidate.muted !== 'boolean' ||
-    (theme !== undefined && !isThemeId(theme))
+    (theme !== undefined && !isThemeId(theme)) ||
+    (shuffle !== undefined && typeof shuffle !== 'boolean') ||
+    (repeat !== undefined && !isRepeatMode(repeat))
   ) {
     return null
   }
   return {
     volume: candidate.volume,
     muted: candidate.muted,
-    // v1'ün tema alanından önceki kayıtları Neko Koyu olarak okunur.
-    theme: theme ?? DEFAULT_PLAYBACK_SETTINGS.theme
+    // Mod alanlarından önceki v1 kayıtları mevcut davranışı korur.
+    theme: theme ?? DEFAULT_PLAYBACK_SETTINGS.theme,
+    shuffle: shuffle ?? DEFAULT_PLAYBACK_SETTINGS.shuffle,
+    repeat: repeat ?? DEFAULT_PLAYBACK_SETTINGS.repeat
   }
 }
 

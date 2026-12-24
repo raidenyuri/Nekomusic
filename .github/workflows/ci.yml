@@ -69,6 +69,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: nekomusic-wave-screenshots
+          name: nekomusic-playback-modes-screenshots
           path: test-results/screenshots/
           if-no-files-found: error

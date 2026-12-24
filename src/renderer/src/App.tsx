@@ -11,6 +11,7 @@ import {
 } from 'react'
 import { canSeekPlayback } from './playback/engine'
 import type { PlaybackEngine, Track } from './playback/engine'
+import { ShuffleOrder } from './playback/playback-modes'
 import { resolveShortcutAction } from './shortcuts/shortcuts'
 import { parseQueueStateDto } from '../../shared/queue-persistence'
 import { usePlaybackEngine } from './playback/usePlaybackEngine'
@@ -57,7 +58,13 @@ import {
   readStatistics,
   type PlaybackSample
 } from './statistics/statistics'
-import { readSettings, writeSettings, type ThemeId } from './settings/settings'
+import {
+  nextRepeatMode,
+  readSettings,
+  writeSettings,
+  type RepeatMode,
+  type ThemeId
+} from './settings/settings'
 import Header from './components/Header'
 import NowPlayingPanel from './components/NowPlayingPanel'
 import QueuePanel from './components/QueuePanel'
@@ -87,6 +94,8 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const [queueSaveError, setQueueSaveError] = useState<string | null>(null)
   const [initialSettings] = useState(() => readSettings())
   const [theme, setTheme] = useState<ThemeId>(initialSettings.settings.theme)
+  const [shuffle, setShuffle] = useState(initialSettings.settings.shuffle)
+  const [repeat, setRepeat] = useState<RepeatMode>(initialSettings.settings.repeat)
   const [settingsSaveError, setSettingsSaveError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [summaryError, setSummaryError] = useState<string | null>(null)
@@ -111,20 +120,25 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   )
 
   const registry = useMemo(() => new ObjectUrlRegistry(), [])
+  const shuffleOrder = useMemo(() => new ShuffleOrder(), [])
   const favoritesRef = useRef(favorites)
   const playlistsRef = useRef(playlists)
   const settingsRef = useRef(initialSettings.settings)
   const engineStateRef = useRef(engineState)
   const busyRef = useRef(busy)
   const helpOpenRef = useRef(helpOpen)
+  const shuffleRef = useRef(shuffle)
+  const repeatRef = useRef(repeat)
 
   // Klavye dinleyicisi timeupdate sırasında yeniden bağlanmaz; en güncel
-  // playback ve dialog durumunu bu referanslardan okur.
+  // playback, dialog ve mod durumunu bu referanslardan okur.
   useEffect(() => {
     engineStateRef.current = engineState
     busyRef.current = busy
     helpOpenRef.current = helpOpen
-  }, [busy, engineState, helpOpen])
+    shuffleRef.current = shuffle
+    repeatRef.current = repeat
+  }, [busy, engineState, helpOpen, repeat, shuffle])
 
   // Tema boyamadan önce uygulanır; kayıtlı açık tema açılışta koyu flash oluşturmaz.
   useLayoutEffect(() => {
@@ -213,9 +227,12 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
 
   const setQueue = useCallback((next: QueueState): void => {
     queueRef.current = next
+    if (shuffleRef.current) {
+      shuffleOrder.sync(next.items, next.currentId)
+    }
     setQueueState(next)
     void persistQueue(next)
-  }, [persistQueue])
+  }, [persistQueue, shuffleOrder])
 
   // İstatistikler engine'in gerçek durum örneklerinden üretilir. Kuyruk ID'si
   // yalnızca o anki içerik kimliğini bulmak için kullanılır, saklanmaz.
@@ -369,6 +386,9 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
           nextAddedAt: parsed.nextAddedAt
         }
         queueRef.current = next
+        if (shuffleRef.current) {
+          shuffleOrder.sync(next.items, next.currentId)
+        }
         setQueueState(next)
         // Sağlıklı restore gereksiz yazma yapmaz. Yalnızca atlanan kayıtları
         // ve eksik libraryId alanlarını depoda da temizle.
@@ -399,7 +419,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
       cancelled = true
       revokeCreated()
     }
-  }, [enqueueAdd, loadQueueItem, persistQueue, registry])
+  }, [enqueueAdd, loadQueueItem, persistQueue, registry, shuffleOrder])
 
   const buildSummaryError = useCallback((rejectedFormats: string[], unreadable: string[]): string | null => {
     const parts: string[] = []
@@ -568,13 +588,53 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     [engineState.status, loadQueueItem, setQueue]
   )
 
+  // Repeat one yalnızca ended akışında geçerlidir; manuel next/previous
+  // ve kısayollar normal sınır kurallarını kullanır.
+  const effectiveManualRepeat = useCallback((): RepeatMode => {
+    return repeatRef.current === 'one' ? 'off' : repeatRef.current
+  }, [])
+
+  // Aşağıdaki iki yardımcı yalnızca klavye olayı içinde çalışır; render
+  // panelinin saf peek hesabından bilinçli olarak ayrıdır.
+  const canStepNext = useCallback((state: QueueState): boolean => {
+    const repeatMode = effectiveManualRepeat()
+    return shuffleRef.current
+      ? shuffleOrder.canNext(state.items, state.currentId, repeatMode)
+      : canGoNext(state, repeatMode)
+  }, [effectiveManualRepeat, shuffleOrder])
+
+  const canStepPrevious = useCallback((state: QueueState): boolean => {
+    const repeatMode = effectiveManualRepeat()
+    return shuffleRef.current
+      ? shuffleOrder.canPrevious(state.items, state.currentId, repeatMode)
+      : canGoPrevious(state, repeatMode)
+  }, [effectiveManualRepeat, shuffleOrder])
+
   const handleNext = useCallback((): void => {
-    stepTo(nextTrack(queueRef.current))
-  }, [stepTo])
+    const state = queueRef.current
+    const repeatMode = effectiveManualRepeat()
+    if (shuffleRef.current) {
+      const nextItem = shuffleOrder.next(state.items, state.currentId, repeatMode)
+      if (nextItem) {
+        stepTo({ state: { ...state, currentId: nextItem.id }, nextItem })
+      }
+      return
+    }
+    stepTo(nextTrack(state, repeatMode))
+  }, [effectiveManualRepeat, shuffleOrder, stepTo])
 
   const handlePrevious = useCallback((): void => {
-    stepTo(previousTrack(queueRef.current))
-  }, [stepTo])
+    const state = queueRef.current
+    const repeatMode = effectiveManualRepeat()
+    if (shuffleRef.current) {
+      const nextItem = shuffleOrder.previous(state.items, state.currentId, repeatMode)
+      if (nextItem) {
+        stepTo({ state: { ...state, currentId: nextItem.id }, nextItem })
+      }
+      return
+    }
+    stepTo(previousTrack(state, repeatMode))
+  }, [effectiveManualRepeat, shuffleOrder, stepTo])
 
   const handleSelectItem = useCallback(
     (id: string): void => {
@@ -609,18 +669,35 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     [engineClear, engineState.status, loadQueueItem, registry, setQueue]
   )
 
-  // Parça ended olduğunda sıradaki parça varsa otomatik yüklenir ve çalar;
-  // son parçada ended durumunda kalınır (loop yok).
+  // Ended yalnızca gerçek medya olayından gelir. Repeat one aynı kaydı baştan
+  // ve autoplay ile yükler; diğer modlar seçilen oynatma sırasını izler.
   useEffect(() => {
     if (engineState.status !== 'ended') {
       return
     }
-    const result = nextTrack(queueRef.current)
+    const state = queueRef.current
+    const repeatMode = repeatRef.current
+    const currentItem = state.items.find((item) => item.id === state.currentId)
+    if (repeatMode === 'one' && currentItem) {
+      loadQueueItem(currentItem, true)
+      return
+    }
+
+    if (shuffleRef.current) {
+      const nextItem = shuffleOrder.next(state.items, state.currentId, repeatMode)
+      if (nextItem) {
+        setQueue({ ...state, currentId: nextItem.id })
+        loadQueueItem(nextItem, true)
+      }
+      return
+    }
+
+    const result = nextTrack(state, repeatMode)
     if (result.nextItem) {
       setQueue(result.state)
       loadQueueItem(result.nextItem, true)
     }
-  }, [engineState.status, loadQueueItem, setQueue])
+  }, [engineState.status, loadQueueItem, setQueue, shuffleOrder])
 
   // Unmount: önce engine temizlenir, sonra kalan tüm object URL'ler
   // (exactly-once) revoke edilir. Injected engine doğrudan temizlenir;
@@ -727,6 +804,15 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     [queue]
   )
   const currentIsFavorite = currentTrack ? isFavorite(favorites, currentTrack) : false
+  // Panel hesabı render sırasında ref okumaz veya shuffle durumunu değiştirmez.
+  // Sıra; setQueue, restore ve shuffle toggle olaylarında önceden senkronlanır.
+  const panelRepeat: RepeatMode = repeat === 'one' ? 'off' : repeat
+  const panelCanGoPrevious = shuffle
+    ? shuffleOrder.peekCanPrevious(queue.items, queue.currentId, panelRepeat)
+    : canGoPrevious(queue, panelRepeat)
+  const panelCanGoNext = shuffle
+    ? shuffleOrder.peekCanNext(queue.items, queue.currentId, panelRepeat)
+    : canGoNext(queue, panelRepeat)
   const handleToggleCurrentFavorite = useCallback((): void => {
     if (currentTrack) {
       updateFavorites(currentTrack)
@@ -738,6 +824,28 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
       updateFavorites(item)
     }
   }, [updateFavorites])
+  const handleToggleShuffle = useCallback((): void => {
+    const next = !shuffleRef.current
+    shuffleRef.current = next
+    shuffleOrder.reset()
+    if (next) {
+      shuffleOrder.sync(queueRef.current.items, queueRef.current.currentId)
+    }
+    setShuffle(next)
+    const nextSettings = { ...settingsRef.current, shuffle: next }
+    settingsRef.current = nextSettings
+    setSettingsSaveError(writeSettings(nextSettings))
+  }, [shuffleOrder])
+
+  const handleCycleRepeat = useCallback((): void => {
+    const next = nextRepeatMode(repeatRef.current)
+    repeatRef.current = next
+    setRepeat(next)
+    const nextSettings = { ...settingsRef.current, repeat: next }
+    settingsRef.current = nextSettings
+    setSettingsSaveError(writeSettings(nextSettings))
+  }, [])
+
   const handleThemeChange = useCallback((nextTheme: ThemeId): void => {
     const next = { ...settingsRef.current, theme: nextTheme }
     settingsRef.current = next
@@ -800,8 +908,8 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
         currentTime: playback.currentTime,
         duration: playback.duration,
         volume: settingsRef.current.volume,
-        canGoNext: canGoNext(currentQueue),
-        canGoPrevious: canGoPrevious(currentQueue)
+        canGoNext: canStepNext(currentQueue),
+        canGoPrevious: canStepPrevious(currentQueue)
       })
       if (!action) {
         return
@@ -838,7 +946,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [])
+  }, [canStepNext, canStepPrevious])
 
   const panelError =
     [
@@ -876,8 +984,12 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
           onMuteToggle={handleMuteToggle}
           onPrevious={handlePrevious}
           onNext={handleNext}
-          canGoPrevious={canGoPrevious(queue)}
-          canGoNext={canGoNext(queue)}
+          canGoPrevious={panelCanGoPrevious}
+          canGoNext={panelCanGoNext}
+          shuffle={shuffle}
+          onToggleShuffle={handleToggleShuffle}
+          repeat={repeat}
+          onCycleRepeat={handleCycleRepeat}
           isFavorite={currentIsFavorite}
           onToggleFavorite={handleToggleCurrentFavorite}
           statistics={statisticsSnapshot.records}
