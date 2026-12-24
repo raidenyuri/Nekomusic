@@ -132,9 +132,19 @@ test('Ayarlar gerçek Electron’da erişilebilir, responsive, kalıcı ve gör�
       contentWidth: 1600
     })
 
-    // Sistem hareket kısıtı yokken dekoratif dalga animasyonu mevcuttur.
-    await page.locator('.playback-wave').evaluate((element) => element.classList.add('playback-wave--active'))
-    await expect(page.locator('.playback-wave-bar').first()).toHaveCSS('animation-name', 'neko-wave')
+    // Boş kuyrukta playback wave render edilmez; CSS davranışı için geçici ve
+    // aynı sınıfları taşıyan bir ölçüm öğesi kullan. Öğe ekran görüntüsünden önce kaldırılır.
+    await page.evaluate(() => {
+      const wave = document.createElement('div')
+      wave.id = 'settings-motion-probe'
+      wave.className = 'playback-wave playback-wave--active'
+      const bar = document.createElement('span')
+      bar.className = 'playback-wave-bar'
+      wave.appendChild(bar)
+      document.body.appendChild(wave)
+    })
+    const motionProbe = page.locator('#settings-motion-probe .playback-wave-bar')
+    await expect(motionProbe).toHaveCSS('animation-name', 'neko-wave')
 
     const settingsButton = page.getByRole('button', { name: 'Ayarlar', exact: true })
     await settingsButton.click()
@@ -171,10 +181,10 @@ test('Ayarlar gerçek Electron’da erişilebilir, responsive, kalıcı ve gör�
     })
 
     // Açık sistem tercihine rağmen uygulamanın kendi reduce seçimi animasyonu kapatır.
-    await expect(page.locator('.playback-wave-bar').first()).toHaveCSS('animation-name', 'none')
+    await expect(motionProbe).toHaveCSS('animation-name', 'none')
     const transitionSeconds = await close.evaluate((element) => Number.parseFloat(getComputedStyle(element).transitionDuration))
     expect(transitionSeconds).toBeLessThan(0.001)
-    await page.locator('.playback-wave').evaluate((element) => element.classList.remove('playback-wave--active'))
+    await page.locator('#settings-motion-probe').evaluate((element) => element.remove())
 
     await capture(page, 1600, 900, '1600x900-settings-centered-compact.png')
     await setViewport(app, page, 1280, 720)
