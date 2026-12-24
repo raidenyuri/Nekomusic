@@ -8,7 +8,7 @@ const ROOT = join(import.meta.dirname, '..')
 const SCREENSHOT_DIR = join(ROOT, 'test-results', 'screenshots')
 // İlk seçenek varsayılan dark olduğundan farklı bir değerle başla; her
 // selectOption gerçek bir değişiklik ve change olayı üretsin.
-const THEMES = ['midnight', 'light', 'night', 'sakura', 'dark'] as const
+const THEMES = ['midnight', 'light', 'night', 'sakura', 'matcha', 'dark'] as const
 
 type ThemeId = (typeof THEMES)[number]
 
@@ -103,8 +103,8 @@ async function expectTheme(page: Page, theme: ThemeId): Promise<void> {
   })).toBe(theme)
 }
 
-test('beş tema gerçek Electron’da uygulanır, taşmaz ve process restart sonrası kalır', async () => {
-  test.setTimeout(300_000)
+test('altı tema gerçek Electron’da uygulanır, taşmaz ve process restart sonrası kalır', async () => {
+  test.setTimeout(360_000)
   let app = await launch()
   const pageErrors: string[] = []
   const consoleErrors: string[] = []

@@ -148,7 +148,7 @@ export default function HelpDialog({ onClose }: HelpDialogProps): JSX.Element {
           <ul>
             <li>Şarkı satırındaki veya Şimdi Çalınan panelindeki kalp düğmesiyle favori ekle veya çıkar. <strong>Favoriler</strong> düğmesi yalnızca görünür satırları filtreler.</li>
             <li>Çalma listesi oluştur, yeniden adlandır veya onaylı silme ile kaldır. Liste seçip satırdaki liste düğmesiyle şarkı ekle/çıkar; ayrı filtre düğmesiyle listenin şarkılarını göster.</li>
-            <li><strong>Tema</strong> seçicisiyle Neko Koyu, Gece Mavisi, Açık, Gece ve Sakura temalar arasında geçiş yap.</li>
+            <li><strong>Tema</strong> seçicisiyle Neko Koyu, Gece Mavisi, Açık, Gece, Sakura ve Matcha temalar arasında geçiş yap.</li>
             <li>Şimdi Çalınan panelindeki istatistik bölümü gerçek çalma sayısını, dinleme süresini ve son çalma zamanını gösterir. Duraklatma süresi dinleme süresine eklenmez.</li>
           </ul>
         </section>
