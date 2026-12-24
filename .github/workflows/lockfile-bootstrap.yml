@@ -13,7 +13,9 @@ permissions:
 
 jobs:
   lockfile:
-    if: github.event.head_commit.message != 'chore: generate portable lockfile'
+    if: >-
+      github.event.head_commit.message != 'chore: generate portable lockfile' &&
+      github.event.head_commit.message != 'chore: record lockfile bootstrap diagnostic'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -24,16 +26,52 @@ jobs:
           node-version-file: .nvmrc
 
       - name: Kilit dosyasını scripts çalıştırmadan üret
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+        id: npm
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund 2>&1 | tee lockfile-bootstrap-npm.log
 
       - name: Yalnızca package manifest dosyalarını aynı branch'e commit et
+        id: commit
+        if: steps.npm.outcome == 'success'
+        continue-on-error: true
         run: |
+          set -o pipefail
+          (
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add package.json package-lock.json
+            if git diff --cached --quiet; then
+              echo 'Kilit dosyası zaten güncel.'
+              exit 0
+            fi
+            git commit -m 'chore: generate portable lockfile'
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          ) 2>&1 | tee lockfile-bootstrap-commit.log
+
+      - name: Başarısızlık tanısını geçici olarak branch'e yaz
+        if: always() && (steps.npm.outcome != 'success' || steps.commit.outcome == 'failure')
+        run: |
+          {
+            echo "run_id: ${{ github.run_id }}"
+            echo "run_number: ${{ github.run_number }}"
+            echo "npm outcome: ${{ steps.npm.outcome }}"
+            echo "commit outcome: ${{ steps.commit.outcome }}"
+            if [ -f lockfile-bootstrap-npm.log ]; then
+              cat lockfile-bootstrap-npm.log
+            fi
+            if [ -f lockfile-bootstrap-commit.log ]; then
+              cat lockfile-bootstrap-commit.log
+            fi
+          } > lockfile-bootstrap-diagnostic.log
+          cat lockfile-bootstrap-diagnostic.log
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add package.json package-lock.json
-          if git diff --cached --quiet; then
-            echo 'Kilit dosyası zaten güncel.'
-            exit 0
-          fi
-          git commit -m 'chore: generate portable lockfile'
+          git add lockfile-bootstrap-diagnostic.log
+          git commit -m 'chore: record lockfile bootstrap diagnostic'
           git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Özgün başarısızlığı koru
+        if: always() && (steps.npm.outcome != 'success' || steps.commit.outcome == 'failure')
+        run: exit 1
