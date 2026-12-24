@@ -57,9 +57,15 @@ describe('NowPlayingPanel oynatma modu kontrolleri', () => {
         onCycleRepeat={onCycleRepeat}
       />
     )
-    expect(screen.getByRole('button', { name: 'Karışık çalma' }).getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByRole('button', { name: 'Tekrar modu: Tümü' }).dataset.repeat).toBe('all')
-    expect(screen.getByText('Tümü')).toBeDefined()
+    const shuffleActive = screen.getByRole('button', { name: 'Karışık çalma' })
+    expect(shuffleActive.getAttribute('aria-pressed')).toBe('true')
+    expect(shuffleActive.classList.contains('transport-button--mode-active')).toBe(true)
+    expect(shuffleActive.textContent).toBe('')
+
+    const repeatAll = screen.getByRole('button', { name: 'Tekrar modu: Tümü' })
+    expect(repeatAll.dataset.repeat).toBe('all')
+    expect(repeatAll.classList.contains('transport-button--mode-active')).toBe(true)
+    expect(repeatAll.textContent).toBe('')
 
     rerender(
       <NowPlayingPanel
@@ -69,7 +75,9 @@ describe('NowPlayingPanel oynatma modu kontrolleri', () => {
         onCycleRepeat={onCycleRepeat}
       />
     )
-    expect(screen.getByRole('button', { name: 'Tekrar modu: Tek' }).dataset.repeat).toBe('one')
-    expect(screen.getByText('Tek')).toBeDefined()
+    const repeatOne = screen.getByRole('button', { name: 'Tekrar modu: Tek' })
+    expect(repeatOne.dataset.repeat).toBe('one')
+    expect(repeatOne.classList.contains('transport-button--mode-active')).toBe(true)
+    expect(repeatOne.textContent).toBe('')
   })
 })

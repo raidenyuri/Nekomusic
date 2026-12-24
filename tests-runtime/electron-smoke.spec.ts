@@ -157,27 +157,38 @@ function readPngSize(path: string): { width: number; height: number } {
   }
 }
 
-interface VolumeLabelMetrics {
-  height: number
-  fontSize: number
-}
+async function assertAccessibleRangeLabels(page: Page): Promise<void> {
+  for (const name of ['Şarkı ilerlemesi', 'Ses düzeyi']) {
+    await expect(page.getByRole('slider', { name, exact: true })).toBeVisible()
+  }
 
-async function assertVolumeLabelSingleLine(page: Page): Promise<void> {
-  const metrics = await page.evaluate((): VolumeLabelMetrics | null => {
-    const label = Array.from(document.querySelectorAll('label')).find((el) => el.textContent?.trim() === 'Ses düzeyi')
-    if (!label) {
-      return null
-    }
-    const rect = label.getBoundingClientRect()
-    const fontSize = Number.parseFloat(getComputedStyle(label).fontSize)
-    return { height: rect.height, fontSize }
+  const labels = await page.evaluate(() => {
+    return ['seek', 'volume'].map((id) => {
+      const input = document.getElementById(id)
+      const label = document.querySelector(`label[for="${id}"]`)
+      if (!(input instanceof HTMLInputElement) || !(label instanceof HTMLLabelElement)) {
+        throw new Error(`${id} için input veya label bulunamadı`)
+      }
+      const style = getComputedStyle(label)
+      const rect = label.getBoundingClientRect()
+      return {
+        id,
+        className: label.className,
+        position: style.position,
+        width: rect.width,
+        height: rect.height,
+        accessibleName: input.getAttribute('aria-label')
+      }
+    })
   })
 
-  expect(metrics, '"Ses düzeyi" etiketi bulunamadı').not.toBeNull()
-  if (!metrics) {
-    return
+  for (const label of labels) {
+    expect(label.className, `${label.id} etiketi ekran okuyucu sınıfını korumalı`).toContain('sr-only')
+    expect(label.position).toBe('absolute')
+    expect(label.width).toBe(1)
+    expect(label.height).toBe(1)
+    expect(label.accessibleName).toBe(label.id === 'seek' ? 'Şarkı ilerlemesi' : 'Ses düzeyi')
   }
-  expect(metrics.height, `"Ses düzeyi" etiketi satır atlıyor (yükseklik ${metrics.height}px, font ${metrics.fontSize}px)`).toBeLessThanOrEqual(metrics.fontSize * 1.6)
 }
 
 async function captureViewportScreenshot(page: Page, fileName: string, expectedCss: ContentSize): Promise<void> {
@@ -250,7 +261,7 @@ test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async 
     expect(Math.abs((wideLayout.nowPlaying?.y ?? -1) - (wideLayout.queue?.y ?? -2))).toBeLessThan(2)
     expect((wideLayout.queue?.x ?? 0)).toBeGreaterThan((wideLayout.nowPlaying?.x ?? 0) + (wideLayout.nowPlaying?.width ?? 0) / 2)
     await assertNoHorizontalOverflow(page)
-    await assertVolumeLabelSingleLine(page)
+    await assertAccessibleRangeLabels(page)
     await captureViewportScreenshot(page, '1280x720.png', { width: 1280, height: 720 })
 
     // 1024x768 içerik viewport'u: tek sütun, paneller alt alta
@@ -265,7 +276,7 @@ test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async 
     expect(Math.abs((tallLayout.nowPlaying?.x ?? -1) - (tallLayout.queue?.x ?? -2))).toBeLessThan(2)
     expect((tallLayout.queue?.y ?? 0)).toBeGreaterThanOrEqual((tallLayout.nowPlaying?.y ?? 0) + (tallLayout.nowPlaying?.height ?? 0))
     await assertNoHorizontalOverflow(page)
-    await assertVolumeLabelSingleLine(page)
+    await assertAccessibleRangeLabels(page)
     await captureViewportScreenshot(page, '1024x768.png', { width: 1024, height: 768 })
 
     // Tek sütunda kuyruk paneli görünür alanın dışında kalabileceği için
