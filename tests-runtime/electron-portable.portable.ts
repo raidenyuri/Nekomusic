@@ -32,6 +32,13 @@ const SET_CONTENT_SIZE_EXPRESSION = `(() => {
   win.setContentSize(1280, 720)
   return true
 })()`
+const CLOSE_WINDOW_EXPRESSION = `(() => {
+  const electron = ${ELECTRON_MODULE}
+  const win = electron.BrowserWindow.getAllWindows()[0]
+  if (!win) throw new Error('NekoMusic BrowserWindow bulunamadı')
+  setTimeout(() => win.close(), 0)
+  return true
+})()`
 
 interface PackagedFacts {
   isPackaged: boolean
@@ -613,7 +620,9 @@ test('Windows portable exe gerçek paketlenmiş uygulamayı izole veriyle çalı
     expect(errors.pageErrors, `pageerror: ${errors.pageErrors.join(' | ')}`).toEqual([])
     expect(errors.consoleErrors, `console error: ${errors.consoleErrors.join(' | ')}`).toEqual([])
 
-    await page.close()
+    await main.evaluate<boolean>(CLOSE_WINDOW_EXPRESSION)
+    mainProcess.close()
+    mainProcess = undefined
     await waitFor('uygulama kapandıktan sonra NSIS wrapper çıkışını', 90_000, () => {
       if (wrapperError) {
         throw wrapperError
