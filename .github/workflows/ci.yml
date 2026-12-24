@@ -125,6 +125,8 @@ jobs:
             "SHA-256: $hash",
             "Authenticode durumu: $signatureStatus"
           ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+          $notice = "Portable artifact: $($exe.Name) | Boyut: $sizeMiB MiB ($($exe.Length) bayt) | SHA-256: $hash | Authenticode: $signatureStatus"
+          Write-Host "::notice title=Portable paket doğrulaması::$notice"
 
       - name: Portable exe smoke testi (gerçek NSIS wrapper ve paketlenmiş Electron)
         id: portable-test
@@ -135,6 +137,10 @@ jobs:
       - name: Portable test hata ayrıntılarını annotation olarak raporla
         if: failure() && steps.portable-test.outcome == 'failure'
         run: node tests-runtime/print-failures.mjs
+
+      - name: Portable ekran görüntüsünü doğrula ve raporla
+        run: >-
+          node -e "const fs=require('fs');const p='test-results/portable-screenshots/1280x720-portable-playing.png';const b=fs.readFileSync(p);const w=b.readUInt32BE(16);const h=b.readUInt32BE(20);if(w!==1280||h!==720){throw new Error('Beklenmeyen ekran görüntüsü boyutu: '+w+'x'+h)}console.log('::notice title=Portable ekran görüntüsü::1280x720-portable-playing.png: '+w+'x'+h+', '+b.length+' bayt');"
 
       - name: Doğrulanmış portable exe ve checksum artifact'ını yükle
         uses: actions/upload-artifact@v5
