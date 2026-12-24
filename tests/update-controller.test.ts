@@ -177,6 +177,8 @@ describe('startUpdateController', () => {
     const promptForInstall = vi.fn(async () => false)
     const stop = startUpdateController({ updater, enabled: true, promptForInstall, logger: createLogger() })
 
+    await vi.advanceTimersByTimeAsync(UPDATE_INITIAL_DELAY_MS)
+    expect(updater.checkForUpdates).toHaveBeenCalledTimes(1)
     updater.emitDownloaded('0.3.0')
     await Promise.resolve()
     await Promise.resolve()
@@ -184,12 +186,12 @@ describe('startUpdateController', () => {
 
     await vi.advanceTimersByTimeAsync(UPDATE_CHECK_INTERVAL_MS)
     expect(promptForInstall).toHaveBeenCalledTimes(2)
-    expect(updater.checkForUpdates).not.toHaveBeenCalled()
+    expect(updater.checkForUpdates).toHaveBeenCalledTimes(1)
     expect(updater.quitAndInstall).not.toHaveBeenCalled()
     stop()
   })
 
-  it('tarama hatasını yutmaz, kaydeder ve sonraki periyotta yeniden dener', async () => {
+  it('tarama hatasını kaydeder ve sonraki periyotta yeniden dener', async () => {
     const updater = new FakeUpdater()
     const logger = createLogger()
     updater.checkForUpdates = vi.fn()

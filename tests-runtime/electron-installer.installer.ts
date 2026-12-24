@@ -282,6 +282,7 @@ test('Windows NSIS setup kalıcı kurulum, kısayollar, çalma ve kaldırma akı
   let app: ElectronApplication | undefined
   let uninstallerPath: string | undefined
   let mayNeedUninstall = false
+  let testFailure: unknown
 
   try {
     // /D her zaman son parametre olmalı. oneClick + perMachine:false kurulumu
@@ -327,6 +328,13 @@ test('Windows NSIS setup kalıcı kurulum, kısayollar, çalma ve kaldırma akı
 
     const updateConfigPath = join(facts.resourcesPath, 'app-update.yml')
     const updateConfigPresent = existsSync(updateConfigPath)
+    mkdirSync(SCREENSHOT_DIR, { recursive: true })
+    writeFileSync(join(SCREENSHOT_DIR, 'update-config-facts.json'), `${JSON.stringify({
+      updateConfigPath,
+      updateConfigPresent,
+      expectedUpdateConfig,
+      resourcesPath: facts.resourcesPath
+    }, null, 2)}\n`, 'utf8')
     expect(
       updateConfigPresent,
       expectedUpdateConfig ? 'İmzalı release paketinde app-update.yml bulunamadı' : 'CI paketinde beklenmeyen app-update.yml var'
@@ -442,6 +450,9 @@ test('Windows NSIS setup kalıcı kurulum, kısayollar, çalma ve kaldırma akı
       desktopShortcutRemoved: !existsSync(desktopShortcut),
       startMenuShortcutRemoved: !existsSync(startMenuShortcut)
     }, null, 2)}\n`, 'utf8')
+  } catch (error) {
+    testFailure = error
+    throw error
   } finally {
     if (app) {
       try {
@@ -470,6 +481,13 @@ test('Windows NSIS setup kalıcı kurulum, kısayollar, çalma ve kaldırma akı
         // Bozuk veya çoktan silinmiş bir kısayolu zorla kaldırmıyoruz.
       }
     }
-    rmSync(testRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 })
+    try {
+      rmSync(testRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 })
+    } catch (cleanupError) {
+      if (!testFailure) {
+        throw cleanupError
+      }
+      console.error(`Asıl test hatasından sonra temizlik de başarısız: ${String(cleanupError)}`)
+    }
   }
 })
