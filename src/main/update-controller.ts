@@ -44,8 +44,9 @@ export function isInstalledNsisApp(
 }
 
 export function hasSecureUpdateConfig(content: string): boolean {
-  const lines = content.split(/\r?\n/).map((line) => line.trim())
-  const verificationLines = lines.filter((line) => line.startsWith('verifyUpdateCodeSignature:'))
+  const rawLines = content.replace(/^\uFEFF/, '').split(/\r?\n/)
+  const lines = rawLines.map((line) => line.trim())
+  const verificationLines = rawLines.filter((line) => line.startsWith('verifyUpdateCodeSignature:'))
   const verificationValues = verificationLines.map((line) => line.slice('verifyUpdateCodeSignature:'.length).trim())
   if (verificationValues.some((value) => value !== 'true' && value !== 'false') || verificationValues.includes('false')) {
     return false
@@ -54,7 +55,8 @@ export function hasSecureUpdateConfig(content: string): boolean {
   // electron-builder 26.18.1, true değerini app-update.yml içine yazmaz.
   // Bu sürümde Authenticode doğrulamasını aktive eden değer publisherName'dir;
   // publisherName yoksa electron-updater 6.8.12 doğrulamayı atlar.
-  const publisherIndexes = lines
+  // Girintili/nested anahtarlar top-level config olarak kabul edilmez.
+  const publisherIndexes = rawLines
     .map((line, index) => line.startsWith('publisherName:') ? index : -1)
     .filter((index) => index >= 0)
   if (publisherIndexes.length !== 1) {

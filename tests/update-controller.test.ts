@@ -116,6 +116,11 @@ describe('hasSecureUpdateConfig', () => {
     )).toBe(true)
   })
 
+  it('nested publisherName değerini reddeder ve indentless listeyi kabul eder', () => {
+    expect(hasSecureUpdateConfig('feed:\n  publisherName: CN=NekoMusic\n')).toBe(false)
+    expect(hasSecureUpdateConfig('provider: github\npublisherName:\n- CN=NekoMusic\n')).toBe(true)
+  })
+
   it('çelişkili doğrulama değerlerini ve yinelenen publisherName anahtarını reddeder', () => {
     expect(hasSecureUpdateConfig(
       'verifyUpdateCodeSignature: true\nverifyUpdateCodeSignature: false\npublisherName: CN=NekoMusic\n'
