@@ -62,6 +62,9 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
 
+      - name: Release öncesi lint, typecheck, test ve build kapısı
+        run: npm run check
+
       - name: İmzalı NSIS setup ve güncelleme metaverilerini derle
         run: npm run build:release
         env:
