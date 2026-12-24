@@ -5,7 +5,13 @@ import { join } from 'node:path'
 import { isNavigationAllowed } from './navigation-policy'
 import { FileSelectionRegistry, disposeFileIpcSelections, registerFileIpcHandlers } from './files'
 import { QueueStore, registerQueueIpcHandlers } from './queue-store'
-import { hasSecureUpdateConfig, isInstalledNsisApp, startUpdateController } from './update-controller'
+import {
+  getUpdateConfigMode,
+  getUpdatePromptContent,
+  isInstalledNsisApp,
+  startUpdateController,
+  type UpdateConfigMode
+} from './update-controller'
 
 const { autoUpdater } = electronUpdater
 
@@ -16,20 +22,20 @@ function currentDevOrigin(): string | null {
   return process.env.ELECTRON_RENDERER_URL ?? null
 }
 
-function shouldStartAutoUpdater(): boolean {
+function getAutoUpdaterMode(): UpdateConfigMode {
   // CI smoke testleri gerçek GitHub Releases'a istek atmasın ve native
   // güncelleme diyaloğu otomasyonu kilitlemesin.
   if (process.env.CI === 'true') {
-    return false
+    return 'disabled'
   }
   if (!isInstalledNsisApp(process.platform, app.isPackaged, process.env)) {
-    return false
+    return 'disabled'
   }
   try {
     const configPath = join(process.resourcesPath, 'app-update.yml')
-    return hasSecureUpdateConfig(readFileSync(configPath, 'utf8'))
+    return getUpdateConfigMode(readFileSync(configPath, 'utf8'))
   } catch {
-    return false
+    return 'disabled'
   }
 }
 
@@ -71,19 +77,21 @@ void app.whenReady().then(() => {
   registerQueueIpcHandlers(queueStore)
   createWindow()
 
-  // Development, portable ve imzasız CI paketleri tarama başlatmaz. Kurulu
-  // NSIS uygulamasında publisherName ve Authenticode doğrulaması zorunludur.
+  // Development, portable, normal CI paketleri ve CI smoke testleri tarama
+  // başlatmaz. İmzasız mod yalnızca ayrılmış release config işaretiyle açılır.
+  const updateMode = getAutoUpdaterMode()
   const stopUpdateController = startUpdateController({
     updater: autoUpdater,
-    enabled: shouldStartAutoUpdater(),
+    enabled: updateMode !== 'disabled',
     promptForInstall: async (version) => {
+      const prompt = getUpdatePromptContent(updateMode, version)
       const { response } = await dialog.showMessageBox({
-        type: 'info',
-        title: 'NekoMusic güncellemesi hazır',
-        message: `NekoMusic ${version} indirildi`,
-        detail: 'Kurulum için NekoMusic kapanacak ve güncelleme yüklenecek. Şimdi kurmak ister misiniz?',
+        type: prompt.type,
+        title: prompt.title,
+        message: prompt.message,
+        detail: prompt.detail,
         buttons: ['Şimdi kur', 'Sonra'],
-        defaultId: 0,
+        defaultId: prompt.defaultId,
         cancelId: 1,
         noLink: true
       })

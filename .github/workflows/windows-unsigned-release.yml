@@ -1,0 +1,160 @@
+name: Windows Unsigned Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: package.json ile aynı sürüm (örnek 0.2.0)
+        required: true
+        type: string
+      notes:
+        description: Release notları
+        required: true
+        type: string
+      confirm_unsigned:
+        description: Authenticode yayıncı doğrulaması olmadan yayınlama riskini kabul ediyorum
+        required: true
+        type: boolean
+        default: false
+
+concurrency:
+  group: nekomusic-windows-unsigned-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: İMZASIZ NSIS release - yayıncı doğrulaması yok
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Node sürümünü .nvmrc dosyasından ayarla
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Main branch, sürüm ve açık risk onayını doğrula
+        shell: pwsh
+        env:
+          EXPECTED_VERSION: ${{ inputs.version }}
+          CONFIRM_UNSIGNED: ${{ inputs.confirm_unsigned }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_REF -ne 'refs/heads/main') {
+            throw 'Windows Unsigned Release yalnızca main branch üzerinde elle başlatılabilir.'
+          }
+          if ($env:CONFIRM_UNSIGNED -ne 'true') {
+            throw 'İmzasız yayınlama riskini açıkça onaylamadan release oluşturulamaz.'
+          }
+          if ($env:EXPECTED_VERSION -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') {
+            throw 'Sürüm X.Y.Z biçiminde olmalıdır.'
+          }
+          $package = Get-Content -Path 'package.json' -Raw | ConvertFrom-Json
+          if ($package.version -ne $env:EXPECTED_VERSION) {
+            throw "Workflow sürümü $env:EXPECTED_VERSION ama package.json sürümü $($package.version)."
+          }
+
+      - name: Bağımlılıkları kur
+        run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
+      - name: Release öncesi lint, typecheck, test ve build kapısı
+        run: npm run check
+
+      - name: Ayrı imzasız NSIS setup ve güncelleme metaverilerini derle
+        run: npm run build:unsigned-release
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          CSC_LINK: ''
+          CSC_KEY_PASSWORD: ''
+          WIN_CSC_LINK: ''
+          WIN_CSC_KEY_PASSWORD: ''
+
+      - name: İmzasız durumu ve güncelleme yapılandırmasını doğrula
+        id: verify
+        shell: pwsh
+        env:
+          EXPECTED_VERSION: ${{ inputs.version }}
+        run: ./scripts/verify-unsigned-release.ps1 -ExpectedVersion $env:EXPECTED_VERSION
+
+      - name: İmzasız kurulum ve updater modu smoke testi
+        id: installer-test
+        run: npm run test:installer
+        env:
+          NEKOMUSIC_INSTALLER_EXE: ${{ steps.verify.outputs.setup_path }}
+          NEKOMUSIC_EXPECT_UPDATE_MODE: 'unsigned'
+
+      - name: Installer test hata ayrıntılarını annotation olarak raporla
+        if: failure() && steps.installer-test.outcome == 'failure'
+        run: node tests-runtime/print-failures.mjs
+
+      - name: İmzasız installer hata kanıtlarını artifact olarak yükle
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: nekomusic-unsigned-installer-failure-evidence
+          path: test-results/
+          if-no-files-found: warn
+
+      - name: İmzasız release kanıtlarını artifact olarak yükle
+        uses: actions/upload-artifact@v5
+        with:
+          name: nekomusic-unsigned-release-${{ inputs.version }}
+          path: |
+            release-unsigned/*-setup.exe
+            release-unsigned/*-setup.exe.sha256
+            release-unsigned/*-setup.exe.blockmap
+            release-unsigned/latest.yml
+            test-results/installer-screenshots/
+          if-no-files-found: error
+
+      - name: GitHub release ve tag oluştur
+        if: ${{ inputs.confirm_unsigned == true }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_NOTES: ${{ inputs.notes }}
+          SETUP_PATH: ${{ steps.verify.outputs.setup_path }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "v$env:RELEASE_VERSION"
+          gh release view $tag --json id 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            throw "Release zaten var: $tag"
+          }
+          $existingTag = git ls-remote --tags origin "refs/tags/$tag"
+          if ($existingTag) {
+            throw "Tag zaten var: $tag"
+          }
+          $artifacts = @($env:SETUP_PATH, "$env:SETUP_PATH.sha256", 'release-unsigned/latest.yml')
+          $blockmap = "$env:SETUP_PATH.blockmap"
+          if (Test-Path -Path $blockmap -PathType Leaf) {
+            $artifacts += $blockmap
+          }
+          $warning = 'İMZASIZ DERLEME: Authenticode yayıncı doğrulaması kapalıdır. SHA-256 bütünlük kontrolü kimlik doğrulaması yerine geçmez.'
+          $notes = "$warning`n`n$env:RELEASE_NOTES"
+          gh release create $tag $artifacts --target $env:GITHUB_SHA --title "NekoMusic $env:RELEASE_VERSION (İMZASIZ)" --notes $notes
+          if ($LASTEXITCODE -ne 0) {
+            throw "gh release create başarısız oldu: $tag"
+          }
+
+      - name: Yayın sonucunu özetle
+        if: success()
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          SETUP_NAME: ${{ steps.verify.outputs.setup_name }}
+          SHA256: ${{ steps.verify.outputs.sha256 }}
+        run: |
+          @(
+            "Yayınlandı: https://github.com/raidenyuri/Nekomusic/releases/tag/v$env:RELEASE_VERSION",
+            "Dosya: $env:SETUP_NAME",
+            "SHA-256: $env:SHA256",
+            'UYARI: Bu release imzasızdır ve Authenticode yayıncı doğrulaması yapmaz.'
+          ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY

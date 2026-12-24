@@ -159,6 +159,7 @@ vite.config.ts.timestamp-*
 # NekoMusic build outputs
 out/
 release/
+release-unsigned/
 build/
 *.tsbuildinfo
 

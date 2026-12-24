@@ -238,7 +238,7 @@ jobs:
 
       - name: Installer ekran görüntüsünü ve kabul kanıtını doğrula
         run: >-
-          node -e "const fs=require('fs');const p='test-results/installer-screenshots/1280x720-installer-playing.png';const b=fs.readFileSync(p);const w=b.readUInt32BE(16);const h=b.readUInt32BE(20);if(w!==1280||h!==720){throw new Error('Beklenmeyen ekran görüntüsü boyutu: '+w+'x'+h)}const f=JSON.parse(fs.readFileSync('test-results/installer-screenshots/installation-facts.json','utf8'));if(!f.isPackaged||!f.uninstalled||!f.installDirRemoved||!f.desktopShortcutRemoved||!f.startMenuShortcutRemoved){throw new Error('Installer kabul kanıtı eksik')};if(f.secureUpdateConfigPresent!==false){throw new Error('İmzasız CI paketinde güvenli güncelleme yapılandırması beklenmiyor')};console.log('::notice title=Installer kabul kanıtı::1280x720 çalma ekranı, packaged ASAR, iki kısayol, temiz kaldırma ve imzasız pakette kapalı updater doğrulandı; PNG '+b.length+' bayt');"
+          node -e "const fs=require('fs');const p='test-results/installer-screenshots/1280x720-installer-playing.png';const b=fs.readFileSync(p);const w=b.readUInt32BE(16);const h=b.readUInt32BE(20);if(w!==1280||h!==720){throw new Error('Beklenmeyen ekran görüntüsü boyutu: '+w+'x'+h)}const f=JSON.parse(fs.readFileSync('test-results/installer-screenshots/installation-facts.json','utf8'));if(!f.isPackaged||!f.uninstalled||!f.installDirRemoved||!f.desktopShortcutRemoved||!f.startMenuShortcutRemoved){throw new Error('Installer kabul kanıtı eksik')};if(f.secureUpdateConfigPresent!==false){throw new Error('İmzasız CI paketinde güvenli güncelleme yapılandırması beklenmiyor')};if(f.updateConfigMode!=='disabled'){throw new Error('Normal CI paketinde updater modu disabled olmalı')};console.log('::notice title=Installer kabul kanıtı::1280x720 çalma ekranı, packaged ASAR, iki kısayol, temiz kaldırma ve imzasız pakette kapalı updater doğrulandı; PNG '+b.length+' bayt');"
 
       - name: Doğrulanmış setup exe ve checksum artifact'ını yükle
         uses: actions/upload-artifact@v5
@@ -253,5 +253,76 @@ jobs:
         uses: actions/upload-artifact@v5
         with:
           name: nekomusic-installer-smoke-screenshots
+          path: test-results/installer-screenshots/
+          if-no-files-found: error
+
+      - name: Ayrı imzasız auto-update NSIS setup exe derle
+        run: npm run build:unsigned-release
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          CSC_LINK: ''
+          CSC_KEY_PASSWORD: ''
+          WIN_CSC_LINK: ''
+          WIN_CSC_KEY_PASSWORD: ''
+
+      - name: İmzasız setup ve update metadata değerlerini doğrula
+        id: unsigned-package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          try {
+            ./scripts/verify-unsigned-release.ps1
+          } catch {
+            $message = $_.Exception.Message -replace '%', '%25' -replace "`r?`n", ' | '
+            Write-Host "::error title=İmzasız paket doğrulaması::$message"
+            foreach ($path in @('release-unsigned/win-unpacked/resources/app-update.yml', 'release-unsigned/latest.yml')) {
+              if (Test-Path -Path $path -PathType Leaf) {
+                $notice = (Get-Content -Path $path -Raw) -replace '%', '%25' -replace "`r", '' -replace "`n", ' | '
+                Write-Host "::notice title=$([IO.Path]::GetFileName($path))::$notice"
+              } else {
+                Write-Host "::error title=$([IO.Path]::GetFileName($path))::Dosya bulunamadı: $path"
+              }
+            }
+            exit 1
+          }
+
+      - name: İmzasız auto-update kurulum ve updater modu smoke testi
+        id: unsigned-installer-test
+        run: npm run test:installer
+        env:
+          NEKOMUSIC_INSTALLER_EXE: ${{ steps.unsigned-package.outputs.setup_path }}
+          NEKOMUSIC_EXPECT_UPDATE_MODE: 'unsigned'
+
+      - name: İmzasız installer test hata ayrıntılarını annotation olarak raporla
+        if: failure() && steps.unsigned-installer-test.outcome == 'failure'
+        run: node tests-runtime/print-failures.mjs
+
+      - name: İmzasız installer hata kanıtlarını artifact olarak yükle
+        if: failure() && steps.unsigned-installer-test.outcome == 'failure'
+        uses: actions/upload-artifact@v5
+        with:
+          name: nekomusic-unsigned-installer-failure-evidence
+          path: test-results/
+          if-no-files-found: warn
+
+      - name: İmzasız installer kabul kanıtını doğrula
+        run: >-
+          node -e "const fs=require('fs');const p='test-results/installer-screenshots/1280x720-installer-playing.png';const b=fs.readFileSync(p);const w=b.readUInt32BE(16);const h=b.readUInt32BE(20);if(w!==1280||h!==720){throw new Error('Beklenmeyen ekran görüntüsü boyutu: '+w+'x'+h)}const f=JSON.parse(fs.readFileSync('test-results/installer-screenshots/installation-facts.json','utf8'));if(!f.isPackaged||!f.uninstalled||!f.installDirRemoved||!f.desktopShortcutRemoved||!f.startMenuShortcutRemoved){throw new Error('İmzasız installer kabul kanıtı eksik')};if(f.updateConfigMode!=='unsigned'||f.secureUpdateConfigPresent!==false){throw new Error('Ayrı imzasız pakette updater modu unsigned olmalı')};console.log('::notice title=İmzasız updater kabul kanıtı::Gerçek setup içinde unsigned modu, packaged ASAR, iki kısayol ve temiz kaldırma doğrulandı; PNG '+b.length+' bayt');"
+
+      - name: Doğrulanmış imzasız auto-update setup artifact'ını yükle
+        uses: actions/upload-artifact@v5
+        with:
+          name: nekomusic-unsigned-auto-update-installer
+          path: |
+            release-unsigned/*-setup.exe
+            release-unsigned/*-setup.exe.sha256
+            release-unsigned/*-setup.exe.blockmap
+            release-unsigned/latest.yml
+          if-no-files-found: error
+
+      - name: İmzasız installer ekran görüntüsünü ve kabul kanıtını yükle
+        uses: actions/upload-artifact@v5
+        with:
+          name: nekomusic-unsigned-installer-smoke-screenshots
           path: test-results/installer-screenshots/
           if-no-files-found: error
