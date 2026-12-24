@@ -129,6 +129,11 @@ async function dropFile(page: Page, name: string, base64: string): Promise<void>
 
 async function assertMinimalPlayerGeometry(page: Page): Promise<void> {
   await page.mouse.move(0, 0)
+  const primaryButton = page.locator('.transport-button--primary')
+  await expect.poll(async () => {
+    const bounds = await primaryButton.boundingBox()
+    return bounds ? `${bounds.width}x${bounds.height}` : 'missing'
+  }).toBe('62x62')
   const seek = page.getByRole('slider', { name: 'Şarkı ilerlemesi', exact: true })
   await expect(seek).toBeVisible()
   await expect(seek).toBeEnabled()
