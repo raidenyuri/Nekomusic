@@ -59,6 +59,7 @@ import {
   type PlaybackSample
 } from './statistics/statistics'
 import {
+  THEME_COLOR_SCHEMES,
   nextRepeatMode,
   readSettings,
   writeSettings,
@@ -144,7 +145,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   useLayoutEffect(() => {
     const root = document.documentElement
     root.dataset.theme = theme
-    root.style.colorScheme = theme === 'light' ? 'light' : 'dark'
+    root.style.colorScheme = THEME_COLOR_SCHEMES[theme]
     return () => {
       delete root.dataset.theme
       root.style.colorScheme = ''
