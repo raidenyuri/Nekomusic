@@ -122,7 +122,10 @@ describe('App queue and settings persistence', () => {
       muted: false,
       theme: 'midnight',
       shuffle: false,
-      repeat: 'off'
+      repeat: 'off',
+      density: 'comfortable',
+      layout: 'fluid',
+      motion: 'system'
     })
     firstView.unmount()
     first.engine.destroy()

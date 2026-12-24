@@ -33,7 +33,7 @@
     "react-dom": "19.3.1"
   },
   "name": "nekomusic",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Windows 11 için Türkçe arayüzlü yerel müzik çalar",
   "main": "out/main/index.js",
   "type": "module",

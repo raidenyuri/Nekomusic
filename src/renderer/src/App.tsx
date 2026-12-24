@@ -63,6 +63,7 @@ import {
   nextRepeatMode,
   readSettings,
   writeSettings,
+  type AppearanceSettingsPatch,
   type RepeatMode,
   type ThemeId
 } from './settings/settings'
@@ -70,6 +71,7 @@ import Header from './components/Header'
 import NowPlayingPanel from './components/NowPlayingPanel'
 import QueuePanel from './components/QueuePanel'
 import HelpDialog from './components/HelpDialog'
+import SettingsDialog from './components/SettingsDialog'
 
 export interface AppProps {
   /**
@@ -95,6 +97,9 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const [queueSaveError, setQueueSaveError] = useState<string | null>(null)
   const [initialSettings] = useState(() => readSettings())
   const [theme, setTheme] = useState<ThemeId>(initialSettings.settings.theme)
+  const [density, setDensity] = useState(initialSettings.settings.density)
+  const [layout, setLayout] = useState(initialSettings.settings.layout)
+  const [motion, setMotion] = useState(initialSettings.settings.motion)
   const [shuffle, setShuffle] = useState(initialSettings.settings.shuffle)
   const [repeat, setRepeat] = useState<RepeatMode>(initialSettings.settings.repeat)
   const [settingsSaveError, setSettingsSaveError] = useState<string | null>(null)
@@ -102,6 +107,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const [summaryError, setSummaryError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [dragActive, setDragActive] = useState(false)
   const [initialFavorites] = useState(() => readFavorites())
   const [favorites, setFavorites] = useState<FavoriteTrack[]>(initialFavorites.favorites)
@@ -128,6 +134,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const engineStateRef = useRef(engineState)
   const busyRef = useRef(busy)
   const helpOpenRef = useRef(helpOpen)
+  const settingsOpenRef = useRef(settingsOpen)
   const shuffleRef = useRef(shuffle)
   const repeatRef = useRef(repeat)
 
@@ -137,20 +144,27 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     engineStateRef.current = engineState
     busyRef.current = busy
     helpOpenRef.current = helpOpen
+    settingsOpenRef.current = settingsOpen
     shuffleRef.current = shuffle
     repeatRef.current = repeat
-  }, [busy, engineState, helpOpen, repeat, shuffle])
+  }, [busy, engineState, helpOpen, repeat, settingsOpen, shuffle])
 
-  // Tema boyamadan önce uygulanır; kayıtlı açık tema açılışta koyu flash oluşturmaz.
+  // Tema ve görünüm boyamadan önce uygulanır; kayıtlı tercihler açılışta flash oluşturmaz.
   useLayoutEffect(() => {
     const root = document.documentElement
     root.dataset.theme = theme
+    root.dataset.density = density
+    root.dataset.layout = layout
+    root.dataset.motion = motion
     root.style.colorScheme = THEME_COLOR_SCHEMES[theme]
     return () => {
       delete root.dataset.theme
+      delete root.dataset.density
+      delete root.dataset.layout
+      delete root.dataset.motion
       root.style.colorScheme = ''
     }
-  }, [theme])
+  }, [density, layout, motion, theme])
 
   // Kayıtlı ses ayarları yalnızca açılışta engine'e uygulanır; bu effect
   // varsayılanları kullanıcının kaydının üzerine yazmaz.
@@ -847,12 +861,26 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     setSettingsSaveError(writeSettings(nextSettings))
   }, [])
 
-  const handleThemeChange = useCallback((nextTheme: ThemeId): void => {
-    const next = { ...settingsRef.current, theme: nextTheme }
+  const handleAppearanceChange = useCallback((patch: AppearanceSettingsPatch): void => {
+    const next = { ...settingsRef.current, ...patch }
     settingsRef.current = next
-    setTheme(nextTheme)
+    if (patch.theme !== undefined) {
+      setTheme(patch.theme)
+    }
+    if (patch.density !== undefined) {
+      setDensity(patch.density)
+    }
+    if (patch.layout !== undefined) {
+      setLayout(patch.layout)
+    }
+    if (patch.motion !== undefined) {
+      setMotion(patch.motion)
+    }
     setSettingsSaveError(writeSettings(next))
   }, [])
+  const handleThemeChange = useCallback((nextTheme: ThemeId): void => {
+    handleAppearanceChange({ theme: nextTheme })
+  }, [handleAppearanceChange])
   const handleVolumeChange = useCallback((volume: number): void => {
     engineSetVolume(volume)
     const next = { ...settingsRef.current, volume }
@@ -874,6 +902,14 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const handleCloseHelp = useCallback((): void => {
     helpOpenRef.current = false
     setHelpOpen(false)
+  }, [])
+  const handleOpenSettings = useCallback((): void => {
+    settingsOpenRef.current = true
+    setSettingsOpen(true)
+  }, [])
+  const handleCloseSettings = useCallback((): void => {
+    settingsOpenRef.current = false
+    setSettingsOpen(false)
   }, [])
 
   const shortcutActionsRef = useRef({
@@ -903,7 +939,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
       const currentQueue = queueRef.current
       const currentId = currentQueue.currentId
       const action = resolveShortcutAction(event, {
-        busy: busyRef.current || helpOpenRef.current,
+        busy: busyRef.current || helpOpenRef.current || settingsOpenRef.current,
         hasCurrentTrack: currentId !== null && playback.track?.id === currentId,
         canSeek: canSeekPlayback(playback),
         currentTime: playback.currentTime,
@@ -974,6 +1010,8 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
         onThemeChange={handleThemeChange}
         onHelp={handleOpenHelp}
         helpOpen={helpOpen}
+        onSettings={handleOpenSettings}
+        settingsOpen={settingsOpen}
       />
       <main className="content">
         <NowPlayingPanel
@@ -1032,6 +1070,14 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
         />
       </main>
       {helpOpen ? <HelpDialog onClose={handleCloseHelp} /> : null}
+      {settingsOpen ? (
+        <SettingsDialog
+          settings={{ theme, density, layout, motion }}
+          onChange={handleAppearanceChange}
+          onClose={handleCloseSettings}
+          saveError={settingsSaveError}
+        />
+      ) : null}
     </div>
   )
 }

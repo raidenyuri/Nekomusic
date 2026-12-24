@@ -45,19 +45,20 @@ describe('Header', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'NekoMusic' })).toBeDefined()
   })
 
-  it('callback verilirse dosya kontrolleri, Tema ve Yardım etkin olur', () => {
-    render(<Header onOpenFiles={noop} onOpenFolder={noop} onThemeChange={noop} onHelp={noop} />)
+  it('callback verilirse dosya kontrolleri, Tema, Ayarlar ve Yardım etkin olur', () => {
+    render(<Header onOpenFiles={noop} onOpenFolder={noop} onThemeChange={noop} onHelp={noop} onSettings={noop} />)
 
     expect((screen.getByRole('button', { name: 'Dosya Aç' }) as HTMLButtonElement).disabled).toBe(false)
     expect((screen.getByRole('button', { name: 'Klasör Aç' }) as HTMLButtonElement).disabled).toBe(false)
     expect((screen.getByRole('combobox', { name: 'Tema' }) as HTMLSelectElement).disabled).toBe(false)
+    expect((screen.getByRole('button', { name: 'Ayarlar' }) as HTMLButtonElement).disabled).toBe(false)
     expect((screen.getByRole('button', { name: 'Yardım' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('callback yoksa tüm üst kontroller disabled kalır', () => {
     render(<Header />)
 
-    for (const label of ['Dosya Aç', 'Klasör Aç', 'Yardım']) {
+    for (const label of ['Dosya Aç', 'Klasör Aç', 'Ayarlar', 'Yardım']) {
       expect((screen.getByRole('button', { name: label }) as HTMLButtonElement).disabled).toBe(true)
     }
     expect((screen.getByRole('combobox', { name: 'Tema' }) as HTMLSelectElement).disabled).toBe(true)
@@ -81,14 +82,15 @@ describe('Header', () => {
     expect(onThemeChange).toHaveBeenCalledWith('midnight')
   })
 
-  it('busy durumunda dosya ve Yardım kontrolleri disabled olur; tema bağımsız kalır', () => {
-    render(<Header onOpenFiles={noop} onOpenFolder={noop} onThemeChange={noop} onHelp={noop} busy />)
+  it('busy durumunda dosya, Ayarlar ve Yardım kontrolleri disabled olur; tema bağımsız kalır', () => {
+    render(<Header onOpenFiles={noop} onOpenFolder={noop} onThemeChange={noop} onHelp={noop} onSettings={noop} busy />)
 
     for (const label of ['Dosya Aç', 'Klasör Aç']) {
       const button = screen.getByRole('button', { name: label }) as HTMLButtonElement
       expect(button.disabled).toBe(true)
       expect(button.getAttribute('aria-busy')).toBe('true')
     }
+    expect((screen.getByRole('button', { name: 'Ayarlar' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Yardım' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('combobox', { name: 'Tema' }) as HTMLSelectElement).disabled).toBe(false)
   })
@@ -112,6 +114,19 @@ describe('Header', () => {
     expect(onHelp).toHaveBeenCalledTimes(1)
     rerender(<Header onHelp={onHelp} helpOpen />)
     expect(screen.getByRole('button', { name: 'Yardım' }).getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('Ayarlar callback çalışır ve dialog durumunu aria-expanded ile taşır', () => {
+    const onSettings = vi.fn()
+    const { rerender } = render(<Header onSettings={onSettings} />)
+    const settings = screen.getByRole('button', { name: 'Ayarlar' })
+    expect(settings.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(settings.getAttribute('aria-expanded')).toBe('false')
+
+    fireEvent.click(settings)
+    expect(onSettings).toHaveBeenCalledTimes(1)
+    rerender(<Header onSettings={onSettings} settingsOpen />)
+    expect(screen.getByRole('button', { name: 'Ayarlar' }).getAttribute('aria-expanded')).toBe('true')
   })
 })
 

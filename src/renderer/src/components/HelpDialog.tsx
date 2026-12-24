@@ -139,16 +139,17 @@ export default function HelpDialog({ onClose }: HelpDialogProps): JSX.Element {
             </tbody>
           </table>
           <p>
-            Yazı alanlarında ve Ctrl, Alt, Shift veya Meta basılıyken global kısayollar çalışmaz. Odaklı düğmede Space düğmenin doğal davranışını kullanır. Yardım açıkken çalma devam eder, arkadaki global kısayollar geçici olarak kapanır.
+            Yazı alanlarında ve Ctrl, Alt, Shift veya Meta basılıyken global kısayollar çalışmaz. Odaklı düğmede Space düğmenin doğal davranışını kullanır. Yardım veya Ayarlar açıkken çalma devam eder, arkadaki global kısayollar geçici olarak kapanır.
           </p>
         </section>
 
         <section className="help-section" aria-labelledby="help-library">
-          <h3 id="help-library">Favoriler, listeler, temalar ve istatistikler</h3>
+          <h3 id="help-library">Favoriler, listeler, görünüm ve istatistikler</h3>
           <ul>
             <li>Şarkı satırındaki veya Şimdi Çalınan panelindeki kalp düğmesiyle favori ekle veya çıkar. <strong>Favoriler</strong> düğmesi yalnızca görünür satırları filtreler.</li>
             <li>Çalma listesi oluştur, yeniden adlandır veya onaylı silme ile kaldır. Liste seçip satırdaki liste düğmesiyle şarkı ekle/çıkar; ayrı filtre düğmesiyle listenin şarkılarını göster.</li>
             <li><strong>Tema</strong> seçicisiyle Neko Koyu, Gece Mavisi, Açık, Gece, Sakura, Matcha ve Karamel temaları arasında geçiş yap.</li>
+            <li><strong>Ayarlar</strong> diyaloğundan temayı, Rahat/Kompakt yoğunluğu, Akışkan/Ortalanmış genişliği ve hareket tercihini değiştirebilirsin. Varsayılan Akışkan yerleşim sağ ve solda 16 px boşluk bırakır; Ortalanmış içeriği 1320 px ile sınırlar.</li>
             <li>Şimdi Çalınan panelindeki istatistik bölümü gerçek çalma sayısını, dinleme süresini ve son çalma zamanını gösterir. Duraklatma süresi dinleme süresine eklenmez.</li>
           </ul>
         </section>
@@ -159,7 +160,7 @@ export default function HelpDialog({ onClose }: HelpDialogProps): JSX.Element {
             Kuyruk ve MP3 kopyaları Electron’un yerel uygulama verisinde, favoriler, çalma listeleri, istatistikler ve ayarlar cihazındaki yerel depolamada tutulur. Müzik çalmak için dosyaların karşıya yüklenmez ve orijinal dosya yolları arayüze açılmaz.
           </p>
           <p>
-            Uygulamayı tamamen kapatıp açtığında kuyruk, ses ayarları, tema, karışık çalma ve tekrar modu geri yüklenir; current şarkı otomatik çalmadan ve baştan hazırlanır. Kuyruktaki MP3 kopyaları depolama alanı kullanır ve şarkı kuyruktan çıkarılınca kopyası silinir.
+            Uygulamayı tamamen kapatıp açtığında kuyruk, ses ayarları, tema, yoğunluk, yerleşim, hareket, karışık çalma ve tekrar modu geri yüklenir; current şarkı otomatik çalmadan ve baştan hazırlanır. Kuyruktaki MP3 kopyaları depolama alanı kullanır ve şarkı kuyruktan çıkarılınca kopyası silinir.
           </p>
         </section>
 

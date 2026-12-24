@@ -104,6 +104,16 @@ Pixel boş durum dekorları ve bunlara ait component ile testler kaldırılır. 
 
 Kabul kriterleri: `tests/now-playing-panel.test.tsx` ve `tests/ui-shell.test.tsx` pixel dekoru bulunmadığını doğrular. `tests-runtime/electron-smoke.spec.ts` gerçek Electron'da 1600×900 viewport için header, brand, actions ve panellerin sağ ile solda 16 px boşlukla hizalandığını, genişlik sınırlarının `none` olduğunu ve yatay taşma bulunmadığını kontrol eder. 1280×720 ve 1024×768 için mevcut yerleşim, erişilebilir kontrol ve taşma kontrolleri korunur; üç viewport'ta da `.pixel-decor` sayısı sıfırdır.
 
+## Ayarlar ve Görünüm Paketi
+
+Sade geniş yerleşimin varsayılan davranışı korunur. Header’a eklenen Ayarlar düğmesi; tema, Rahat/Kompakt yoğunluk, Akışkan/Ortalanmış yerleşim ve Sistem/Azaltılmış hareket seçeneklerini erişilebilir bir diyalogda sunar. Header’daki hızlı Tema seçicisi korunur ve diyalogdaki tema seçimiyle aynı kaydı kullanır.
+
+`comfortable`, `fluid` ve `system` varsayılanları mevcut 20 px grid aralığını, 28 px panel dolgusunu, sınırsız içerik genişliğini ve 16 px sayfa kenar boşluğunu değiştirmez. `compact` yalnızca grid aralığını 12 px ve panel dolgusunu 18 px yapar. `centered` içerik için 1320 px, header iç kapsayıcısı için 1264 px ve geniş ekranda 28 px kenar boşluğu uygular. `reduce` sistem tercihinden bağımsız olarak dalga animasyonunu ve CSS geçişlerini kapatır; `system` mevcut `prefers-reduced-motion` davranışını izler. Oynatma motoru, kuyruk, current seçim ve updater altyapısı değişmez.
+
+Yeni alanlar mevcut `nekomusic.settings.v1` kaydı içinde tutulur. Alanları içermeyen eski kayıtlar varsayılanlarla okunur; geçersiz yeni değerler diğer bozuk ayar kayıtlarıyla aynı Türkçe uyarı ve varsayılan fallback davranışını izler.
+
+Kabul kriterleri: settings testleri geriye dönük okuma, geçerli tur ve geçersiz değerleri; SettingsDialog ve App testleri callback patch’lerini, başlangıç odağını, Tab tuzağını, Escape/arka plan/Kapat davranışını, önceki odak geri vermeyi, global kısayol izolasyonunu, yazma hatasını ve yeniden mount kalıcılığını kapsar. `tests-runtime/electron-settings.spec.ts` gerçek Electron’da varsayılan ve Ortalanmış geometriyi, Kompakt computed aralıklarını, açık sistem tercihine rağmen `reduce` davranışını, 1600×900/1280×720/1024×768 taşma kontrollerini ve tam process restart sonrası CSS ile kontrol değerlerinin geri yüklenmesini doğrular. Varsayılan akışkan yerleşimin mevcut smoke kabul kriterleri aynen korunur.
+
 ## Geliştirme Süreci Kuralı
 
 Her stage kendi içinde tek odaklı, ayrı bir PR ile ilerler. Bir stage'in kapsamı dışındaki özellikler o PR'a eklenmez. Her özellik için test ve kabul kriteri tanımlanır; CI'daki hiçbir adım bypass edilmez.
