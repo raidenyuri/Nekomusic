@@ -45,20 +45,38 @@ export const THEME_COLOR_SCHEMES: Record<ThemeId, 'light' | 'dark'> = {
   karamel: 'light'
 }
 
+export const DENSITY_IDS = ['comfortable', 'compact'] as const
+export type DensityId = (typeof DENSITY_IDS)[number]
+
+export const LAYOUT_IDS = ['fluid', 'centered'] as const
+export type LayoutId = (typeof LAYOUT_IDS)[number]
+
+export const MOTION_IDS = ['system', 'reduce'] as const
+export type MotionId = (typeof MOTION_IDS)[number]
+
 export interface PlaybackSettings {
   volume: number
   muted: boolean
   theme: ThemeId
   shuffle: boolean
   repeat: RepeatMode
+  density: DensityId
+  layout: LayoutId
+  motion: MotionId
 }
+
+export type AppearanceSettings = Pick<PlaybackSettings, 'theme' | 'density' | 'layout' | 'motion'>
+export type AppearanceSettingsPatch = Partial<AppearanceSettings>
 
 export const DEFAULT_PLAYBACK_SETTINGS: PlaybackSettings = {
   volume: 1,
   muted: false,
   theme: 'dark',
   shuffle: false,
-  repeat: 'off'
+  repeat: 'off',
+  density: 'comfortable',
+  layout: 'fluid',
+  motion: 'system'
 }
 
 export interface ReadSettingsResult {
@@ -70,6 +88,18 @@ export function isThemeId(value: unknown): value is ThemeId {
   return typeof value === 'string' && THEME_IDS.includes(value as ThemeId)
 }
 
+export function isDensityId(value: unknown): value is DensityId {
+  return typeof value === 'string' && DENSITY_IDS.includes(value as DensityId)
+}
+
+export function isLayoutId(value: unknown): value is LayoutId {
+  return typeof value === 'string' && LAYOUT_IDS.includes(value as LayoutId)
+}
+
+export function isMotionId(value: unknown): value is MotionId {
+  return typeof value === 'string' && MOTION_IDS.includes(value as MotionId)
+}
+
 function parseSettings(value: unknown): PlaybackSettings | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return null
@@ -78,6 +108,9 @@ function parseSettings(value: unknown): PlaybackSettings | null {
   const theme = candidate.theme
   const shuffle = candidate.shuffle
   const repeat = candidate.repeat
+  const density = candidate.density
+  const layout = candidate.layout
+  const motion = candidate.motion
   if (
     typeof candidate.volume !== 'number' ||
     !Number.isFinite(candidate.volume) ||
@@ -86,17 +119,23 @@ function parseSettings(value: unknown): PlaybackSettings | null {
     typeof candidate.muted !== 'boolean' ||
     (theme !== undefined && !isThemeId(theme)) ||
     (shuffle !== undefined && typeof shuffle !== 'boolean') ||
-    (repeat !== undefined && !isRepeatMode(repeat))
+    (repeat !== undefined && !isRepeatMode(repeat)) ||
+    (density !== undefined && !isDensityId(density)) ||
+    (layout !== undefined && !isLayoutId(layout)) ||
+    (motion !== undefined && !isMotionId(motion))
   ) {
     return null
   }
   return {
     volume: candidate.volume,
     muted: candidate.muted,
-    // Mod alanlarından önceki v1 kayıtları mevcut davranışı korur.
+    // Görünüm ve mod alanlarından önceki v1 kayıtları mevcut davranışı korur.
     theme: theme ?? DEFAULT_PLAYBACK_SETTINGS.theme,
     shuffle: shuffle ?? DEFAULT_PLAYBACK_SETTINGS.shuffle,
-    repeat: repeat ?? DEFAULT_PLAYBACK_SETTINGS.repeat
+    repeat: repeat ?? DEFAULT_PLAYBACK_SETTINGS.repeat,
+    density: density ?? DEFAULT_PLAYBACK_SETTINGS.density,
+    layout: layout ?? DEFAULT_PLAYBACK_SETTINGS.layout,
+    motion: motion ?? DEFAULT_PLAYBACK_SETTINGS.motion
   }
 }
 

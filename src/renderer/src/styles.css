@@ -51,6 +51,17 @@
   font-synthesis: none;
 }
 
+:root[data-layout='centered'] {
+  --content-max: 1320px;
+  --content-inner-max: 1264px;
+  --page-gutter: 28px;
+}
+
+:root[data-density='compact'] {
+  --gap: 12px;
+  --panel-padding: 18px;
+}
+
 :root[data-theme='midnight'] {
   color-scheme: dark;
   --bg: #050816;
@@ -1545,7 +1556,8 @@ button {
 
 /* Yardım diyaloğu */
 
-.help-backdrop {
+.help-backdrop,
+.settings-backdrop {
   position: fixed;
   inset: 0;
   z-index: 1000;
@@ -1687,6 +1699,136 @@ button {
   font-size: 0.8rem;
 }
 
+/* Görünüm ayarları diyaloğu */
+
+.settings-dialog {
+  width: min(580px, 100%);
+  max-height: calc(100vh - 48px);
+  padding: 24px;
+  overflow-y: auto;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: 0 24px 80px color-mix(in srgb, var(--shadow) 70%, transparent);
+  color: var(--text-primary);
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar) transparent;
+}
+
+.settings-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.settings-dialog-header h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.25;
+}
+
+.settings-dialog-header p {
+  max-width: 52ch;
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.settings-close {
+  width: auto;
+  min-height: 40px;
+  flex-shrink: 0;
+  padding: 8px 14px;
+}
+
+.settings-save-error {
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--danger) 25%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--danger) 7%, transparent);
+  color: var(--danger-text);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.settings-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.settings-field {
+  display: grid;
+  grid-template-columns: minmax(130px, 0.8fr) minmax(190px, 1.2fr);
+  align-items: center;
+  gap: 7px 16px;
+  padding: 14px;
+  border: 1px solid var(--surface-border-subtle);
+  border-radius: 12px;
+  background: var(--inset-bg);
+}
+
+.settings-field label {
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+
+.settings-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 30px 0 10px;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  outline: none;
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.settings-field select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.settings-field select option {
+  background: var(--surface-raised);
+  color: var(--text-primary);
+}
+
+.settings-field p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  line-height: 1.45;
+}
+
+.settings-footer {
+  margin: 18px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--surface-border-subtle);
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  line-height: 1.55;
+}
+
+.settings-footer kbd {
+  display: inline-block;
+  padding: 2px 6px;
+  border: 1px solid var(--surface-border);
+  border-radius: 6px;
+  background: var(--control-bg);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 0.72rem;
+}
+
 @media (max-width: 720px) {
   .header-inner {
     align-items: flex-start;
@@ -1704,13 +1846,35 @@ button {
     --panel-padding: 20px;
   }
 
-  .help-backdrop {
+  :root[data-layout='centered'] {
+    --page-gutter: 16px;
+  }
+
+  :root[data-density='compact'] {
+    --panel-padding: 16px;
+  }
+
+  .help-backdrop,
+  .settings-backdrop {
     padding: 12px;
   }
 
-  .help-dialog {
+  .help-dialog,
+  .settings-dialog {
     max-height: calc(100vh - 24px);
     padding: 20px;
+  }
+
+  .settings-dialog-header {
+    flex-direction: column;
+  }
+
+  .settings-close {
+    align-self: flex-end;
+  }
+
+  .settings-field {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .help-dialog-header {
@@ -1806,6 +1970,17 @@ button {
   .now-playing-panel {
     padding-inline: 18px;
   }
+}
+
+:root[data-motion='reduce'] *,
+:root[data-motion='reduce'] *::before,
+:root[data-motion='reduce'] *::after {
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+}
+
+:root[data-motion='reduce'] .playback-wave--active .playback-wave-bar {
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
