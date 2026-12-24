@@ -17,6 +17,7 @@ class FakeUpdater implements UpdateControllerUpdater {
   allowPrerelease = true
   allowDowngrade = true
   disableDifferentialDownload = false
+  disableWebInstaller = false
   checkForUpdates = vi.fn(() => Promise.resolve(null))
   quitAndInstall = vi.fn(() => undefined)
   downloadedListeners = new Set<(info: UpdateInfo) => void>()
@@ -93,26 +94,34 @@ describe('hasSecureUpdateConfig', () => {
       'provider: github\nverifyUpdateCodeSignature: false\npublisherName: CN=NekoMusic\n'
     )).toBe(false)
     expect(hasSecureUpdateConfig('provider: github\nverifyUpdateCodeSignature: true\n')).toBe(false)
-    expect(hasSecureUpdateConfig(
-      'verifyUpdateCodeSignature: true\npublisherName: []\n'
-    )).toBe(false)
+    expect(hasSecureUpdateConfig('publisherName: []\n')).toBe(false)
+    expect(hasSecureUpdateConfig('publisherName: # boş değer\n')).toBe(false)
   })
 
-  it('doğrulama ve inline publisherName değerini kabul eder', () => {
+  it('26.18.1 biçiminde verify alanı olmadan inline publisherName değerini kabul eder', () => {
+    expect(hasSecureUpdateConfig(
+      'provider: github\nowner: raidenyuri\nrepo: Nekomusic\nupdaterCacheDirName: NekoMusic\npublisherName: CN=NekoMusic\n'
+    )).toBe(true)
+  })
+
+  it('açık true değeri ve inline publisherName değerini kabul eder', () => {
     expect(hasSecureUpdateConfig(
       'provider: github\nverifyUpdateCodeSignature: true\npublisherName: CN=NekoMusic\n'
     )).toBe(true)
   })
 
-  it('doğrulama ve publisherName listesini kabul eder', () => {
+  it('verify alanı olmadan publisherName listesini kabul eder', () => {
     expect(hasSecureUpdateConfig(
-      'verifyUpdateCodeSignature: true\npublisherName:\n  - CN=NekoMusic\n  - CN=NekoMusic Backup\n'
+      'provider: github\npublisherName:\n  - CN=NekoMusic\n  - CN=NekoMusic Backup\n'
     )).toBe(true)
   })
 
-  it('çelişkili true ve false değerlerini reddeder', () => {
+  it('çelişkili doğrulama değerlerini ve yinelenen publisherName anahtarını reddeder', () => {
     expect(hasSecureUpdateConfig(
       'verifyUpdateCodeSignature: true\nverifyUpdateCodeSignature: false\npublisherName: CN=NekoMusic\n'
+    )).toBe(false)
+    expect(hasSecureUpdateConfig(
+      'publisherName: CN=NekoMusic\npublisherName: CN=Baska\n'
     )).toBe(false)
   })
 })
@@ -158,6 +167,7 @@ describe('startUpdateController', () => {
     expect(updater.allowPrerelease).toBe(false)
     expect(updater.allowDowngrade).toBe(false)
     expect(updater.disableDifferentialDownload).toBe(true)
+    expect(updater.disableWebInstaller).toBe(true)
 
     await vi.advanceTimersByTimeAsync(UPDATE_INITIAL_DELAY_MS - 1)
     expect(updater.checkForUpdates).toHaveBeenCalledTimes(0)

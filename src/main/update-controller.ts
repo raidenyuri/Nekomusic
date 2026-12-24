@@ -10,6 +10,7 @@ export interface UpdateControllerUpdater {
   allowPrerelease: boolean
   allowDowngrade: boolean
   disableDifferentialDownload: boolean
+  disableWebInstaller: boolean
   checkForUpdates(): Promise<unknown>
   quitAndInstall(): void
   on(event: 'update-downloaded', listener: (info: UpdateInfo) => void): unknown
@@ -44,30 +45,43 @@ export function isInstalledNsisApp(
 
 export function hasSecureUpdateConfig(content: string): boolean {
   const lines = content.split(/\r?\n/).map((line) => line.trim())
-  if (
-    lines.some((line) => line === 'verifyUpdateCodeSignature: false') ||
-    !lines.some((line) => line === 'verifyUpdateCodeSignature: true')
-  ) {
+  const verificationLines = lines.filter((line) => line.startsWith('verifyUpdateCodeSignature:'))
+  const verificationValues = verificationLines.map((line) => line.slice('verifyUpdateCodeSignature:'.length).trim())
+  if (verificationValues.some((value) => value !== 'true' && value !== 'false') || verificationValues.includes('false')) {
     return false
   }
 
-  const publisherIndex = lines.findIndex((line) => line.startsWith('publisherName:'))
-  if (publisherIndex < 0) {
+  // electron-builder 26.18.1, true değerini app-update.yml içine yazmaz.
+  // Bu sürümde Authenticode doğrulamasını aktive eden değer publisherName'dir;
+  // publisherName yoksa electron-updater 6.8.12 doğrulamayı atlar.
+  const publisherIndexes = lines
+    .map((line, index) => line.startsWith('publisherName:') ? index : -1)
+    .filter((index) => index >= 0)
+  if (publisherIndexes.length !== 1) {
     return false
   }
 
+  const publisherIndex = publisherIndexes[0] ?? -1
   const inlinePublisher = (lines[publisherIndex] ?? '').slice('publisherName:'.length).trim()
-  if (inlinePublisher && !['null', '[]', '~'].includes(inlinePublisher)) {
+  if (isPresentPublisher(inlinePublisher)) {
     return true
+  }
+  if (inlinePublisher) {
+    return false
   }
 
   for (const line of lines.slice(publisherIndex + 1)) {
     if (!line || line.startsWith('#')) {
       continue
     }
-    return line.startsWith('- ') && line.slice(2).trim().length > 0
+    return line.startsWith('- ') && isPresentPublisher(line.slice(2))
   }
   return false
+}
+
+function isPresentPublisher(value: string): boolean {
+  const normalized = value.replace(/\s+#.*$/, '').trim()
+  return normalized.length > 0 && !normalized.startsWith('#') && !['null', 'Null', 'NULL', '~', '[]', '[ ]', '""', "''"].includes(normalized)
 }
 
 function messageOf(error: unknown): string {
@@ -90,6 +104,7 @@ export function startUpdateController(options: UpdateControllerOptions): () => v
   updater.allowPrerelease = false
   updater.allowDowngrade = false
   updater.disableDifferentialDownload = true
+  updater.disableWebInstaller = true
 
   let stopped = false
   let checking = false

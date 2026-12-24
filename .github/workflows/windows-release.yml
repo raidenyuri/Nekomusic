@@ -101,11 +101,12 @@ jobs:
             throw 'app-update.yml üretilmedi; otomatik güncelleme aktif olamaz.'
           }
           $appUpdate = Get-Content -Path $appUpdatePath -Raw
+          # electron-builder 26.18.1 true değerini yazmaz; bu sürümde
+          # publisherName varlığı Authenticode doğrulamasını aktive eder.
           $requiredPatterns = @(
             'provider:\s*github',
             'owner:\s*raidenyuri',
             'repo:\s*Nekomusic',
-            'verifyUpdateCodeSignature:\s*true',
             'publisherName:\s*\S+'
           )
           foreach ($pattern in $requiredPatterns) {
@@ -139,7 +140,7 @@ jobs:
             "Imzalı setup: $($setup.Name)",
             "Authenticode: Valid",
             "Signer: $subject",
-            'app-update.yml: GitHub provider, publisherName ve verifyUpdateCodeSignature=true doğrulandı',
+            'app-update.yml: GitHub provider ve publisherName doğrulandı; imza doğrulaması kapalı değil',
             'latest.yml: setup dosyası, sürüm ve SHA-512 doğrulandı'
           ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY
 
