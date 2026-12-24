@@ -1,14 +1,36 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, dialog } from 'electron'
+import electronUpdater from 'electron-updater'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isNavigationAllowed } from './navigation-policy'
 import { FileSelectionRegistry, disposeFileIpcSelections, registerFileIpcHandlers } from './files'
 import { QueueStore, registerQueueIpcHandlers } from './queue-store'
+import { hasSecureUpdateConfig, isInstalledNsisApp, startUpdateController } from './update-controller'
+
+const { autoUpdater } = electronUpdater
 
 function currentDevOrigin(): string | null {
   if (app.isPackaged) {
     return null
   }
   return process.env.ELECTRON_RENDERER_URL ?? null
+}
+
+function shouldStartAutoUpdater(): boolean {
+  // CI smoke testleri gerçek GitHub Releases'a istek atmasın ve native
+  // güncelleme diyaloğu otomasyonu kilitlemesin.
+  if (process.env.CI === 'true') {
+    return false
+  }
+  if (!isInstalledNsisApp(process.platform, app.isPackaged, process.env)) {
+    return false
+  }
+  try {
+    const configPath = join(process.resourcesPath, 'app-update.yml')
+    return hasSecureUpdateConfig(readFileSync(configPath, 'utf8'))
+  } catch {
+    return false
+  }
 }
 
 function createWindow(): void {
@@ -48,6 +70,27 @@ void app.whenReady().then(() => {
   const queueStore = new QueueStore(join(app.getPath('userData'), 'queue-v1'))
   registerQueueIpcHandlers(queueStore)
   createWindow()
+
+  // Development, portable ve imzasız CI paketleri tarama başlatmaz. Kurulu
+  // NSIS uygulamasında publisherName ve Authenticode doğrulaması zorunludur.
+  const stopUpdateController = startUpdateController({
+    updater: autoUpdater,
+    enabled: shouldStartAutoUpdater(),
+    promptForInstall: async (version) => {
+      const { response } = await dialog.showMessageBox({
+        type: 'info',
+        title: 'NekoMusic güncellemesi hazır',
+        message: `NekoMusic ${version} indirildi`,
+        detail: 'Kurulum için NekoMusic kapanacak ve güncelleme yüklenecek. Şimdi kurmak ister misiniz?',
+        buttons: ['Şimdi kur', 'Sonra'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true
+      })
+      return response === 0
+    }
+  })
+  app.once('will-quit', stopUpdateController)
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

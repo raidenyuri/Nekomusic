@@ -209,6 +209,14 @@ jobs:
           ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY
           $notice = "Installer artifact: $($exe.Name) | Boyut: $sizeMiB MiB ($($exe.Length) bayt) | SHA-256: $hash | Authenticode: $signatureStatus"
           Write-Host "::notice title=Installer paket doğrulaması::$notice"
+          $updateConfigPath = Join-Path 'release' 'win-unpacked/resources/app-update.yml'
+          if (Test-Path -Path $updateConfigPath -PathType Leaf) {
+            $updateConfigLines = @(Get-Content -Path $updateConfigPath | Where-Object { $_ -match 'provider:|owner:|repo:|verifyUpdateCodeSignature:|publisherName:' })
+            $updateConfigNotice = $updateConfigLines -join ' | '
+            Write-Host "::notice title=Update config::$updateConfigNotice"
+          } else {
+            Write-Host '::notice title=Update config::app-update.yml yok'
+          }
 
       - name: NSIS setup smoke testi (kurulum, kısayollar, çalma ve kaldırma)
         id: installer-test
@@ -220,9 +228,17 @@ jobs:
         if: failure() && steps.installer-test.outcome == 'failure'
         run: node tests-runtime/print-failures.mjs
 
+      - name: Installer hata kanıtlarını artifact olarak yükle
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: nekomusic-installer-failure-evidence
+          path: test-results/
+          if-no-files-found: warn
+
       - name: Installer ekran görüntüsünü ve kabul kanıtını doğrula
         run: >-
-          node -e "const fs=require('fs');const p='test-results/installer-screenshots/1280x720-installer-playing.png';const b=fs.readFileSync(p);const w=b.readUInt32BE(16);const h=b.readUInt32BE(20);if(w!==1280||h!==720){throw new Error('Beklenmeyen ekran görüntüsü boyutu: '+w+'x'+h)}const f=JSON.parse(fs.readFileSync('test-results/installer-screenshots/installation-facts.json','utf8'));if(!f.isPackaged||!f.uninstalled||!f.installDirRemoved||!f.desktopShortcutRemoved||!f.startMenuShortcutRemoved){throw new Error('Installer kabul kanıtı eksik')};console.log('::notice title=Installer kabul kanıtı::1280x720 çalma ekranı, packaged ASAR, iki kısayol ve temiz kaldırma doğrulandı; PNG '+b.length+' bayt');"
+          node -e "const fs=require('fs');const p='test-results/installer-screenshots/1280x720-installer-playing.png';const b=fs.readFileSync(p);const w=b.readUInt32BE(16);const h=b.readUInt32BE(20);if(w!==1280||h!==720){throw new Error('Beklenmeyen ekran görüntüsü boyutu: '+w+'x'+h)}const f=JSON.parse(fs.readFileSync('test-results/installer-screenshots/installation-facts.json','utf8'));if(!f.isPackaged||!f.uninstalled||!f.installDirRemoved||!f.desktopShortcutRemoved||!f.startMenuShortcutRemoved){throw new Error('Installer kabul kanıtı eksik')};if(f.secureUpdateConfigPresent!==false){throw new Error('İmzasız CI paketinde güvenli güncelleme yapılandırması beklenmiyor')};console.log('::notice title=Installer kabul kanıtı::1280x720 çalma ekranı, packaged ASAR, iki kısayol, temiz kaldırma ve imzasız pakette kapalı updater doğrulandı; PNG '+b.length+' bayt');"
 
       - name: Doğrulanmış setup exe ve checksum artifact'ını yükle
         uses: actions/upload-artifact@v5

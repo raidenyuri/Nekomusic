@@ -15,6 +15,7 @@ import {
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { generateSilentMp3, toBase64 } from './fixtures'
+import { hasSecureUpdateConfig } from '../src/main/update-controller'
 
 const ROOT = join(import.meta.dirname, '..')
 const SCREENSHOT_DIR = join(ROOT, 'test-results', 'installer-screenshots')
@@ -26,6 +27,7 @@ const FIXTURE = { name: 'neko-installer.mp3', title: 'neko-installer', frames: 1
 interface PackagedFacts {
   isPackaged: boolean
   appPath: string
+  resourcesPath: string
   userData: string
   sessionData: string
   execPath: string
@@ -231,6 +233,7 @@ test('Windows NSIS setup kalıcı kurulum, kısayollar, çalma ve kaldırma akı
   if (!configuredInstaller) {
     throw new Error('NEKOMUSIC_INSTALLER_EXE zorunludur')
   }
+  const expectedSecureUpdateConfig = process.env.NEKOMUSIC_EXPECT_UPDATE_CONFIG === 'true'
 
   const installerPath = resolve(configuredInstaller)
   expect(existsSync(installerPath), `Setup exe bulunamadı: ${installerPath}`).toBe(true)
@@ -280,6 +283,7 @@ test('Windows NSIS setup kalıcı kurulum, kısayollar, çalma ve kaldırma akı
   let app: ElectronApplication | undefined
   let uninstallerPath: string | undefined
   let mayNeedUninstall = false
+  let testFailure: unknown
 
   try {
     // /D her zaman son parametre olmalı. oneClick + perMachine:false kurulumu
@@ -315,6 +319,7 @@ test('Windows NSIS setup kalıcı kurulum, kısayollar, çalma ve kaldırma akı
     const facts = await app.evaluate(({ app: electronApp }): PackagedFacts => ({
       isPackaged: electronApp.isPackaged,
       appPath: electronApp.getAppPath(),
+      resourcesPath: process.resourcesPath,
       userData: electronApp.getPath('userData'),
       sessionData: electronApp.getPath('sessionData'),
       execPath: process.execPath,
@@ -322,6 +327,24 @@ test('Windows NSIS setup kalıcı kurulum, kısayollar, çalma ve kaldırma akı
       portableDir: process.env.PORTABLE_EXECUTABLE_DIR ?? null
     }))
 
+    const updateConfigPath = join(facts.resourcesPath, 'app-update.yml')
+    const updateConfigPresent = existsSync(updateConfigPath)
+    const updateConfigContent = updateConfigPresent ? readFileSync(updateConfigPath, 'utf8') : ''
+    const secureUpdateConfigPresent = hasSecureUpdateConfig(updateConfigContent)
+    mkdirSync(SCREENSHOT_DIR, { recursive: true })
+    writeFileSync(join(SCREENSHOT_DIR, 'update-config-facts.json'), `${JSON.stringify({
+      updateConfigPath,
+      updateConfigPresent,
+      secureUpdateConfigPresent,
+      expectedSecureUpdateConfig,
+      resourcesPath: facts.resourcesPath
+    }, null, 2)}\n`, 'utf8')
+    expect(
+      secureUpdateConfigPresent,
+      expectedSecureUpdateConfig
+        ? 'İmzalı release paketinde güvenli güncelleme yapılandırması bulunamadı'
+        : 'İmzasız CI paketinde güncelleyiciyi açacak güvenli yapılandırma var'
+    ).toBe(expectedSecureUpdateConfig)
     expect(facts.isPackaged, 'Kurulu uygulama packaged modda değil').toBe(true)
     expect(facts.appPath.toLowerCase(), 'Kurulu uygulama ASAR içinden açılmadı').toContain('app.asar')
     expect(isWithin(canonical(installDir), canonical(facts.appPath)), 'ASAR yolu kurulum klasörünün dışında').toBe(true)
@@ -339,6 +362,9 @@ test('Windows NSIS setup kalıcı kurulum, kısayollar, çalma ve kaldırma akı
       installedExecutable: facts.execPath,
       isPackaged: facts.isPackaged,
       appPath: facts.appPath,
+      updateConfigPath,
+      updateConfigPresent,
+      secureUpdateConfigPresent,
       userData: facts.userData,
       sessionData: facts.sessionData,
       desktopShortcut: { path: desktopShortcut, targetPath: desktopLink.TargetPath, arguments: desktopLink.Arguments },
@@ -431,6 +457,9 @@ test('Windows NSIS setup kalıcı kurulum, kısayollar, çalma ve kaldırma akı
       desktopShortcutRemoved: !existsSync(desktopShortcut),
       startMenuShortcutRemoved: !existsSync(startMenuShortcut)
     }, null, 2)}\n`, 'utf8')
+  } catch (error) {
+    testFailure = error
+    throw error
   } finally {
     if (app) {
       try {
@@ -459,6 +488,13 @@ test('Windows NSIS setup kalıcı kurulum, kısayollar, çalma ve kaldırma akı
         // Bozuk veya çoktan silinmiş bir kısayolu zorla kaldırmıyoruz.
       }
     }
-    rmSync(testRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 })
+    try {
+      rmSync(testRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 })
+    } catch (cleanupError) {
+      if (!testFailure) {
+        throw cleanupError
+      }
+      console.error(`Asıl test hatasından sonra temizlik de başarısız: ${String(cleanupError)}`)
+    }
   }
 })

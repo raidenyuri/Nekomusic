@@ -13,7 +13,7 @@ files:
 win:
   executableName: NekoMusic
   requestedExecutionLevel: asInvoker
-  signExecutable: false
+  verifyUpdateCodeSignature: true
   target:
     - target: portable
       arch:
