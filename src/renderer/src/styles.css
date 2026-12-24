@@ -266,6 +266,49 @@
   --danger-text: #7f2d2d;
 }
 
+:root[data-theme='karamel'] {
+  color-scheme: light;
+  --bg: #fff8ec;
+  --bg-deep: #f7ebd7;
+  --surface: #ffffff;
+  --surface-raised: #fbf1e3;
+  --surface-border: #e2cba9;
+  --surface-border-subtle: #eeddc4;
+  --control-bg: #fbf2e5;
+  --control-bg-hover: #f3e3cd;
+  --control-border-hover: #8a5a30;
+  --control-text: #5a4330;
+  --input-bg: #fffcf6;
+  --item-bg: #fffaf2;
+  --item-marker-bg: #f3e5d2;
+  --inset-bg: rgba(226, 203, 169, 0.35);
+  --overlay-subtle: rgba(138, 75, 31, 0.045);
+  --panel-highlight: rgba(255, 255, 255, 0.65);
+  --scrollbar: #b99b78;
+  --range-track: #e2cba9;
+  --shadow: #5c3a21;
+  --accent: #8a4b1f;
+  --accent-strong: #b96b2c;
+  --accent-soft: rgba(185, 107, 44, 0.08);
+  --logo-start: #d99a5b;
+  --accent-contrast: #160d08;
+  --text-primary: #3b2d20;
+  --text-secondary: #65472f;
+  --text-muted: #72543b;
+  --cover-border: #d5b98f;
+  --cover-start: #f5e3c8;
+  --cover-end: #e7cda8;
+  --cover-icon: #65472f;
+  --cover-highlight: rgba(255, 255, 255, 0.6);
+  --play-bg: #b96b2c;
+  --play-bg-hover: #c98240;
+  --play-icon: #160d08;
+  --play-border: #b96b2c;
+  --favorite: #8a4b1f;
+  --danger: #a43b3b;
+  --danger-text: #7f2d2d;
+}
+
 * {
   box-sizing: border-box;
 }

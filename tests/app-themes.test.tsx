@@ -17,7 +17,7 @@ function storedTheme(): unknown {
 }
 
 describe('App themes', () => {
-  it('altı temayı root dataset, color-scheme ve kalıcı ayarla uygular', () => {
+  it('yedi temayı root dataset, color-scheme ve kalıcı ayarla uygular', () => {
     render(<App />)
     const cases: { id: ThemeId; colorScheme: string }[] = [
       { id: 'dark', colorScheme: 'dark' },
@@ -25,7 +25,8 @@ describe('App themes', () => {
       { id: 'light', colorScheme: 'light' },
       { id: 'night', colorScheme: 'dark' },
       { id: 'sakura', colorScheme: 'light' },
-      { id: 'matcha', colorScheme: 'light' }
+      { id: 'matcha', colorScheme: 'light' },
+      { id: 'karamel', colorScheme: 'light' }
     ]
 
     expect(themeSelect().value).toBe('dark')
@@ -107,6 +108,23 @@ describe('App themes', () => {
     render(<App />)
     expect(themeSelect().value).toBe('matcha')
     expect(document.documentElement.dataset.theme).toBe('matcha')
+    expect(document.documentElement.style.colorScheme).toBe('light')
+  })
+
+  it('kayıtlı Karamel temasını yeniden mount’ta açık renk şemasıyla uygular', () => {
+    window.localStorage.setItem(
+      SETTINGS_STORAGE_KEY,
+      JSON.stringify({ volume: 0.37, muted: true, theme: 'karamel' })
+    )
+    const first = render(<App />)
+    expect(themeSelect().value).toBe('karamel')
+    expect(document.documentElement.dataset.theme).toBe('karamel')
+    expect(document.documentElement.style.colorScheme).toBe('light')
+
+    first.unmount()
+    render(<App />)
+    expect(themeSelect().value).toBe('karamel')
+    expect(document.documentElement.dataset.theme).toBe('karamel')
     expect(document.documentElement.style.colorScheme).toBe('light')
   })
 
