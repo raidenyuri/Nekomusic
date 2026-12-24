@@ -98,6 +98,12 @@ Karamel dahil yedi temanın ve mevcut oynatma davranışının ayrı PR geçmiş
 
 Kabul kriterleri: birim testi ilerleme/süre DOM sırasını, ikonlu mod düğmelerinin erişilebilir adlarını, `sr-only` ses etiketini ve yüzde değerini kapsar. Gerçek Electron testi 1280×720 ve 1024×768'de 20 px input yüksekliğini, sürelerin altta olmasını, 42×42 ikon düğmelerini, 62×62 oynat düğmesini, 4 px çizgi değişkenini, gizli/hover tutamaç durumunu, en fazla 420 px ses satırını ve yatay taşma olmamasını kontrol eder. Hover öncesi/sonrası gerçek element görüntüleri karşılaştırılır. Tekrar modu testi `::after` rozetinin computed content değerinin `"1"` olduğunu doğrular; mevcut shuffle, repeat ve sınır davranışları değişmez.
 
+## Seyrek Pixel Boş Durum Dekoru
+
+Minimal kontrollerin, yedi temanın ve mevcut oynatma davranışının ayrı PR geçmişi korunur. Paneller genişletilmez; cover köşelerine 16 px nota ve yıldız, boş kuyruk arkasına 32 px pixel kedi ile iki 16 px yıldız eklenir. Kuyruk boş durum ikonu 54 px'den 64 px'ye çıkar. Dekorlar `--pixel-decor-opacity` değişkeniyle %10 opaklıkta `var(--accent)` rengini kullanır. Statik SVG'ler `aria-hidden`, `focusable="false"` ve `pointer-events: none` taşır; içerik dekorun üzerinde kalır. `prefers-reduced-motion: reduce` altında animasyon uygulanmaz ve küçük ekranda sağ yıldız gizlenir.
+
+Kabul kriterleri: `tests/pixel-decor.test.tsx` SVG boyutlarını, crisp-edge render'ı ve erişilebilirlik niteliklerini kapsar. `tests/now-playing-panel.test.tsx` ile `tests/ui-shell.test.tsx` cover ve boş kuyruk entegrasyonunu doğrular. `tests-runtime/electron-smoke.spec.ts` gerçek Electron'da 1280×720 ve 1024×768 için computed boyut, %8 ile %12 arasındaki opaklık, `pointer-events: none`, statik animasyon ve reduced-motion davranışını kontrol eder. Mevcut yatay taşma ve erişilebilir kontrol testleri değişmez.
+
 ## Geliştirme Süreci Kuralı
 
 Her stage kendi içinde tek odaklı, ayrı bir PR ile ilerler. Bir stage'in kapsamı dışındaki özellikler o PR'a eklenmez. Her özellik için test ve kabul kriteri tanımlanır; CI'daki hiçbir adım bypass edilmez.
