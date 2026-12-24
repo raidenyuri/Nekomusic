@@ -268,7 +268,23 @@ jobs:
       - name: İmzasız setup ve update metadata değerlerini doğrula
         id: unsigned-package
         shell: pwsh
-        run: ./scripts/verify-unsigned-release.ps1
+        run: |
+          $ErrorActionPreference = 'Stop'
+          try {
+            ./scripts/verify-unsigned-release.ps1
+          } catch {
+            $message = $_.Exception.Message -replace '%', '%25' -replace "`r?`n", ' | '
+            Write-Host "::error title=İmzasız paket doğrulaması::$message"
+            foreach ($path in @('release-unsigned/win-unpacked/resources/app-update.yml', 'release-unsigned/latest.yml')) {
+              if (Test-Path -Path $path -PathType Leaf) {
+                $notice = (Get-Content -Path $path -Raw) -replace '%', '%25' -replace "`r", '' -replace "`n", ' | '
+                Write-Host "::notice title=$([IO.Path]::GetFileName($path))::$notice"
+              } else {
+                Write-Host "::error title=$([IO.Path]::GetFileName($path))::Dosya bulunamadı: $path"
+              }
+            }
+            exit 1
+          }
 
       - name: İmzasız auto-update kurulum ve updater modu smoke testi
         id: unsigned-installer-test
