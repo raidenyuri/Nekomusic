@@ -70,6 +70,12 @@ Gece'nin ayrı PR geçmişi korunur. `sakura` ID'li **Sakura** teması, mevcut `
 
 Ek tema kabul kriterleri: tema seçicisi ve Yardım içeriği Sakura'yı listeler; App testleri `sakura` değerini, açık `color-scheme` davranışını ve yeniden mount kalıcılığını kapsar; settings testleri `THEME_IDS` üzerinden `sakura` kaydını otomatik olarak kapsar. Gerçek Electron runtime testi beş temayı 1280×720 ve 1024×768'de (on ekran görüntüsü) kontrol eder ve Sakura dahil alternatif temaların process restart sonrası korunduğunu doğrular.
 
+## Ek Tema: Matcha
+
+Sakura'nın ayrı PR geçmişi korunur. `matcha` ID'li **Matcha** teması, mevcut `dark`, `midnight`, `light`, `night` ve `sakura` ID'leriyle kayıtlı ayarları koruyarak ayrı bir semantik CSS paleti ekler. Paletin ana renkleri `#F3F8F1` arka plan, `#FFFFFF` yüzey, `#24332A` birincil metin ve `#4F7D5D` Matcha vurgusudur. Açık yeşil zeminlerde normal metin ve vurgu için `#3F6B4C` koyu yeşil kullanılır; `#4F7D5D` logo gradyanında ve beyaz simgeli oynat düğmesinde korunur. Mevcut `THEME_COLOR_SCHEMES` haritasına `matcha` için `light` değeri eklenir.
+
+Ek tema kabul kriterleri: tema seçicisi ve Yardım içeriği Matcha'yı listeler; App testleri `matcha` değerini, açık `color-scheme` davranışını ve yeniden mount kalıcılığını kapsar; settings testleri `THEME_IDS` üzerinden `matcha` kaydını otomatik olarak kapsar. Gerçek Electron runtime testi altı temayı 1280×720 ve 1024×768'de (on iki ekran görüntüsü) kontrol eder ve Matcha dahil alternatif temaların process restart sonrası korunduğunu doğrular.
+
 ## Geliştirme Süreci Kuralı
 
 Her stage kendi içinde tek odaklı, ayrı bir PR ile ilerler. Bir stage'in kapsamı dışındaki özellikler o PR'a eklenmez. Her özellik için test ve kabul kriteri tanımlanır; CI'daki hiçbir adım bypass edilmez.

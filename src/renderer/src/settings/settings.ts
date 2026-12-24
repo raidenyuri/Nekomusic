@@ -20,7 +20,7 @@ export function nextRepeatMode(mode: RepeatMode): RepeatMode {
   return mode === 'all' ? 'one' : 'off'
 }
 
-export const THEME_IDS = ['dark', 'midnight', 'light', 'night', 'sakura'] as const
+export const THEME_IDS = ['dark', 'midnight', 'light', 'night', 'sakura', 'matcha'] as const
 export type ThemeId = (typeof THEME_IDS)[number]
 
 export const THEME_LABELS: Record<ThemeId, string> = {
@@ -28,7 +28,8 @@ export const THEME_LABELS: Record<ThemeId, string> = {
   midnight: 'Gece Mavisi',
   light: 'Açık',
   night: 'Gece',
-  sakura: 'Sakura'
+  sakura: 'Sakura',
+  matcha: 'Matcha'
 }
 
 // Record tipi, yeni bir tema ID'si eklendiğinde renk şemasının da
@@ -38,7 +39,8 @@ export const THEME_COLOR_SCHEMES: Record<ThemeId, 'light' | 'dark'> = {
   midnight: 'dark',
   light: 'light',
   night: 'dark',
-  sakura: 'light'
+  sakura: 'light',
+  matcha: 'light'
 }
 
 export interface PlaybackSettings {
