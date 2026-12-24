@@ -24,7 +24,7 @@ describe('NowPlayingPanel (controlled)', () => {
   it('track yoksa dürüst boş durum gösterir ve kontroller disabled kalır', () => {
     const { container } = render(<NowPlayingPanel />)
 
-    expect(container.querySelectorAll('.cover-placeholder > .pixel-decor')).toHaveLength(2)
+    expect(container.querySelectorAll('.pixel-decor')).toHaveLength(0)
     expect(screen.getByText('Çalan şarkı yok')).toBeDefined()
     expect(screen.getByText(/Dosya aç, klasör seç veya MP3 dosyalarını/)).toBeDefined()
     expect((screen.getByRole('button', { name: 'Oynat' }) as HTMLButtonElement).disabled).toBe(true)

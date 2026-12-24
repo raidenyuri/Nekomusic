@@ -3,7 +3,6 @@ import type { QueueItem, SortMode } from '../queue/queue'
 import { getTrackLibraryId } from '../favorites/favorites'
 import type { Playlist } from '../playlists/playlists'
 import PlaylistControls from './PlaylistControls'
-import { QueuePixelDecor } from './PixelDecor'
 
 function SearchIcon(): JSX.Element {
   return (
@@ -238,7 +237,6 @@ export default function QueuePanel({
 
       {items.length === 0 ? (
         <div className={initialEmpty ? 'queue-empty' : 'queue-empty queue-empty--search'}>
-          <QueuePixelDecor />
           <span className="queue-empty-icon">
             {initialEmpty
               ? <ImportIcon />

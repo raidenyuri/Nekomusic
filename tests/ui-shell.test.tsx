@@ -169,7 +169,7 @@ describe('NowPlayingPanel', () => {
 
 describe('QueuePanel', () => {  it('boş kuyrukta dürüst mesaj ve öneri gösterir', () => {
     const { container } = render(<QueuePanel {...emptyQueuePanelProps} />)
-    expect(container.querySelectorAll('.queue-empty > .pixel-decor')).toHaveLength(3)
+    expect(container.querySelectorAll('.pixel-decor')).toHaveLength(0)
     expect(screen.getByText(/MP3 dosyalarını veya bir klasörü/)).toBeDefined()
     expect(screen.getByText('Müziklerini buraya bırak')).toBeDefined()
     expect(screen.queryByText('Aramaya uygun şarkı yok.')).toBeNull()
