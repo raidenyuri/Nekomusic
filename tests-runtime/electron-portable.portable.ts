@@ -587,8 +587,8 @@ test('Windows portable exe gerçek paketlenmiş uygulamayı izole veriyle çalı
     const statistics = await readStatistics(page)
     expect(statistics.find((record) => record.title === FIXTURE.title)?.listenedMs).toBeGreaterThan(0)
 
-    await page.getByRole('button', { name: 'Favorilere ekle' }).click()
-    await expect(page.getByRole('button', { name: 'Favorilerden çıkar' })).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('button', { name: 'Favorilere ekle', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Favorilerden çıkar', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect.poll(async () => (await readFavorites(page)).length).toBe(1)
     expect((await readFavorites(page))[0]?.libraryId).toMatch(/^[a-f0-9]{64}$/)
 
@@ -603,7 +603,7 @@ test('Windows portable exe gerçek paketlenmiş uygulamayı izole veriyle çalı
     await expect(queueItem(page)).toBeVisible()
     await expect(queueItem(page)).toHaveAttribute('aria-current', 'true')
     await expect(page.locator('h3.track-title')).toHaveText(FIXTURE.title)
-    await expect(page.getByRole('button', { name: 'Favorilerden çıkar' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: 'Favorilerden çıkar', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('button', { name: 'Karışık çalma' })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('button', { name: 'Tekrar modu: Tümü' })).toHaveAttribute('data-repeat', 'all')
     await expect(page.getByRole('button', { name: 'Oynat', exact: true })).toBeEnabled()
