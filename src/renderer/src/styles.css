@@ -22,7 +22,6 @@
   --accent: #a78bfa;
   --accent-strong: #8b5cf6;
   --accent-soft: rgba(167, 139, 250, 0.12);
-  --pixel-decor-opacity: 0.1;
   --logo-start: #c4b5fd;
   --accent-contrast: #ffffff;
   --text-primary: #f4f2f7;
@@ -45,9 +44,9 @@
   --radius-sm: 10px;
   --gap: 20px;
   --panel-padding: 28px;
-  --content-max: 1320px;
-  --content-inner-max: 1264px;
-  --page-gutter: 28px;
+  --content-max: none;
+  --content-inner-max: none;
+  --page-gutter: 16px;
   font-family: 'Segoe UI', system-ui, sans-serif;
   font-synthesis: none;
 }
@@ -599,41 +598,14 @@ button {
   box-shadow: inset 0 1px 0 var(--cover-highlight), 0 16px 40px color-mix(in srgb, var(--shadow) 20%, transparent);
 }
 
-.pixel-decor {
-  position: absolute;
-  display: block;
-  flex-shrink: 0;
-  color: var(--accent);
-  opacity: var(--pixel-decor-opacity);
-  pointer-events: none;
-  user-select: none;
-}
-
-.cover-placeholder > svg:not(.pixel-decor) {
-  position: relative;
-  z-index: 1;
+.cover-placeholder svg {
   width: 38%;
   height: 38%;
-}
-
-.pixel-decor--cover-note {
-  top: 14px;
-  left: 14px;
-  width: 16px;
-  height: 16px;
-}
-
-.pixel-decor--cover-star {
-  right: 14px;
-  bottom: 14px;
-  width: 16px;
-  height: 16px;
 }
 
 /* Dekoratif çalma göstergesi; ses frekansı ölçmez. */
 .playback-wave {
   position: absolute;
-  z-index: 1;
   bottom: 16px;
   left: 50%;
   display: flex;
@@ -1385,8 +1357,6 @@ button {
 }
 
 .queue-empty {
-  position: relative;
-  isolation: isolate;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -1395,40 +1365,9 @@ button {
   gap: 10px;
   min-height: 280px;
   padding: 28px 20px;
-  overflow: hidden;
   border-top: 1px solid var(--surface-border-subtle);
   color: var(--text-muted);
   text-align: center;
-}
-
-.queue-empty > :not(.pixel-decor) {
-  position: relative;
-  z-index: 1;
-}
-
-.queue-empty > .pixel-decor {
-  z-index: 0;
-}
-
-.pixel-decor--queue-star-left {
-  top: 22px;
-  left: 22px;
-  width: 16px;
-  height: 16px;
-}
-
-.pixel-decor--queue-star-right {
-  top: 22px;
-  right: 22px;
-  width: 16px;
-  height: 16px;
-}
-
-.pixel-decor--queue-cat {
-  right: 24px;
-  bottom: 24px;
-  width: 32px;
-  height: 32px;
 }
 
 .queue-empty-icon {
@@ -1867,20 +1806,6 @@ button {
   .now-playing-panel {
     padding-inline: 18px;
   }
-
-  .pixel-decor--queue-star-left {
-    top: 14px;
-    left: 14px;
-  }
-
-  .pixel-decor--queue-star-right {
-    display: none;
-  }
-
-  .pixel-decor--queue-cat {
-    right: 14px;
-    bottom: 14px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1889,10 +1814,6 @@ button {
   *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
-  }
-
-  .pixel-decor {
-    animation: none;
   }
 
   .playback-wave--active .playback-wave-bar {

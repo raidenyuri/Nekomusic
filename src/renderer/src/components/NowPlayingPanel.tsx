@@ -4,7 +4,6 @@ import type { ListeningStatistic } from '../statistics/statistics'
 import { REPEAT_LABELS, type RepeatMode } from '../settings/settings'
 import StatisticsPanel from './StatisticsPanel'
 import PlaybackWave from './PlaybackWave'
-import { CoverPixelDecor } from './PixelDecor'
 
 function SkipBackIcon(): JSX.Element {
   return (
@@ -203,7 +202,6 @@ export default function NowPlayingPanel({
       </h2>
 
       <div className="cover-placeholder" aria-hidden="true">
-        <CoverPixelDecor />
         <MusicNoteIcon />
         {hasTrack ? <PlaybackWave active={isPlaying} /> : null}
       </div>

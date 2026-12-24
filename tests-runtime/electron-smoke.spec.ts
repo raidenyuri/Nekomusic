@@ -191,77 +191,62 @@ async function assertAccessibleRangeLabels(page: Page): Promise<void> {
   }
 }
 
-async function assertPixelDecorations(page: Page): Promise<void> {
-  await expect(page.locator('.cover-placeholder > .pixel-decor')).toHaveCount(2)
-  await expect(page.locator('.queue-empty > .pixel-decor')).toHaveCount(3)
+async function assertNoPixelDecorations(page: Page): Promise<void> {
+  await expect(page.locator('.pixel-decor')).toHaveCount(0)
 
+  const icon = page.locator('.queue-empty-icon')
+  await expect(icon).toBeVisible()
+  const box = await icon.boundingBox()
+  expect(box?.width).toBe(64)
+  expect(box?.height).toBe(64)
+}
+
+async function assertFluidLayout(page: Page, expectedWidth: number): Promise<void> {
   const metrics = await page.evaluate(() => {
-    const read = (element: Element) => {
-      const rect = element.getBoundingClientRect()
-      const style = getComputedStyle(element)
-      return {
-        className: element.getAttribute('class') ?? '',
-        width: rect.width,
-        height: rect.height,
-        opacity: Number(style.opacity),
-        pointerEvents: style.pointerEvents,
-        animationName: style.animationName,
-        ariaHidden: element.getAttribute('aria-hidden')
+    const box = (selector: string) => {
+      const element = document.querySelector(selector)
+      if (!element) {
+        throw new Error(`${selector} bulunamadı`)
       }
+      const rect = element.getBoundingClientRect()
+      return { x: rect.x, width: rect.width, right: rect.right }
     }
-    const icon = document.querySelector('.queue-empty-icon')
+    const content = document.querySelector('.content')
+    const header = document.querySelector('.header-inner')
+    if (!content || !header) {
+      throw new Error('Yerleşim kapsayıcıları bulunamadı')
+    }
 
     return {
-      decorations: Array.from(document.querySelectorAll('.pixel-decor')).map(read),
-      iconWidth: icon ? icon.getBoundingClientRect().width : 0,
-      iconHeight: icon ? icon.getBoundingClientRect().height : 0
+      viewportWidth: window.innerWidth,
+      content: box('.content'),
+      header: box('.header-inner'),
+      nowPlaying: box('[aria-labelledby="now-playing-heading"]'),
+      queue: box('[aria-labelledby="queue-heading"]'),
+      brand: box('.header-brand'),
+      actions: box('.header-actions'),
+      contentMaxWidth: getComputedStyle(content).maxWidth,
+      headerMaxWidth: getComputedStyle(header).maxWidth,
+      pageGutter: getComputedStyle(document.documentElement).getPropertyValue('--page-gutter').trim()
     }
   })
 
-  const cover = metrics.decorations.filter((item) => item.className.includes('pixel-decor--cover-'))
-  const queue = metrics.decorations.filter((item) => item.className.includes('pixel-decor--queue-'))
-  expect(cover).toHaveLength(2)
-  expect(queue).toHaveLength(3)
-
-  for (const item of [...cover, ...queue]) {
-    expect(item.opacity).toBeGreaterThanOrEqual(0.08)
-    expect(item.opacity).toBeLessThanOrEqual(0.12)
-    expect(item.pointerEvents).toBe('none')
-    expect(item.animationName).toBe('none')
-    expect(item.ariaHidden).toBe('true')
-  }
-  for (const item of cover) {
-    expect(item.width).toBe(16)
-    expect(item.height).toBe(16)
+  const expectGap = (value: number, label: string): void => {
+    expect(Math.abs(value - 16), label).toBeLessThanOrEqual(1)
   }
 
-  const cat = queue.find((item) => item.className.includes('pixel-decor--queue-cat'))
-  if (!cat) {
-    throw new Error('Kuyruk pixel kedisi bulunamadı')
-  }
-  expect(cat.width).toBe(32)
-  expect(cat.height).toBe(32)
-  const stars = queue.filter((item) => item.className.includes('pixel-decor--queue-star-'))
-  expect(stars).toHaveLength(2)
-  for (const star of stars) {
-    expect(star.width).toBe(16)
-    expect(star.height).toBe(16)
-  }
-  expect(metrics.iconWidth).toBe(64)
-  expect(metrics.iconHeight).toBe(64)
-
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  try {
-    const reducedAnimations = await page.evaluate(() => {
-      return Array.from(document.querySelectorAll('.pixel-decor')).map((element) => getComputedStyle(element).animationName)
-    })
-    expect(reducedAnimations).toHaveLength(5)
-    for (const animationName of reducedAnimations) {
-      expect(animationName).toBe('none')
-    }
-  } finally {
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
-  }
+  expect(metrics.viewportWidth).toBe(expectedWidth)
+  expect(metrics.contentMaxWidth).toBe('none')
+  expect(metrics.headerMaxWidth).toBe('none')
+  expect(metrics.pageGutter).toBe('16px')
+  expect(metrics.content.x).toBe(0)
+  expect(metrics.content.width).toBe(expectedWidth)
+  expectGap(metrics.nowPlaying.x, 'Sol panel boşluğu')
+  expectGap(expectedWidth - metrics.queue.right, 'Sağ panel boşluğu')
+  expectGap(metrics.brand.x, 'Header sol boşluğu')
+  expectGap(expectedWidth - metrics.actions.right, 'Header sağ boşluğu')
+  expectGap(metrics.header.x, 'Header kapsayıcı sol boşluğu')
+  expect(metrics.header.width).toBeCloseTo(expectedWidth - 32, 0)
 }
 
 async function captureViewportScreenshot(page: Page, fileName: string, expectedCss: ContentSize): Promise<void> {
@@ -335,8 +320,20 @@ test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async 
     expect((wideLayout.queue?.x ?? 0)).toBeGreaterThan((wideLayout.nowPlaying?.x ?? 0) + (wideLayout.nowPlaying?.width ?? 0) / 2)
     await assertNoHorizontalOverflow(page)
     await assertAccessibleRangeLabels(page)
-    await assertPixelDecorations(page)
+    await assertNoPixelDecorations(page)
     await captureViewportScreenshot(page, '1280x720.png', { width: 1280, height: 720 })
+
+    // 1600x900 içerik viewport'u: akışkan genişlik ve ortak 16 px kenar boşluğu
+    await setContentSize(app, page, { width: 1600, height: 900 })
+    await expect
+      .poll(async () => (await readPanelLayout(page)).gridColumns)
+      .toBe(2)
+
+    await assertFluidLayout(page, 1600)
+    await assertNoHorizontalOverflow(page)
+    await assertAccessibleRangeLabels(page)
+    await assertNoPixelDecorations(page)
+    await captureViewportScreenshot(page, '1600x900.png', { width: 1600, height: 900 })
 
     // 1024x768 içerik viewport'u: tek sütun, paneller alt alta
     await setContentSize(app, page, { width: 1024, height: 768 })
@@ -351,7 +348,7 @@ test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async 
     expect((tallLayout.queue?.y ?? 0)).toBeGreaterThanOrEqual((tallLayout.nowPlaying?.y ?? 0) + (tallLayout.nowPlaying?.height ?? 0))
     await assertNoHorizontalOverflow(page)
     await assertAccessibleRangeLabels(page)
-    await assertPixelDecorations(page)
+    await assertNoPixelDecorations(page)
     await captureViewportScreenshot(page, '1024x768.png', { width: 1024, height: 768 })
 
     // Tek sütunda kuyruk paneli görünür alanın dışında kalabileceği için
