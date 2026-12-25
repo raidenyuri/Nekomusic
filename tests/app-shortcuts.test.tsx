@@ -165,9 +165,11 @@ describe('App klavye kısayolları', () => {
 
   it('yazı alanlarını, değiştirici tuşları ve düğmenin doğal Space davranışını korur', async () => {
     const { engine } = await renderWithTracks()
-    const search = screen.getByPlaceholderText('Şarkı adına göre ara…')
+    fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yeni liste' }))
+    const input = screen.getByLabelText('Çalma listesi adı')
 
-    expect(fireEvent.keyDown(search, { key: 'm' })).toBe(true)
+    expect(fireEvent.keyDown(input, { key: 'm' })).toBe(true)
     expect(engine.state.muted).toBe(false)
     expect(fireEvent.keyDown(window, { key: 'm', ctrlKey: true })).toBe(true)
     expect(engine.state.muted).toBe(false)

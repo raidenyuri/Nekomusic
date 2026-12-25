@@ -4,40 +4,11 @@ import Header from '@renderer/components/Header'
 import NowPlayingPanel from '@renderer/components/NowPlayingPanel'
 import QueuePanel from '@renderer/components/QueuePanel'
 import type { QueueItem } from '@renderer/queue/queue'
+import { createQueuePanelProps } from './helpers/queue-panel-props'
 
 afterEach(cleanup)
 
 const noop = (): void => {}
-
-const emptyQueuePanelProps = {
-  items: [] as QueueItem[],
-  totalItems: 0,
-  currentId: null,
-  query: '',
-  sort: 'added' as const,
-  favoriteIds: new Set<string>(),
-  favoritesOnly: false,
-  favoriteCount: 0,
-  playlists: [],
-  selectedPlaylist: null,
-  playlistTrackIds: new Set<string>(),
-  playlistFilterActive: false,
-  onToggleFavorite: noop,
-  onFavoritesOnlyChange: noop,
-  onSelectPlaylist: noop,
-  onCreatePlaylist: () => true,
-  onRenamePlaylist: () => true,
-  onDeletePlaylist: noop,
-  onPlaylistFilterChange: noop,
-  onTogglePlaylistTrack: noop,
-  onQueryChange: noop,
-  onSortChange: noop,
-  onSelectItem: noop,
-  onRemoveItem: noop,
-  onDragOver: noop,
-  onDragLeave: noop,
-  onDrop: noop
-}
 
 describe('Header', () => {
   it('marka adını gösterir', () => {
@@ -182,74 +153,77 @@ describe('NowPlayingPanel', () => {
 })
 
 
-describe('QueuePanel', () => {  it('boş kuyrukta dürüst mesaj ve öneri gösterir', () => {
-    const { container } = render(<QueuePanel {...emptyQueuePanelProps} />)
-    expect(container.querySelectorAll('.pixel-decor')).toHaveLength(0)
-    expect(screen.getByText(/MP3 dosyalarını veya bir klasörü/)).toBeDefined()
+describe('QueuePanel', () => {
+  it('ilk boş durumda Çalma Akışı ve dürüst ekleme önerisini gösterir', () => {
+    render(<QueuePanel {...createQueuePanelProps()} />)
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Çalma Akışı' })).toBeDefined()
     expect(screen.getByText('Müziklerini buraya bırak')).toBeDefined()
-    expect(screen.queryByText('Aramaya uygun şarkı yok.')).toBeNull()
+    expect(screen.getByText(/MP3 dosyalarını veya bir klasörü/)).toBeDefined()
+    expect(screen.getByText('0 şarkı')).toBeDefined()
   })
 
-  it('arama sonucu yoksa ayrı mesaj gösterir', () => {
-    render(
-      <QueuePanel
-        {...emptyQueuePanelProps}
-        items={[]}
-        totalItems={2}
-        currentId="a"
-        query="ceylan"
-      />
-    )
-    expect(screen.getByText('Aramaya uygun şarkı yok.')).toBeDefined()
+  it('ortak kitaplık dolu ama aktif kuyruk boşsa silinmediğini açıklar', () => {
+    const libraryItem: QueueItem = { id: 'a', libraryId: 'a'.repeat(64), title: 'Ahmet', addedAt: 1, inQueue: false }
+    render(<QueuePanel {...createQueuePanelProps({ libraryItems: [libraryItem] })} />)
+
+    expect(screen.getByText('Aktif kuyruk boş')).toBeDefined()
+    expect(screen.getByText(/Kitaplıktaki şarkıların silinmedi/)).toBeDefined()
     expect(screen.queryByText('Müziklerini buraya bırak')).toBeNull()
   })
 
-  it('liste itemleri, current vurgusu ve çıkarma erişilebilir adları', () => {
+  it('aktif sıra, previous/current/upcoming etiketleri ve satır callbacklerini gösterir', () => {
     const items: QueueItem[] = [
-      { id: 'a', title: 'Ahmet Şarkısı', addedAt: 1 },
-      { id: 'b', title: 'Burak Şarkısı', addedAt: 2 }
+      { id: 'a', libraryId: 'a'.repeat(64), title: 'Ahmet Şarkısı', addedAt: 1 },
+      { id: 'b', libraryId: 'b'.repeat(64), title: 'Burak Şarkısı', addedAt: 2 },
+      { id: 'c', libraryId: 'c'.repeat(64), title: 'Ceylan Şarkısı', addedAt: 3 }
     ]
     const onSelectItem = vi.fn()
     const onRemoveItem = vi.fn()
+    const onMoveItem = vi.fn()
     render(
       <QueuePanel
-        {...emptyQueuePanelProps}
-        items={items}
-        totalItems={2}
-        currentId="b"
-        onSelectItem={onSelectItem}
-        onRemoveItem={onRemoveItem}
+        {...createQueuePanelProps({ items, libraryItems: items, currentId: 'b', onSelectItem, onRemoveItem, onMoveItem })}
       />
     )
 
-    expect(screen.getByText('Ahmet Şarkısı')).toBeDefined()
-    const current = screen.getByText('Burak Şarkısı')
-    expect(current.getAttribute('aria-current')).toBe('true')
-
-    fireEvent.click(screen.getByRole('button', { name: 'Burak Şarkısı parçasını çıkar' }))
-    expect(onRemoveItem).toHaveBeenCalledWith('b')
+    expect(screen.getByText('Önceki')).toBeDefined()
+    expect(screen.getByText('Şimdi')).toBeDefined()
+    expect(screen.getByText('Sıradaki')).toBeDefined()
+    expect(screen.getByText('Burak Şarkısı').getAttribute('aria-current')).toBe('true')
 
     fireEvent.click(screen.getByText('Ahmet Şarkısı'))
     expect(onSelectItem).toHaveBeenCalledWith('a')
+    fireEvent.click(screen.getByRole('button', { name: 'Burak Şarkısı parçasını kuyruktan çıkar' }))
+    expect(onRemoveItem).toHaveBeenCalledWith('b')
+    fireEvent.click(screen.getByRole('button', { name: 'Ceylan Şarkısı parçasını yukarı taşı' }))
+    expect(onMoveItem).toHaveBeenCalledWith('c', -1)
   })
 
-  it('arama ve sıralama kontrolleri değişiklikleri bildirir', () => {
-    const onQueryChange = vi.fn()
-    const onSortChange = vi.fn()
-    render(<QueuePanel {...emptyQueuePanelProps} onQueryChange={onQueryChange} onSortChange={onSortChange} />)
+  it('eski arama, sıralama, favori filtresi ve satır koleksiyon kontrollerini render etmez', () => {
+    const item: QueueItem = { id: 'a', libraryId: 'a'.repeat(64), title: 'Ahmet', addedAt: 1 }
+    render(<QueuePanel {...createQueuePanelProps({ items: [item], libraryItems: [item], currentId: 'a' })} />)
 
-    fireEvent.change(screen.getByLabelText('Kuyrukta ara'), { target: { value: 'ah' } })
-    expect(onQueryChange).toHaveBeenCalledWith('ah')
-
-    fireEvent.change(screen.getByLabelText('Sıralama'), { target: { value: 'title-asc' } })
-    expect(onSortChange).toHaveBeenCalledWith('title-asc')
+    expect(screen.queryByPlaceholderText('Şarkı adına göre ara…')).toBeNull()
+    expect(screen.queryByLabelText('Kuyrukta ara')).toBeNull()
+    expect(screen.queryByLabelText('Sıralama')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Favorileri göster' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Tüm kuyruğu göster' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /favorilere ekle|listesine ekle/ })).toBeNull()
   })
 
-  it('özet hata mesajı görünür', () => {
+  it('sürükle bırak ipucunu Kuyruk ve Listeler sekmelerinin ikisinde de gösterir', () => {
+    render(<QueuePanel {...createQueuePanelProps({ dragActive: true })} />)
+
+    expect(screen.getByRole('status').textContent).toContain('ortak kitaplığa ve kuyruğa ekle')
+    fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
+    expect(screen.getByRole('status').textContent).toContain('ortak kitaplığa ve kuyruğa ekle')
+  })
+
+  it('özet hata mesajını alert içinde görünür', () => {
     render(
       <QueuePanel
-        {...emptyQueuePanelProps}
-        summaryError="Şu dosyalar eklenmedi (yalnızca MP3 desteklenir): c.txt"
+        {...createQueuePanelProps({ summaryError: 'Şu dosyalar eklenmedi (yalnızca MP3 desteklenir): c.txt' })}
       />
     )
     expect(screen.getByRole('alert').textContent).toContain('c.txt')
