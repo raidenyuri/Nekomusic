@@ -1,7 +1,8 @@
 /**
- * Kuyruk girdilerine ait object URL registry. Her URL bir kuyruk girdisine
- * aittir ve en fazla bir kez revoke edilir. Bir track hâlâ kuyruktaysa
- * URL'si revoke edilmez; yalnızca girdi kuyruktan çıktığında serbest kalır.
+ * Ortak kitaplık kayıtlarına ait object URL registry. Her URL bir kitaplık
+ * kaydına aittir ve en fazla bir kez revoke edilir. Kaydın aktif kuyruktan çıkarılması
+ * URL'yi revoke etmez; kitaplıkta kalan şarkı Listeler üzerinden yeniden
+ * çalınabilir. App unmount'ta bütün URL'leri topluca serbest bırakır.
  */
 export class ObjectUrlRegistry {
   private readonly urls = new Map<string, { url: string; revoked: boolean }>()
