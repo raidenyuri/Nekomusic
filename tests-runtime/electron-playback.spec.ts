@@ -91,7 +91,7 @@ async function assertNoHorizontalOverflow(page: Page): Promise<void> {
     ['body', overflow.body],
     ['.content', overflow.content],
     ['Şimdi Çalınan paneli', overflow.nowPlaying],
-    ['Çalma Kuyruğu paneli', overflow.queue]
+    ['Çalma Akışı paneli', overflow.queue]
   ]
   for (const [name, metrics] of targets) {
     if (!metrics) {
