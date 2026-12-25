@@ -1218,27 +1218,14 @@ button {
   min-width: 0;
 }
 
-.favorites-filter {
+.queue-filter-clear {
   height: 32px;
   padding: 0 9px;
-  font-size: 0.72rem;
-}
-
-.favorites-filter--active {
   border-color: color-mix(in srgb, var(--accent) 38%, transparent);
   background: var(--accent-soft);
   color: var(--accent);
-}
-
-.favorites-count {
-  min-width: 20px;
-  padding: 1px 5px;
-  border-radius: 999px;
-  background: var(--surface-raised);
-  color: var(--text-secondary);
-  font-size: 0.68rem;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
+  font-size: 0.72rem;
+  white-space: nowrap;
 }
 
 .queue-controls {
@@ -2123,7 +2110,7 @@ button {
 
   .queue-heading-actions {
     width: 100%;
-    justify-content: space-between;
+    justify-content: flex-end;
   }
 }
 

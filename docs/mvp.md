@@ -122,6 +122,14 @@ Favoriler kartı favori filtresini Kuyruk’ta açar. Çalma listesi kartı seç
 
 Kabul kriterleri: `tests/playlists-panel.test.tsx` kart içeriklerini ve sayılarını, iki kartın callback ve odak davranışını, ok tuşlarıyla sekme gezinmesini ve başarısız oluşturma form korumasını kapsar. `tests-runtime/electron-library-cards.spec.ts` gerçek Electron’da boş durumu, liste oluşturmayı, 44 px ikon geometrisini, kartla filtre açmayı, Favoriler kartını, reload kalıcılığını, renderer hatası olmamasını ve 1280×720/1024×768 ekran görüntüleriyle yatay taşma kontrollerini doğrular. Mevcut kuyruk, favori ve çalma listesi birim ve runtime testleri korunur.
 
+## Favoriler Yalnızca Listeler Kartında
+
+v0.2.5 ile Kuyruk başlığındaki kalıcı Favoriler düğmesi, favori sayacı ve ilgili CSS kaldırılır. Normal Kuyruk başlığında yalnızca şarkı sayısı kalır; Favoriler kartı ve favori sayısı Listeler görünümünde korunur. Satırlardaki ve Şimdi Çalınan panelindeki kalp düğmeleri, favori deposu ve içerik kimliği davranışı değişmez.
+
+Favoriler kartı favori filtresini Kuyruk’ta açmaya devam eder. Filtre etkinken Kuyruk başlığında yalnızca **Tüm kuyruğu göster** düğmesi görünür ve filtreyi kapatır; filtre kapalıyken bu düğme de bulunmaz. Böylece kalıcı Favoriler kontrolü Kuyruk’tan kaldırılırken filtreden çıkış erişilebilir kalır. Oynatma motoru, kuyruk depolama şeması ve updater altyapısı değişmez.
+
+Kabul kriterleri: `tests/favorites-panel.test.tsx` ve `tests/playlists-panel.test.tsx` normal başlıkta Favoriler veya filtre kapatma düğmesi bulunmadığını, kartla filtre açmayı ve aktif filtreyi kapatmayı doğrular. `tests/app-stage4.test.tsx` gerçek App durumunda kart → filtre → tüm kuyruk akışını kapsar. `tests-runtime/electron-library-cards.spec.ts` ve `tests-runtime/electron-favorites.spec.ts` gerçek Electron’da eski başlık düğmesinin ve sayacının bulunmadığını, Listeler kartındaki sayıları, filtreden çıkmayı ve reload sonrası favori kalıcılığını doğrular. Yardım içeriği yeni akışı açıklar.
+
 ## Geliştirme Süreci Kuralı
 
 Her stage kendi içinde tek odaklı, ayrı bir PR ile ilerler. Bir stage'in kapsamı dışındaki özellikler o PR'a eklenmez. Her özellik için test ve kabul kriteri tanımlanır; CI'daki hiçbir adım bypass edilmez.

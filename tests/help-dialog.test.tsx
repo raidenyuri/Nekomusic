@@ -21,6 +21,7 @@ describe('HelpDialog', () => {
     expect(within(dialog).getByText(/karışık çalma ve tekrar modu geri yüklenir/)).toBeDefined()
     expect(within(dialog).getByText(/Rahat\/Kompakt yoğunluğu/)).toBeDefined()
     expect(within(dialog).getByText(/\+ Yeni liste/)).toBeDefined()
+    expect(within(dialog).getByText(/Kuyruk başlığında kalıcı Favoriler düğmesi yoktur/)).toBeDefined()
     expect(within(dialog).getByText(/İkonlu liste kartı/)).toBeDefined()
     expect(within(dialog).getByText(/Yardım veya Ayarlar açıkken/)).toBeDefined()
     expect(within(dialog).getByText(/yoğunluk, yerleşim, hareket/)).toBeDefined()
