@@ -202,20 +202,19 @@ export default function QueuePanel({
           Çalma Kuyruğu
         </h2>
         <div className="queue-heading-actions">
-          <button
-            type="button"
-            className={favoritesOnly ? 'icon-button favorites-filter favorites-filter--active' : 'icon-button favorites-filter'}
-            aria-pressed={favoritesOnly}
-            aria-label={favoritesOnly ? 'Tüm kuyruğu göster' : 'Favorileri göster'}
-            title={favoritesOnly ? 'Tüm kuyruğu göster' : 'Yalnızca kuyruktaki favorileri göster'}
-            onClick={() => {
-              onFavoritesOnlyChange(!favoritesOnly)
-            }}
-          >
-            <HeartIcon filled={favoritesOnly} />
-            <span aria-hidden="true">Favoriler</span>
-            <span className="favorites-count" aria-hidden="true">{favoriteCount}</span>
-          </button>
+          {favoritesOnly ? (
+            <button
+              type="button"
+              className="icon-button queue-filter-clear"
+              aria-label="Tüm kuyruğu göster"
+              title="Favori filtresini kapat"
+              onClick={() => {
+                onFavoritesOnlyChange(false)
+              }}
+            >
+              Tüm kuyruğu göster
+            </button>
+          ) : null}
           <span className="queue-count">{totalItems} şarkı</span>
         </div>
       </div>

@@ -761,7 +761,9 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     expect(screen.getByRole('button', { name: 'Favorilerden çıkar' })).toBeDefined()
     expect(JSON.parse(window.localStorage.getItem('nekomusic.favorites.v1') ?? '[]')).toHaveLength(1)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Favorileri göster' }))
+    expect(screen.queryByRole('button', { name: 'Favorileri göster' })).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Favoriler, 1 şarkı' }))
     expect(queueItem('ahmet')).toBeDefined()
     expect(within(queueList()).queryByText('burak')).toBeNull()
     expect(queueItem('ahmet').getAttribute('aria-current')).toBe('true')

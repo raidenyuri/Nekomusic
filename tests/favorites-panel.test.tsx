@@ -71,13 +71,18 @@ describe('Favoriler bileşenleri', () => {
     expect(onToggleFavorite).toHaveBeenCalledTimes(2)
   })
 
-  it('favori filtresi iki yönlü değişiklik bildirir', () => {
+  it('Kuyruk başlığında kalıcı favori düğmesi olmaz; filtre karttan açılır ve aktifken kapatılır', () => {
     const onFavoritesOnlyChange = vi.fn()
     const { rerender } = render(
       <QueuePanel {...baseQueueProps} onFavoritesOnlyChange={onFavoritesOnlyChange} />
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Favorileri göster' }))
+    expect(screen.queryByRole('button', { name: 'Favorileri göster' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Tüm kuyruğu göster' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Favoriler, 0 şarkı' }))
     expect(onFavoritesOnlyChange).toHaveBeenCalledWith(true)
+    expect(screen.getByRole('tab', { name: 'Kuyruk' }).getAttribute('aria-selected')).toBe('true')
 
     rerender(
       <QueuePanel
@@ -88,6 +93,7 @@ describe('Favoriler bileşenleri', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Tüm kuyruğu göster' }))
     expect(onFavoritesOnlyChange).toHaveBeenCalledWith(false)
+    expect(screen.queryByRole('button', { name: 'Favorileri göster' })).toBeNull()
   })
 
   it('kuyrukta görünür favori yoksa dosyaların neden eklenmesi gerektiğini açıklar', () => {

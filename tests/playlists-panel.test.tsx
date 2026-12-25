@@ -163,6 +163,8 @@ describe('Listeler kart görünümü', () => {
   it('Favoriler ve çalma listelerini ikonlu kartlar ve şarkı sayılarıyla gösterir', () => {
     render(<QueuePanel {...queueProps} favoriteCount={3} />)
 
+    expect(screen.queryByRole('button', { name: 'Favorileri göster' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Tüm kuyruğu göster' })).toBeNull()
     fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
 
     expect(screen.getByRole('tab', { name: 'Listeler' }).getAttribute('aria-selected')).toBe('true')

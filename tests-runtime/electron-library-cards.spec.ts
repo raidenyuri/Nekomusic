@@ -50,6 +50,8 @@ test('Favoriler ve çalma listesi kartları gerçek Electron’da çalışır', 
 
     const listsTab = page.getByRole('tab', { name: 'Listeler', exact: true })
     const queueTab = page.getByRole('tab', { name: 'Kuyruk', exact: true })
+    await expect(page.locator('.queue-heading-actions').getByRole('button', { name: 'Favorileri göster', exact: true })).toHaveCount(0)
+    await expect(page.locator('.favorites-count')).toHaveCount(0)
     await listsTab.click()
     await expect(listsTab).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByRole('button', { name: 'Favoriler, 0 şarkı', exact: true })).toBeVisible()
@@ -93,6 +95,10 @@ test('Favoriler ve çalma listesi kartları gerçek Electron’da çalışır', 
     await expect(queueTab).toHaveAttribute('aria-selected', 'true')
     await expect(queueTab).toBeFocused()
     await expect(page.getByText('Henüz favori şarkı yok', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Tüm kuyruğu göster', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Tüm kuyruğu göster', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Tüm kuyruğu göster', exact: true })).toHaveCount(0)
+    await expect(page.getByText('Müziklerini buraya bırak', { exact: true })).toBeVisible()
 
     expect(pageErrors).toEqual([])
     expect(consoleErrors).toEqual([])
