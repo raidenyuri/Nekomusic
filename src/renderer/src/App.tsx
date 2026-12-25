@@ -17,19 +17,22 @@ import { parseQueueStateDto } from '../../shared/queue-persistence'
 import { usePlaybackEngine } from './playback/usePlaybackEngine'
 import {
   addItem,
+  addItemsToQueue,
   canGoNext,
   canGoPrevious,
   createQueueItemId,
   createQueueState,
-  filterItems,
+  ensureItemInQueue,
+  getQueueItems,
+  moveItemBy,
   nextTrack,
   previousTrack,
-  removeItem,
+  removeFromQueue,
+  replaceQueueItems,
   selectItem,
   sortItems,
   type QueueItem,
-  type QueueState,
-  type SortMode
+  type QueueState
 } from './queue/queue'
 import { ObjectUrlRegistry } from './queue/object-urls'
 import { captureDataTransfer, collectDroppedFiles, readDroppedFile, titleFromFileName, type CapturedDropData } from './queue/drop-utils'
@@ -72,6 +75,7 @@ import NowPlayingPanel from './components/NowPlayingPanel'
 import QueuePanel from './components/QueuePanel'
 import HelpDialog from './components/HelpDialog'
 import SettingsDialog from './components/SettingsDialog'
+import type { CollectionKind } from './components/CollectionDetail'
 
 export interface AppProps {
   /**
@@ -79,6 +83,30 @@ export interface AppProps {
    * hook kendi (owned) engine'ini oluşturur.
    */
   engine?: PlaybackEngine
+}
+
+function findLibraryItem(items: readonly QueueItem[], libraryId: string): QueueItem | undefined {
+  return items.find((item) => item.inQueue !== false && getTrackLibraryId(item) === libraryId)
+    ?? items.find((item) => getTrackLibraryId(item) === libraryId)
+}
+
+function resolveLibraryItems(items: readonly QueueItem[], libraryIds: readonly string[]): { items: QueueItem[]; missing: number } {
+  const resolved: QueueItem[] = []
+  const seen = new Set<string>()
+  let missing = 0
+  for (const libraryId of libraryIds) {
+    if (seen.has(libraryId)) {
+      continue
+    }
+    seen.add(libraryId)
+    const item = findLibraryItem(items, libraryId)
+    if (item) {
+      resolved.push(item)
+    } else {
+      missing += 1
+    }
+  }
+  return { items: resolved, missing }
 }
 
 export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Element {
@@ -103,7 +131,6 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const [shuffle, setShuffle] = useState(initialSettings.settings.shuffle)
   const [repeat, setRepeat] = useState<RepeatMode>(initialSettings.settings.repeat)
   const [settingsSaveError, setSettingsSaveError] = useState<string | null>(null)
-  const [searchQuery, setSearchQuery] = useState('')
   const [summaryError, setSummaryError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
@@ -112,13 +139,12 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const [initialFavorites] = useState(() => readFavorites())
   const [favorites, setFavorites] = useState<FavoriteTrack[]>(initialFavorites.favorites)
   const [favoritesSaveError, setFavoritesSaveError] = useState<string | null>(null)
-  const [favoritesOnly, setFavoritesOnly] = useState(false)
   const [initialPlaylists] = useState(() => readPlaylists())
   const [playlists, setPlaylists] = useState<Playlist[]>(initialPlaylists.playlists)
   const [playlistsSaveError, setPlaylistsSaveError] = useState<string | null>(null)
   const [playlistActionError, setPlaylistActionError] = useState<string | null>(null)
+  const [openCollection, setOpenCollection] = useState<CollectionKind | null>(null)
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null)
-  const [playlistFilterActive, setPlaylistFilterActive] = useState(false)
   const [statisticsStore] = useState(() => createStatisticsStore(readStatistics()))
   const statisticsSnapshot = useSyncExternalStore(
     statisticsStore.subscribe,
@@ -243,7 +269,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const setQueue = useCallback((next: QueueState): void => {
     queueRef.current = next
     if (shuffleRef.current) {
-      shuffleOrder.sync(next.items, next.currentId)
+      shuffleOrder.sync(getQueueItems(next), next.currentId)
     }
     setQueueState(next)
     void persistQueue(next)
@@ -391,23 +417,27 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
         }
         setQueueRestoreError(warnings.join(' ') || null)
 
-        const currentId = parsed.currentId && items.some((item) => item.id === parsed.currentId)
+        const activeItems = items.filter((item) => item.inQueue !== false)
+        const currentId = parsed.currentId && activeItems.some((item) => item.id === parsed.currentId)
           ? parsed.currentId
-          : items[0]?.id ?? null
-        const next: QueueState = {
+          : activeItems[0]?.id ?? null
+        const restored: QueueState = {
           items,
           currentId,
-          sort: parsed.sort,
+          sort: 'added',
           nextAddedAt: parsed.nextAddedAt
         }
+        // Eski title sort kayıtları manuel added sırasına normalize edilir.
+        // Zaten added olan kayıtlarda dizi sırası kullanıcı taşımasını temsil eder.
+        const next = parsed.sort === 'added' ? restored : sortItems(restored, 'added')
         queueRef.current = next
         if (shuffleRef.current) {
-          shuffleOrder.sync(next.items, next.currentId)
+          shuffleOrder.sync(getQueueItems(next), next.currentId)
         }
         setQueueState(next)
         // Sağlıklı restore gereksiz yazma yapmaz. Yalnızca atlanan kayıtları
         // ve eksik libraryId alanlarını depoda da temizle.
-        const needsCleanup = skipped || parsed.items.some((item) => !item.libraryId)
+        const needsCleanup = skipped || parsed.sort !== 'added' || parsed.items.some((item) => !item.libraryId)
         if (needsCleanup) {
           await persistQueue(next)
         }
@@ -614,14 +644,14 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const canStepNext = useCallback((state: QueueState): boolean => {
     const repeatMode = effectiveManualRepeat()
     return shuffleRef.current
-      ? shuffleOrder.canNext(state.items, state.currentId, repeatMode)
+      ? shuffleOrder.canNext(getQueueItems(state), state.currentId, repeatMode)
       : canGoNext(state, repeatMode)
   }, [effectiveManualRepeat, shuffleOrder])
 
   const canStepPrevious = useCallback((state: QueueState): boolean => {
     const repeatMode = effectiveManualRepeat()
     return shuffleRef.current
-      ? shuffleOrder.canPrevious(state.items, state.currentId, repeatMode)
+      ? shuffleOrder.canPrevious(getQueueItems(state), state.currentId, repeatMode)
       : canGoPrevious(state, repeatMode)
   }, [effectiveManualRepeat, shuffleOrder])
 
@@ -629,7 +659,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     const state = queueRef.current
     const repeatMode = effectiveManualRepeat()
     if (shuffleRef.current) {
-      const nextItem = shuffleOrder.next(state.items, state.currentId, repeatMode)
+      const nextItem = shuffleOrder.next(getQueueItems(state), state.currentId, repeatMode)
       if (nextItem) {
         stepTo({ state: { ...state, currentId: nextItem.id }, nextItem })
       }
@@ -642,7 +672,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     const state = queueRef.current
     const repeatMode = effectiveManualRepeat()
     if (shuffleRef.current) {
-      const nextItem = shuffleOrder.previous(state.items, state.currentId, repeatMode)
+      const nextItem = shuffleOrder.previous(getQueueItems(state), state.currentId, repeatMode)
       if (nextItem) {
         stepTo({ state: { ...state, currentId: nextItem.id }, nextItem })
       }
@@ -668,21 +698,23 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     (id: string): void => {
       const isCurrent = queueRef.current.currentId === id
       const wasPlaying = engineState.status === 'playing'
-      const result = removeItem(queueRef.current, id)
+      const result = removeFromQueue(queueRef.current, id)
 
       if (isCurrent) {
-        // Önce engine eski src'den clear ile ayrılır, sonra URL revoke edilir.
         engineClear()
       }
-      registry.revoke(id)
 
       setQueue(result.state)
       if (result.newCurrent) {
         loadQueueItem(result.newCurrent, isCurrent ? wasPlaying : false)
       }
     },
-    [engineClear, engineState.status, loadQueueItem, registry, setQueue]
+    [engineClear, engineState.status, loadQueueItem, setQueue]
   )
+
+  const handleMoveItem = useCallback((id: string, offset: number): void => {
+    setQueue(moveItemBy(queueRef.current, id, offset))
+  }, [setQueue])
 
   // Ended yalnızca gerçek medya olayından gelir. Repeat one aynı kaydı baştan
   // ve autoplay ile yükler; diğer modlar seçilen oynatma sırasını izler.
@@ -699,7 +731,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     }
 
     if (shuffleRef.current) {
-      const nextItem = shuffleOrder.next(state.items, state.currentId, repeatMode)
+      const nextItem = shuffleOrder.next(getQueueItems(state), state.currentId, repeatMode)
       if (nextItem) {
         setQueue({ ...state, currentId: nextItem.id })
         loadQueueItem(nextItem, true)
@@ -732,16 +764,23 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     () => playlists.find((playlist) => playlist.id === selectedPlaylistId) ?? null,
     [playlists, selectedPlaylistId]
   )
-  const playlistTrackIds = useMemo(
-    () => new Set(selectedPlaylist?.tracks.map((track) => track.libraryId) ?? []),
-    [selectedPlaylist]
-  )
-  const handleSelectPlaylist = useCallback((id: string | null, activateFilter = false): void => {
+  const handleOpenPlaylist = useCallback((id: string | null): void => {
     setSelectedPlaylistId(id)
-    setPlaylistFilterActive(activateFilter)
-    if (activateFilter) {
-      setFavoritesOnly(false)
-    }
+    setOpenCollection(id ? 'playlist' : null)
+    setPlaylistActionError(null)
+  }, [])
+  const handleOpenLibrary = useCallback((): void => {
+    setSelectedPlaylistId(null)
+    setOpenCollection('library')
+    setPlaylistActionError(null)
+  }, [])
+  const handleOpenFavorites = useCallback((): void => {
+    setSelectedPlaylistId(null)
+    setOpenCollection('favorites')
+    setPlaylistActionError(null)
+  }, [])
+  const handleCloseCollection = useCallback((): void => {
+    setOpenCollection(null)
     setPlaylistActionError(null)
   }, [])
   const handleCreatePlaylist = useCallback((name: string): boolean => {
@@ -755,7 +794,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     const succeeded = applyPlaylistMutation((current) => addPlaylist(current, id, name))
     if (succeeded) {
       setSelectedPlaylistId(id)
-      setPlaylistFilterActive(false)
+      setOpenCollection('playlist')
     }
     return succeeded
   }, [applyPlaylistMutation])
@@ -775,50 +814,99 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     const succeeded = applyPlaylistMutation((current) => deletePlaylist(current, playlistId))
     if (succeeded) {
       setSelectedPlaylistId(null)
-      setPlaylistFilterActive(false)
+      setOpenCollection(null)
     }
   }, [applyPlaylistMutation, selectedPlaylistId])
-  const handlePlaylistFilterChange = useCallback((active: boolean): void => {
-    if (active && !selectedPlaylistId) {
-      return
-    }
-    if (active) {
-      setFavoritesOnly(false)
-    }
-    setPlaylistFilterActive(active)
-  }, [selectedPlaylistId])
-  const handleFavoritesOnlyChange = useCallback((only: boolean): void => {
-    setFavoritesOnly(only)
-    if (only) {
-      setPlaylistFilterActive(false)
-    }
-  }, [])
-  const handleTogglePlaylistTrack = useCallback((id: string): void => {
-    const item = queueRef.current.items.find((candidate) => candidate.id === id)
+
+  const handleTogglePlaylistTrack = useCallback((libraryId: string): void => {
     const playlistId = selectedPlaylistId
-    if (!item || !playlistId) {
+    if (!playlistId) {
       setPlaylistActionError('Şarkı eklemek için önce çalma listesi seç.')
       return
     }
-    applyPlaylistMutation((current) => togglePlaylistTrack(current, playlistId, item))
+    const item = findLibraryItem(queueRef.current.items, libraryId)
+    const savedTrack = playlistsRef.current
+      .find((playlist) => playlist.id === playlistId)
+      ?.tracks.find((track) => track.libraryId === libraryId)
+    const title = item?.title ?? savedTrack?.title
+    if (!title) {
+      setPlaylistActionError('Şarkı ortak kitaplıkta bulunamadı.')
+      return
+    }
+    applyPlaylistMutation((current) => togglePlaylistTrack(current, playlistId, { title, libraryId }))
   }, [applyPlaylistMutation, selectedPlaylistId])
 
-  const favoriteIds = useMemo(
-    () => new Set(favorites.map((favorite) => favorite.libraryId)),
-    [favorites]
-  )
-  const visibleItems = useMemo(() => {
-    const searched = filterItems(queue, searchQuery)
-    const favoriteVisible = favoritesOnly
-      ? searched.filter((item) => favoriteIds.has(getTrackLibraryId(item)))
-      : searched
-    if (playlistFilterActive && selectedPlaylist) {
-      return favoriteVisible.filter((item) => playlistTrackIds.has(getTrackLibraryId(item)))
+  const handleToggleFavorite = useCallback((libraryId: string): void => {
+    const item = findLibraryItem(queueRef.current.items, libraryId)
+    const savedFavorite = favoritesRef.current.find((favorite) => favorite.libraryId === libraryId)
+    const title = item?.title ?? savedFavorite?.title
+    if (!title) {
+      setPlaylistActionError('Şarkı ortak kitaplıkta bulunamadı.')
+      return
     }
-    return favoriteVisible
-  }, [favoriteIds, favoritesOnly, playlistFilterActive, playlistTrackIds, queue, searchQuery, selectedPlaylist])
+    updateFavorites({ id: item?.id ?? libraryId, title, libraryId })
+    setPlaylistActionError(null)
+  }, [updateFavorites])
+
+  const handlePlayTrack = useCallback((libraryId: string): void => {
+    const item = findLibraryItem(queueRef.current.items, libraryId)
+    if (!item) {
+      setPlaylistActionError('Bu şarkının ses dosyası ortak kitaplıkta bulunamadı. MP3 dosyasını yeniden ekle.')
+      return
+    }
+    const withItem = ensureItemInQueue(queueRef.current, item.id)
+    const next = selectItem(withItem, item.id)
+    const nextItem = next.items.find((candidate) => candidate.id === item.id)
+    setQueue(next)
+    setPlaylistActionError(null)
+    if (nextItem) {
+      loadQueueItem(nextItem, true)
+    }
+  }, [loadQueueItem, setQueue])
+
+  const handlePlayCollection = useCallback((libraryIds: readonly string[]): void => {
+    const resolved = resolveLibraryItems(queueRef.current.items, libraryIds)
+    if (resolved.items.length === 0) {
+      setPlaylistActionError('Koleksiyonda çalınabilecek ses dosyası bulunamadı.')
+      return
+    }
+    const next = replaceQueueItems(queueRef.current, resolved.items.map((item) => item.id))
+    const current = next.items.find((item) => item.id === next.currentId)
+    setQueue(next)
+    setPlaylistActionError(resolved.missing > 0
+      ? `${resolved.missing} şarkının ses dosyası kitaplıkta olmadığı için atlandı.`
+      : null)
+    if (current) {
+      loadQueueItem(current, true)
+    }
+  }, [loadQueueItem, setQueue])
+
+  const handleAddCollectionToQueue = useCallback((libraryIds: readonly string[]): void => {
+    const resolved = resolveLibraryItems(queueRef.current.items, libraryIds)
+    if (resolved.items.length === 0) {
+      setPlaylistActionError('Koleksiyonda kuyruğa eklenebilecek ses dosyası bulunamadı.')
+      return
+    }
+    let next = addItemsToQueue(queueRef.current, resolved.items.map((item) => item.id))
+    let prepared: QueueItem | null = null
+    if (next.currentId === null) {
+      prepared = getQueueItems(next)[0] ?? null
+      if (prepared) {
+        next = { ...next, currentId: prepared.id }
+      }
+    }
+    setQueue(next)
+    setPlaylistActionError(resolved.missing > 0
+      ? `${resolved.missing} şarkının ses dosyası kitaplıkta olmadığı için atlandı.`
+      : null)
+    if (prepared) {
+      loadQueueItem(prepared, false)
+    }
+  }, [loadQueueItem, setQueue])
+
+  const queueItems = useMemo(() => getQueueItems(queue), [queue])
   const currentTrack = useMemo(
-    () => queue.items.find((item) => item.id === queue.currentId) ?? null,
+    () => queue.items.find((item) => item.id === queue.currentId && item.inQueue !== false) ?? null,
     [queue]
   )
   const currentIsFavorite = currentTrack ? isFavorite(favorites, currentTrack) : false
@@ -826,28 +914,22 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   // Sıra; setQueue, restore ve shuffle toggle olaylarında önceden senkronlanır.
   const panelRepeat: RepeatMode = repeat === 'one' ? 'off' : repeat
   const panelCanGoPrevious = shuffle
-    ? shuffleOrder.peekCanPrevious(queue.items, queue.currentId, panelRepeat)
+    ? shuffleOrder.peekCanPrevious(queueItems, queue.currentId, panelRepeat)
     : canGoPrevious(queue, panelRepeat)
   const panelCanGoNext = shuffle
-    ? shuffleOrder.peekCanNext(queue.items, queue.currentId, panelRepeat)
+    ? shuffleOrder.peekCanNext(queueItems, queue.currentId, panelRepeat)
     : canGoNext(queue, panelRepeat)
   const handleToggleCurrentFavorite = useCallback((): void => {
     if (currentTrack) {
       updateFavorites(currentTrack)
     }
   }, [currentTrack, updateFavorites])
-  const handleToggleQueueFavorite = useCallback((id: string): void => {
-    const item = queueRef.current.items.find((candidate) => candidate.id === id)
-    if (item) {
-      updateFavorites(item)
-    }
-  }, [updateFavorites])
   const handleToggleShuffle = useCallback((): void => {
     const next = !shuffleRef.current
     shuffleRef.current = next
     shuffleOrder.reset()
     if (next) {
-      shuffleOrder.sync(queueRef.current.items, queueRef.current.currentId)
+      shuffleOrder.sync(getQueueItems(queueRef.current), queueRef.current.currentId)
     }
     setShuffle(next)
     const nextSettings = { ...settingsRef.current, shuffle: next }
@@ -1037,33 +1119,32 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
           statistics={statisticsSnapshot.records}
         />
         <QueuePanel
-          items={visibleItems}
-          totalItems={queue.items.length}
+          items={queueItems}
+          libraryItems={queue.items}
           currentId={queue.currentId}
-          query={searchQuery}
-          sort={queue.sort}
           busy={busy}
           dragActive={dragActive}
           summaryError={panelError}
-          favoriteIds={favoriteIds}
-          favoritesOnly={favoritesOnly}
-          favoriteCount={favorites.length}
+          shuffle={shuffle}
+          favorites={favorites}
           playlists={playlists}
           selectedPlaylist={selectedPlaylist}
-          playlistTrackIds={playlistTrackIds}
-          playlistFilterActive={playlistFilterActive}
-          onToggleFavorite={handleToggleQueueFavorite}
-          onFavoritesOnlyChange={handleFavoritesOnlyChange}
-          onSelectPlaylist={handleSelectPlaylist}
+          openCollection={openCollection}
+          onSelectItem={handleSelectItem}
+          onRemoveItem={handleRemoveItem}
+          onMoveItem={handleMoveItem}
+          onOpenLibrary={handleOpenLibrary}
+          onOpenFavorites={handleOpenFavorites}
+          onOpenPlaylist={handleOpenPlaylist}
+          onCloseCollection={handleCloseCollection}
           onCreatePlaylist={handleCreatePlaylist}
           onRenamePlaylist={handleRenamePlaylist}
           onDeletePlaylist={handleDeletePlaylist}
-          onPlaylistFilterChange={handlePlaylistFilterChange}
+          onPlayTrack={handlePlayTrack}
+          onPlayCollection={handlePlayCollection}
+          onAddCollectionToQueue={handleAddCollectionToQueue}
+          onToggleFavorite={handleToggleFavorite}
           onTogglePlaylistTrack={handleTogglePlaylistTrack}
-          onQueryChange={setSearchQuery}
-          onSortChange={(sort: SortMode) => setQueue(sortItems(queueRef.current, sort))}
-          onSelectItem={handleSelectItem}
-          onRemoveItem={handleRemoveItem}
           onDragOver={(event) => {
             event.preventDefault()
             setDragActive(true)
