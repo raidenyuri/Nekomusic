@@ -2,6 +2,7 @@ import { useState, type DragEvent, type JSX, type KeyboardEvent } from 'react'
 import type { FavoriteTrack } from '../favorites/favorites'
 import type { Playlist } from '../playlists/playlists'
 import type { QueueItem } from '../queue/queue'
+import type { QueueFeedbackContent } from '../queue/queue-feedback'
 import ListsPanel from './ListsPanel'
 import type { CollectionKind } from './CollectionDetail'
 
@@ -25,6 +26,10 @@ function MusicNoteIcon(): JSX.Element {
   )
 }
 
+export interface QueueFeedback extends QueueFeedbackContent {
+  id: number
+}
+
 export interface QueuePanelProps {
   items: readonly QueueItem[]
   libraryItems: readonly QueueItem[]
@@ -32,6 +37,7 @@ export interface QueuePanelProps {
   busy?: boolean
   dragActive?: boolean
   summaryError?: string | null
+  feedback?: QueueFeedback | null
   shuffle: boolean
   favorites: readonly FavoriteTrack[]
   playlists: readonly Playlist[]
@@ -64,6 +70,7 @@ export default function QueuePanel({
   busy = false,
   dragActive = false,
   summaryError = null,
+  feedback = null,
   shuffle,
   favorites,
   playlists,
@@ -155,6 +162,18 @@ export default function QueuePanel({
       {summaryError ? (
         <p className="queue-error" role="alert">
           {summaryError}
+        </p>
+      ) : null}
+
+      {feedback ? (
+        <p
+          key={feedback.id}
+          className={`queue-feedback queue-feedback--${feedback.kind}`}
+          role="status"
+          aria-atomic="true"
+        >
+          <span className="queue-feedback-dot" aria-hidden="true" />
+          {feedback.message}
         </p>
       ) : null}
 

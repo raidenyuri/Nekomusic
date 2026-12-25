@@ -212,6 +212,26 @@ describe('QueuePanel', () => {
     expect(screen.queryByRole('button', { name: /favorilere ekle|listesine ekle/ })).toBeNull()
   })
 
+  it('kuyruk geri bildirimini erişilebilir status ve dekoratif işaretle gösterir', () => {
+    render(
+      <QueuePanel
+        {...createQueuePanelProps({
+          feedback: {
+            id: 7,
+            kind: 'removed',
+            message: 'Şarkı kuyruktan çıkarıldı; ortak kitaplıkta kaldı.'
+          }
+        })}
+      />
+    )
+
+    const status = screen.getByRole('status')
+    expect(status.textContent).toContain('ortak kitaplıkta kaldı')
+    expect(status.getAttribute('aria-atomic')).toBe('true')
+    expect(status.classList.contains('queue-feedback--removed')).toBe(true)
+    expect(status.querySelector('.queue-feedback-dot')?.getAttribute('aria-hidden')).toBe('true')
+  })
+
   it('sürükle bırak ipucunu Kuyruk ve Listeler sekmelerinin ikisinde de gösterir', () => {
     render(<QueuePanel {...createQueuePanelProps({ dragActive: true })} />)
 

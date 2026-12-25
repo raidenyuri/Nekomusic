@@ -201,7 +201,11 @@ export default function NowPlayingPanel({
         Şimdi Çalınan
       </h2>
 
-      <div className="cover-placeholder" aria-hidden="true">
+      <div
+        className={isPlaying ? 'cover-placeholder cover-placeholder--playing' : 'cover-placeholder'}
+        data-playing={isPlaying ? 'true' : 'false'}
+        aria-hidden="true"
+      >
         <MusicNoteIcon />
         {hasTrack ? <PlaybackWave active={isPlaying} /> : null}
       </div>

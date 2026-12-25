@@ -35,6 +35,7 @@ import {
   type QueueState
 } from './queue/queue'
 import { ObjectUrlRegistry } from './queue/object-urls'
+import { describeQueueChange, type QueueFeedbackContent } from './queue/queue-feedback'
 import { captureDataTransfer, collectDroppedFiles, readDroppedFile, titleFromFileName, type CapturedDropData } from './queue/drop-utils'
 import { createTrackIdentity } from './library/track-identity'
 import {
@@ -72,7 +73,7 @@ import {
 } from './settings/settings'
 import Header from './components/Header'
 import NowPlayingPanel from './components/NowPlayingPanel'
-import QueuePanel from './components/QueuePanel'
+import QueuePanel, { type QueueFeedback } from './components/QueuePanel'
 import HelpDialog from './components/HelpDialog'
 import SettingsDialog from './components/SettingsDialog'
 import type { CollectionKind } from './components/CollectionDetail'
@@ -123,6 +124,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const [queue, setQueueState] = useState<QueueState>(() => createQueueState())
   const [queueRestoreError, setQueueRestoreError] = useState<string | null>(null)
   const [queueSaveError, setQueueSaveError] = useState<string | null>(null)
+  const [queueFeedback, setQueueFeedback] = useState<QueueFeedback | null>(null)
   const [initialSettings] = useState(() => readSettings())
   const [theme, setTheme] = useState<ThemeId>(initialSettings.settings.theme)
   const [density, setDensity] = useState(initialSettings.settings.density)
@@ -225,6 +227,8 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   // Kuyruk referansı her geçişte senkron güncellenir: async akışlar bir
   // render'ı beklemeden art arda çalışsa bile hep güncel kuyruğu okur.
   const queueRef = useRef(queue)
+  const queueFeedbackIdRef = useRef(0)
+  const queueFeedbackTimerRef = useRef<number | null>(null)
   const pendingQueueBytesRef = useRef<Map<string, Uint8Array>>(new Map())
   const persistenceChainRef = useRef<Promise<void>>(Promise.resolve())
 
@@ -266,14 +270,41 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     return tracked
   }, [])
 
+  const showQueueFeedback = useCallback((content: QueueFeedbackContent): void => {
+    if (queueFeedbackTimerRef.current !== null) {
+      window.clearTimeout(queueFeedbackTimerRef.current)
+    }
+    queueFeedbackIdRef.current += 1
+    const id = queueFeedbackIdRef.current
+    setQueueFeedback({ ...content, id })
+    queueFeedbackTimerRef.current = window.setTimeout(() => {
+      setQueueFeedback((current) => current?.id === id ? null : current)
+      if (queueFeedbackIdRef.current === id) {
+        queueFeedbackTimerRef.current = null
+      }
+    }, 3200)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (queueFeedbackTimerRef.current !== null) {
+        window.clearTimeout(queueFeedbackTimerRef.current)
+      }
+    }
+  }, [])
+
   const setQueue = useCallback((next: QueueState): void => {
+    const feedback = describeQueueChange(queueRef.current, next)
     queueRef.current = next
     if (shuffleRef.current) {
       shuffleOrder.sync(getQueueItems(next), next.currentId)
     }
+    if (feedback) {
+      showQueueFeedback(feedback)
+    }
     setQueueState(next)
     void persistQueue(next)
-  }, [persistQueue, shuffleOrder])
+  }, [persistQueue, showQueueFeedback, shuffleOrder])
 
   // İstatistikler engine'in gerçek durum örneklerinden üretilir. Kuyruk ID'si
   // yalnızca o anki içerik kimliğini bulmak için kullanılır, saklanmaz.
@@ -1125,6 +1156,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
           busy={busy}
           dragActive={dragActive}
           summaryError={panelError}
+          feedback={queueFeedback}
           shuffle={shuffle}
           favorites={favorites}
           playlists={playlists}
