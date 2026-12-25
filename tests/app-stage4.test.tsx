@@ -353,6 +353,12 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
       expect(queue.getState().currentId).not.toBeNull()
     })
     expect(queueItem('ahmet').getAttribute('aria-current')).toBe('true')
+    const originalAhmet = queue.getState().items.find((item) => item.title === 'ahmet')
+    const originalBytes = originalAhmet ? queue.getBytes(originalAhmet.id) : null
+    expect(originalBytes).not.toBeNull()
+    if (!originalAhmet || !originalBytes) {
+      return
+    }
 
     const spies = getObjectUrlSpies()
     expect(spies).not.toBeNull()
@@ -374,7 +380,8 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     if (!storedAhmet) {
       return
     }
-    expect([...(queue.getBytes(storedAhmet.id) ?? [])]).toEqual([...bytesFor('ahmet')])
+    expect(storedAhmet.id).toBe(originalAhmet.id)
+    expect([...(queue.getBytes(storedAhmet.id) ?? [])]).toEqual([...originalBytes])
 
     fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
     fireEvent.click(screen.getByRole('button', { name: 'Tüm şarkılar, 2 şarkı' }))

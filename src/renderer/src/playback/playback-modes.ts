@@ -26,13 +26,17 @@ export function createShuffleOrder(
   return hasCurrent && currentId !== null ? [currentId, ...rest] : rest
 }
 
+function hasSameItemOrder(items: readonly QueueItem[], ids: readonly string[]): boolean {
+  return items.length === ids.length && items.every((item, index) => item.id === ids[index])
+}
+
 /**
  * Görünür kuyruğu değiştirmeden karışık oynatma sırasını tutar.
- * Queue items immutable kabul edilir; dizi referansı değişirse sıra yeniden
- * kurulur. Yalnızca current değişirse mevcut sıra içindeki konum taşınır.
+ * Kayıt ID sırası değişirse sıra yeniden kurulur. Aktif kayıt filtresi gibi
+ * aynı ID sırasını taşıyan yeni diziler mevcut sırayı ve konumu korur.
  */
 export class ShuffleOrder {
-  private items: readonly QueueItem[] | null = null
+  private itemIds: string[] = []
   private currentId: string | null = null
   private ids: string[] = []
   private position = -1
@@ -40,7 +44,7 @@ export class ShuffleOrder {
   constructor(private readonly random: () => number = Math.random) {}
 
   reset(): void {
-    this.items = null
+    this.itemIds = []
     this.currentId = null
     this.ids = []
     this.position = -1
@@ -51,7 +55,7 @@ export class ShuffleOrder {
   }
 
   private rebuild(items: readonly QueueItem[], currentId: string | null): void {
-    this.items = items
+    this.itemIds = items.map((item) => item.id)
     this.currentId = currentId
     this.ids = createShuffleOrder(items, currentId, this.random)
     this.position = currentId === null ? -1 : this.ids.indexOf(currentId)
@@ -59,10 +63,11 @@ export class ShuffleOrder {
 
   /** Kuyruk/mod olayı sırasında sırayı günceller; panel render'ı bunu çağırmaz. */
   sync(items: readonly QueueItem[], currentId: string | null): void {
-    if (this.items === items && this.currentId === currentId) {
+    const sameItems = hasSameItemOrder(items, this.itemIds)
+    if (sameItems && this.currentId === currentId) {
       return
     }
-    if (this.items === items && currentId !== null && this.ids.includes(currentId)) {
+    if (sameItems && currentId !== null && this.ids.includes(currentId)) {
       this.currentId = currentId
       this.position = this.ids.indexOf(currentId)
       return
@@ -99,7 +104,7 @@ export class ShuffleOrder {
     direction: 1 | -1,
     repeat: RepeatMode
   ): boolean {
-    if (this.items !== items || currentId === null || this.ids.length === 0) {
+    if (!hasSameItemOrder(items, this.itemIds) || currentId === null || this.ids.length === 0) {
       return false
     }
     const position = this.ids.indexOf(currentId)

@@ -68,7 +68,7 @@ describe('karışık oynatma sırası', () => {
     expect(shuffle.next(ITEMS, 'c', 'off')?.id).toBe('d')
   })
 
-  it('kuyruk dizisi değişirse yeni ID dahil sıra yeniden kurulur', () => {
+  it('kuyruk ID sırası değişirse yeni ID dahil sıra yeniden kurulur', () => {
     const shuffle = new ShuffleOrder(() => 0)
     shuffle.canNext(ITEMS, 'a', 'off')
     const expanded = [...ITEMS, { id: 'e', title: 'E', addedAt: 5 }]
@@ -85,7 +85,18 @@ describe('karışık oynatma sırası', () => {
     expect(shuffle.previous(single, 'a', 'all')?.id).toBe('a')
   })
 
-  it('panel peek okuması sırayı değiştirmez ve senkron olmayan dizide false döner', () => {
+  it('aktif kayıt filtresi yeni dizi ürettiğinde karışık sırayı ve konumu korur', () => {
+    const shuffle = new ShuffleOrder(() => 0)
+    shuffle.sync(ITEMS, 'a')
+    const order = shuffle.getOrder()
+    const derived = ITEMS.map((item) => ({ ...item }))
+    expect(shuffle.peekCanNext(derived, 'a', 'off')).toBe(true)
+    expect(shuffle.next(derived, 'a', 'off')?.id).toBe('c')
+    expect(shuffle.previous(ITEMS.map((item) => ({ ...item })), 'c', 'off')?.id).toBe('a')
+    expect(shuffle.getOrder()).toEqual(order)
+  })
+
+  it('panel peek okuması sırayı değiştirmez ve kayıt ID sırasını karşılaştırır', () => {
     const shuffle = new ShuffleOrder(() => 0)
     expect(shuffle.peekCanNext(ITEMS, 'a', 'off')).toBe(false)
     shuffle.sync(ITEMS, 'a')
@@ -95,7 +106,8 @@ describe('karışık oynatma sırası', () => {
     expect(shuffle.peekCanPrevious(ITEMS, 'a', 'all')).toBe(true)
     expect(shuffle.peekCanNext(ITEMS, 'c', 'off')).toBe(true)
     expect(shuffle.getOrder()).toEqual(order)
-    expect(shuffle.peekCanNext([...ITEMS], 'a', 'off')).toBe(false)
+    expect(shuffle.peekCanNext([...ITEMS], 'a', 'off')).toBe(true)
+    expect(shuffle.peekCanNext([...ITEMS].reverse(), 'a', 'off')).toBe(false)
     expect(shuffle.getOrder()).toEqual(order)
   })
 })
