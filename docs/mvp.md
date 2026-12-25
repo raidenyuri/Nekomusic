@@ -114,6 +114,14 @@ Yeni alanlar mevcut `nekomusic.settings.v1` kaydı içinde tutulur. Alanları i�
 
 Kabul kriterleri: settings testleri geriye dönük okuma, geçerli tur ve geçersiz değerleri; SettingsDialog ve App testleri callback patch’lerini, başlangıç odağını, Tab tuzağını, Escape/arka plan/Kapat davranışını, önceki odak geri vermeyi, global kısayol izolasyonunu, yazma hatasını ve yeniden mount kalıcılığını kapsar. `tests-runtime/electron-settings.spec.ts` gerçek Electron’da varsayılan ve Ortalanmış geometriyi, Kompakt computed aralıklarını, açık sistem tercihine rağmen `reduce` davranışını, 1600×900/1280×720/1024×768 taşma kontrollerini ve tam process restart sonrası CSS ile kontrol değerlerinin geri yüklenmesini doğrular. Varsayılan akışkan yerleşimin mevcut smoke kabul kriterleri aynen korunur.
 
+## Favoriler ve Listeler Kart Görünümü
+
+Kuyruk panelinin üstüne yalnızca Kuyruk ve Listeler için erişilebilir bir sekme çubuğu eklenir; Sözler ve İstatistik kapsam dışıdır. Listeler görünümü Favoriler kartını, ÇALMA LİSTELERİM bölümünü, çalma listesi kartlarını, şarkı sayılarını ve + Yeni liste düğmesini kullanıcı referansındaki kompakt ikonlu satır stiliyle sunar. Kartlarda 44 px yuvarlak ikon kareleri ve semantik tema değişkenleri kullanılır; varsayılan akışkan yerleşim ve mevcut paletler korunur.
+
+Favoriler kartı favori filtresini Kuyruk’ta açar. Çalma listesi kartı seçimi ve filtreyi atomik olarak birlikte açar, favori filtresi gerekiyorsa kapatır ve odağı Kuyruk sekmesine verir. Sekmeler ArrowLeft, ArrowRight, Home ve End tuşlarını destekler. Liste oluşturma formu kart görünümünde de çalışır; başarısız kayıtta girilen ad korunur. Yeniden adlandırma, onaylı silme, satır içi şarkı üyeliği ve ayrı filtre düğmesi mevcut Kuyruk araçlarında değişmeden kalır. Oynatma motoru, kuyruk depolama şeması ve updater altyapısı değişmez.
+
+Kabul kriterleri: `tests/playlists-panel.test.tsx` kart içeriklerini ve sayılarını, iki kartın callback ve odak davranışını, ok tuşlarıyla sekme gezinmesini ve başarısız oluşturma form korumasını kapsar. `tests-runtime/electron-library-cards.spec.ts` gerçek Electron’da boş durumu, liste oluşturmayı, 44 px ikon geometrisini, kartla filtre açmayı, Favoriler kartını, reload kalıcılığını, renderer hatası olmamasını ve 1280×720/1024×768 ekran görüntüleriyle yatay taşma kontrollerini doğrular. Mevcut kuyruk, favori ve çalma listesi birim ve runtime testleri korunur.
+
 ## Geliştirme Süreci Kuralı
 
 Her stage kendi içinde tek odaklı, ayrı bir PR ile ilerler. Bir stage'in kapsamı dışındaki özellikler o PR'a eklenmez. Her özellik için test ve kabul kriteri tanımlanır; CI'daki hiçbir adım bypass edilmez.

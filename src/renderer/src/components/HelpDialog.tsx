@@ -146,8 +146,8 @@ export default function HelpDialog({ onClose }: HelpDialogProps): JSX.Element {
         <section className="help-section" aria-labelledby="help-library">
           <h3 id="help-library">Favoriler, listeler, görünüm ve istatistikler</h3>
           <ul>
-            <li>Şarkı satırındaki veya Şimdi Çalınan panelindeki kalp düğmesiyle favori ekle veya çıkar. <strong>Favoriler</strong> düğmesi yalnızca görünür satırları filtreler.</li>
-            <li>Çalma listesi oluştur, yeniden adlandır veya onaylı silme ile kaldır. Liste seçip satırdaki liste düğmesiyle şarkı ekle/çıkar; ayrı filtre düğmesiyle listenin şarkılarını göster.</li>
+            <li>Şarkı satırındaki veya Şimdi Çalınan panelindeki kalp düğmesiyle favori ekle veya çıkar. <strong>Listeler</strong> sekmesindeki Favoriler kartı da favori filtresini Kuyruk’ta açar.</li>
+            <li><strong>Listeler</strong> sekmesindeki <strong>+ Yeni liste</strong> düğmesiyle çalma listesi oluştur. İkonlu liste kartı seçimi ve filtreyi Kuyruk’ta açar; yeniden adlandırma, onaylı silme ve şarkı ekleme/çıkarma araçları Kuyruk’ta korunur.</li>
             <li><strong>Tema</strong> seçicisiyle Neko Koyu, Gece Mavisi, Açık, Gece, Sakura, Matcha ve Karamel temaları arasında geçiş yap.</li>
             <li><strong>Ayarlar</strong> diyaloğundan temayı, Rahat/Kompakt yoğunluğu, Akışkan/Ortalanmış genişliği ve hareket tercihini değiştirebilirsin. Varsayılan Akışkan yerleşim sağ ve solda 16 px boşluk bırakır; Ortalanmış içeriği 1320 px ile sınırlar.</li>
             <li>Şimdi Çalınan panelindeki istatistik bölümü gerçek çalma sayısını, dinleme süresini ve son çalma zamanını gösterir. Duraklatma süresi dinleme süresine eklenmez.</li>

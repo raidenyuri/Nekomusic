@@ -1,8 +1,9 @@
-import type { DragEvent, JSX } from 'react'
+import { useState, type DragEvent, type JSX, type KeyboardEvent } from 'react'
 import type { QueueItem, SortMode } from '../queue/queue'
 import { getTrackLibraryId } from '../favorites/favorites'
 import type { Playlist } from '../playlists/playlists'
 import PlaylistControls from './PlaylistControls'
+import { HeartIcon, PlaylistIcon } from './LibraryIcons'
 
 function SearchIcon(): JSX.Element {
   return (
@@ -33,23 +34,6 @@ function MusicNoteIcon(): JSX.Element {
   )
 }
 
-function HeartIcon({ filled }: { filled: boolean }): JSX.Element {
-  return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z" />
-    </svg>
-  )
-}
-
-function PlaylistIcon({ active = false }: { active?: boolean }): JSX.Element {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 6h10M4 10h10M4 14h7" />
-      {active ? <path d="m15 15 2 2 4-4" /> : <path d="M18 12v6M15 15h6" />}
-    </svg>
-  )
-}
-
 export interface QueuePanelProps {
   items: QueueItem[]
   totalItems: number
@@ -68,7 +52,7 @@ export interface QueuePanelProps {
   playlistFilterActive: boolean
   onToggleFavorite: (id: string) => void
   onFavoritesOnlyChange: (only: boolean) => void
-  onSelectPlaylist: (id: string | null) => void
+  onSelectPlaylist: (id: string | null, activateFilter?: boolean) => void
   onCreatePlaylist: (name: string) => boolean
   onRenamePlaylist: (name: string) => boolean
   onDeletePlaylist: () => void
@@ -115,6 +99,22 @@ export default function QueuePanel({
   onDragLeave,
   onDrop
 }: QueuePanelProps): JSX.Element {
+  const [activeView, setActiveView] = useState<'queue' | 'lists'>('queue')
+  const handleViewKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+      return
+    }
+    event.preventDefault()
+    const nextView = event.key === 'Home'
+      ? 'queue'
+      : event.key === 'End'
+        ? 'lists'
+        : activeView === 'queue'
+          ? 'lists'
+          : 'queue'
+    setActiveView(nextView)
+    document.getElementById(nextView === 'queue' ? 'queue-tab' : 'lists-tab')?.focus()
+  }
   const hasAnyItems = totalItems > 0
   const initialEmpty = !hasAnyItems && !favoritesOnly && !playlistFilterActive
 
@@ -154,11 +154,49 @@ export default function QueuePanel({
   return (
     <section
       className={dragActive ? 'panel queue-panel drag-active' : 'panel queue-panel'}
-      aria-labelledby="queue-heading"
+      aria-labelledby={activeView === 'queue' ? 'queue-heading' : 'lists-tab'}
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
     >
+      <div className="library-tabs" role="tablist" aria-label="Kütüphane görünümü" onKeyDown={handleViewKeyDown}>
+        <button
+          type="button"
+          id="queue-tab"
+          className={activeView === 'queue' ? 'library-tab library-tab--active' : 'library-tab'}
+          role="tab"
+          aria-selected={activeView === 'queue'}
+          aria-controls="queue-view"
+          tabIndex={activeView === 'queue' ? 0 : -1}
+          onClick={() => {
+            setActiveView('queue')
+          }}
+        >
+          Kuyruk
+        </button>
+        <button
+          type="button"
+          id="lists-tab"
+          className={activeView === 'lists' ? 'library-tab library-tab--active' : 'library-tab'}
+          role="tab"
+          aria-selected={activeView === 'lists'}
+          aria-controls="lists-view"
+          tabIndex={activeView === 'lists' ? 0 : -1}
+          onClick={() => {
+            setActiveView('lists')
+          }}
+        >
+          Listeler
+        </button>
+      </div>
+
+      <div
+        className="queue-view"
+        id="queue-view"
+        role="tabpanel"
+        aria-labelledby="queue-tab"
+        hidden={activeView !== 'queue'}
+      >
       <div className="queue-heading-row">
         <h2 className="panel-heading" id="queue-heading">
           Çalma Kuyruğu
@@ -329,6 +367,44 @@ export default function QueuePanel({
         <p className="drop-hint" role="status">
           Dosyaları bırakarak kuyruğa ekle
         </p>
+      ) : null}
+      </div>
+
+      {activeView === 'lists' ? (
+        <div className="lists-view" id="lists-view" role="tabpanel" aria-labelledby="lists-tab">
+          {summaryError ? (
+            <p className="queue-error" role="alert">
+              {summaryError}
+            </p>
+          ) : null}
+          <PlaylistControls
+            key={selectedPlaylist?.id ?? 'library-no-playlist'}
+            variant="cards"
+            playlists={playlists}
+            selectedPlaylist={selectedPlaylist}
+            filterActive={playlistFilterActive}
+            busy={busy}
+            favoriteCount={favoriteCount}
+            onOpenFavorites={() => {
+              onFavoritesOnlyChange(true)
+              setActiveView('queue')
+              document.getElementById('queue-tab')?.focus()
+            }}
+            onSelect={(id) => {
+              if (id) {
+                onSelectPlaylist(id, true)
+                setActiveView('queue')
+                document.getElementById('queue-tab')?.focus()
+              } else {
+                onSelectPlaylist(null)
+              }
+            }}
+            onCreate={onCreatePlaylist}
+            onRename={onRenamePlaylist}
+            onDelete={onDeletePlaylist}
+            onFilterChange={onPlaylistFilterChange}
+          />
+        </div>
       ) : null}
     </section>
   )

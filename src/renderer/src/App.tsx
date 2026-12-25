@@ -736,9 +736,12 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     () => new Set(selectedPlaylist?.tracks.map((track) => track.libraryId) ?? []),
     [selectedPlaylist]
   )
-  const handleSelectPlaylist = useCallback((id: string | null): void => {
+  const handleSelectPlaylist = useCallback((id: string | null, activateFilter = false): void => {
     setSelectedPlaylistId(id)
-    setPlaylistFilterActive(false)
+    setPlaylistFilterActive(activateFilter)
+    if (activateFilter) {
+      setFavoritesOnly(false)
+    }
     setPlaylistActionError(null)
   }, [])
   const handleCreatePlaylist = useCallback((name: string): boolean => {

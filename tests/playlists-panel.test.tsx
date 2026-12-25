@@ -158,3 +158,72 @@ describe('Kuyruk çalma listesi kontrolleri', () => {
     expect(screen.getByText(/Dosyaları kuyruğa eklediğinde burada görünürler/)).toBeDefined()
   })
 })
+
+describe('Listeler kart görünümü', () => {
+  it('Favoriler ve çalma listelerini ikonlu kartlar ve şarkı sayılarıyla gösterir', () => {
+    render(<QueuePanel {...queueProps} favoriteCount={3} />)
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
+
+    expect(screen.getByRole('tab', { name: 'Listeler' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Favoriler, 3 şarkı' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Akşam, 1 şarkı' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Yeni liste' })).toBeDefined()
+    expect(screen.getByText('ÇALMA LİSTELERİM')).toBeDefined()
+    expect(screen.queryByRole('combobox', { name: 'Çalma listesi' })).toBeNull()
+  })
+
+  it('liste kartı seçimi filtreyi Kuyruk’ta açar ve odağı sekmeye verir', () => {
+    const onSelectPlaylist = vi.fn()
+    render(<QueuePanel {...queueProps} onSelectPlaylist={onSelectPlaylist} />)
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Akşam, 1 şarkı' }))
+
+    expect(onSelectPlaylist).toHaveBeenCalledWith('p1', true)
+    const queueTab = screen.getByRole('tab', { name: 'Kuyruk' })
+    expect(queueTab.getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(queueTab)
+  })
+
+  it('Favoriler kartı favori filtresini ister ve Kuyruk sekmesine döner', () => {
+    const onFavoritesOnlyChange = vi.fn()
+    render(<QueuePanel {...queueProps} onFavoritesOnlyChange={onFavoritesOnlyChange} />)
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Favoriler, 0 şarkı' }))
+
+    expect(onFavoritesOnlyChange).toHaveBeenCalledWith(true)
+    const queueTab = screen.getByRole('tab', { name: 'Kuyruk' })
+    expect(queueTab.getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(queueTab)
+  })
+
+  it('sekme ok tuşları görünümü değiştirir ve odağı taşır', () => {
+    render(<QueuePanel {...queueProps} />)
+    const queueTab = screen.getByRole('tab', { name: 'Kuyruk' })
+    queueTab.focus()
+
+    fireEvent.keyDown(queueTab, { key: 'ArrowRight' })
+    const listsTab = screen.getByRole('tab', { name: 'Listeler' })
+    expect(listsTab.getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(listsTab)
+
+    fireEvent.keyDown(listsTab, { key: 'ArrowLeft' })
+    expect(queueTab.getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(queueTab)
+  })
+
+  it('kart görünümünde başarısız oluşturma formu ve girilen adı korur', () => {
+    const onCreatePlaylist = vi.fn(() => false)
+    render(<QueuePanel {...queueProps} onCreatePlaylist={onCreatePlaylist} />)
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yeni liste' }))
+    fireEvent.change(screen.getByLabelText('Çalma listesi adı'), { target: { value: 'Kalacak ad' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Oluştur' }))
+
+    expect(onCreatePlaylist).toHaveBeenCalledWith('Kalacak ad')
+    expect((screen.getByLabelText('Çalma listesi adı') as HTMLInputElement).value).toBe('Kalacak ad')
+  })
+})
