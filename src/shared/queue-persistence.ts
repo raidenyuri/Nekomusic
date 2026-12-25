@@ -5,9 +5,12 @@ export interface QueueItemDto {
   title: string
   libraryId?: string
   addedAt: number
+  /** false ise şarkı ortak kitaplıkta kalır fakat aktif çalma kuyruğunda değildir. Eski kayıtlarda undefined = true. */
+  inQueue?: boolean
 }
 
 export interface QueueStateDto {
+  /** Aktif kuyruk ve yalnızca kitaplıkta kalan şarkıların birleşik kaydı. */
   items: QueueItemDto[]
   currentId: string | null
   sort: QueueSortMode
@@ -63,11 +66,15 @@ export function parseQueueItemDto(value: unknown): QueueItemDto | null {
   if (value.libraryId !== undefined && !isValidLibraryId(value.libraryId)) {
     return null
   }
+  if (value.inQueue !== undefined && typeof value.inQueue !== 'boolean') {
+    return null
+  }
   return {
     id: value.id,
     title: value.title,
     addedAt: value.addedAt,
-    ...(value.libraryId !== undefined ? { libraryId: value.libraryId as string } : {})
+    ...(value.libraryId !== undefined ? { libraryId: value.libraryId as string } : {}),
+    ...(value.inQueue !== undefined ? { inQueue: value.inQueue as boolean } : {})
   }
 }
 
@@ -91,6 +98,12 @@ export function parseQueueStateDto(value: unknown): QueueStateDto | null {
     return null
   }
   if (value.currentId !== null && (typeof value.currentId !== 'string' || !ids.has(value.currentId))) {
+    return null
+  }
+  const currentItem = value.currentId === null
+    ? null
+    : items.find((item) => item.id === value.currentId) ?? null
+  if (currentItem?.inQueue === false) {
     return null
   }
   if (typeof value.nextAddedAt !== 'number' || !Number.isSafeInteger(value.nextAddedAt) || value.nextAddedAt <= 0) {

@@ -1,14 +1,20 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import PlaylistControls, { type PlaylistControlsProps } from '@renderer/components/PlaylistControls'
 import QueuePanel from '@renderer/components/QueuePanel'
+import type { FavoriteTrack } from '@renderer/favorites/favorites'
 import type { Playlist } from '@renderer/playlists/playlists'
 import type { QueueItem } from '@renderer/queue/queue'
+import { createQueuePanelProps } from './helpers/queue-panel-props'
 
 afterEach(cleanup)
 
 const noop = (): void => {}
 const LIBRARY_A = 'a'.repeat(64)
+const LIBRARY_B = 'b'.repeat(64)
+const ITEM_A: QueueItem = { id: 'q-a', libraryId: LIBRARY_A, title: 'Şarkı A', addedAt: 1 }
+const ITEM_B: QueueItem = { id: 'q-b', libraryId: LIBRARY_B, title: 'Şarkı B', addedAt: 2 }
+const FAVORITE_A: FavoriteTrack = { libraryId: LIBRARY_A, title: 'Şarkı A', favoritedAt: 1 }
 const PLAYLIST: Playlist = {
   id: 'p1',
   name: 'Akşam',
@@ -20,59 +26,77 @@ const PLAYLIST: Playlist = {
 function controlProps(overrides: Partial<PlaylistControlsProps> = {}): PlaylistControlsProps {
   return {
     playlists: [PLAYLIST],
-    selectedPlaylist: PLAYLIST,
-    filterActive: false,
+    selectedPlaylist: null,
+    openCollection: null,
+    detailOpen: false,
+    libraryCount: 2,
+    favoriteCount: 1,
+    onOpenLibrary: noop,
+    onOpenFavorites: noop,
     onSelect: noop,
     onCreate: () => true,
     onRename: () => true,
     onDelete: noop,
-    onFilterChange: noop,
     ...overrides
   }
 }
 
-describe('PlaylistControls', () => {
-  it('liste yokken seçim ve filtre disabled, oluşturma gerçektir', () => {
-    const onCreate = vi.fn(() => true)
-    render(<PlaylistControls {...controlProps({ playlists: [], selectedPlaylist: null, onCreate })} />)
-    expect((screen.getByLabelText('Çalma listesi') as HTMLSelectElement).disabled).toBe(true)
-    expect((screen.getByRole('button', { name: 'Listeyi Filtrele' }) as HTMLButtonElement).disabled).toBe(true)
+function openLists(): void {
+  fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
+}
 
-    fireEvent.click(screen.getByRole('button', { name: 'Yeni Liste' }))
-    fireEvent.change(screen.getByLabelText('Çalma listesi adı'), { target: { value: 'Yeni liste' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Oluştur' }))
-    expect(onCreate).toHaveBeenCalledWith('Yeni liste')
-    expect(screen.queryByLabelText('Çalma listesi adı')).toBeNull()
+describe('PlaylistControls kart ve detay görünümü', () => {
+  it('liste yokken eski seçim ve filtre kontrolleri yerine kitaplık kartları gösterir', () => {
+    render(<PlaylistControls {...controlProps({ playlists: [] })} />)
+
+    expect(screen.getByRole('button', { name: 'Tüm şarkılar, 2 şarkı' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Favoriler, 1 şarkı' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Yeni liste' })).toBeDefined()
+    expect(screen.getByText('Henüz çalma listen yok. Yeni liste düğmesiyle ilk listeni oluştur.')).toBeDefined()
+    expect(screen.queryByRole('combobox', { name: 'Çalma listesi' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Listeyi Filtrele' })).toBeNull()
   })
 
-  it('başarısız oluşturmada form ve girilen ad korunur', () => {
-    render(<PlaylistControls {...controlProps({ onCreate: () => false })} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Yeni Liste' }))
+  it('oluşturma gerçektir ve başarısızsa form ile girilen ad korunur', () => {
+    const onCreate = vi.fn(() => false)
+    render(<PlaylistControls {...controlProps({ playlists: [], onCreate })} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yeni liste' }))
     fireEvent.change(screen.getByLabelText('Çalma listesi adı'), { target: { value: 'Kalacak ad' } })
     fireEvent.click(screen.getByRole('button', { name: 'Oluştur' }))
+    expect(onCreate).toHaveBeenCalledWith('Kalacak ad')
     expect((screen.getByLabelText('Çalma listesi adı') as HTMLInputElement).value).toBe('Kalacak ad')
   })
 
-  it('liste seçimi ve iki yönlü filtre callbackelerini çağırır', () => {
+  it('kitaplık, favori ve çalma listesi kartları kendi callbacklerini çağırır', () => {
     const second = { ...PLAYLIST, id: 'p2', name: 'İkinci', tracks: [] }
+    const onOpenLibrary = vi.fn()
+    const onOpenFavorites = vi.fn()
     const onSelect = vi.fn()
-    const onFilterChange = vi.fn()
-    const { rerender } = render(
-      <PlaylistControls {...controlProps({ playlists: [PLAYLIST, second], onSelect, onFilterChange })} />
+    render(
+      <PlaylistControls
+        {...controlProps({ playlists: [PLAYLIST, second], onOpenLibrary, onOpenFavorites, onSelect })}
+      />
     )
-    fireEvent.change(screen.getByLabelText('Çalma listesi'), { target: { value: 'p2' } })
-    expect(onSelect).toHaveBeenCalledWith('p2')
-    fireEvent.click(screen.getByRole('button', { name: 'Listeyi Filtrele' }))
-    expect(onFilterChange).toHaveBeenCalledWith(true)
 
-    rerender(<PlaylistControls {...controlProps({ playlists: [PLAYLIST, second], filterActive: true, onFilterChange })} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Liste Filtresini Kapat' }))
-    expect(onFilterChange).toHaveBeenCalledWith(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Tüm şarkılar, 2 şarkı' }))
+    expect(onOpenLibrary).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Favoriler, 1 şarkı' }))
+    expect(onOpenFavorites).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'İkinci, 0 şarkı' }))
+    expect(onSelect).toHaveBeenCalledWith('p2')
   })
 
-  it('yeniden adlandırma mevcut adla açılır ve yeni adı gönderir', () => {
+  it('liste detayında kartlar gizlenir; yeniden adlandırma mevcut adla açılır', () => {
     const onRename = vi.fn(() => true)
-    render(<PlaylistControls {...controlProps({ onRename })} />)
+    render(
+      <PlaylistControls
+        {...controlProps({ selectedPlaylist: PLAYLIST, openCollection: 'playlist', detailOpen: true, onRename })}
+      />
+    )
+
+    expect(screen.queryByRole('button', { name: 'Yeni liste' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Tüm şarkılar, 2 şarkı' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Adı Değiştir' }))
     const input = screen.getByLabelText('Çalma listesi adı') as HTMLInputElement
     expect(input.value).toBe('Akşam')
@@ -81,128 +105,93 @@ describe('PlaylistControls', () => {
     expect(onRename).toHaveBeenCalledWith('Gece')
   })
 
-  it('silme ancak ayrı onaydan sonra callback çağırır', () => {
+  it('silme ancak ayrı onaydan sonra callback çağırır ve ortak kitaplığı koruduğunu söyler', () => {
     const onDelete = vi.fn()
-    render(<PlaylistControls {...controlProps({ onDelete })} />)
+    render(
+      <PlaylistControls
+        {...controlProps({ selectedPlaylist: PLAYLIST, openCollection: 'playlist', detailOpen: true, onDelete })}
+      />
+    )
+
     fireEvent.click(screen.getByRole('button', { name: 'Listeyi Sil' }))
     expect(onDelete).not.toHaveBeenCalled()
-    expect(screen.getByText(/Kuyruk ve favoriler etkilenmez/)).toBeDefined()
+    expect(screen.getByText(/Kuyruk, ortak kitaplık ve favoriler etkilenmez/)).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: 'Silmeyi Onayla' }))
     expect(onDelete).toHaveBeenCalledTimes(1)
   })
 })
 
-const ITEM: QueueItem = { id: 'q1', libraryId: LIBRARY_A, title: 'Şarkı A', addedAt: 1 }
-const queueProps = {
-  items: [ITEM],
-  totalItems: 1,
-  currentId: 'q1',
-  query: '',
-  sort: 'added' as const,
-  favoriteIds: new Set<string>(),
-  favoritesOnly: false,
-  favoriteCount: 0,
-  playlists: [PLAYLIST],
-  selectedPlaylist: PLAYLIST,
-  playlistTrackIds: new Set<string>(),
-  playlistFilterActive: false,
-  onToggleFavorite: noop,
-  onFavoritesOnlyChange: noop,
-  onSelectPlaylist: noop,
-  onCreatePlaylist: () => true,
-  onRenamePlaylist: () => true,
-  onDeletePlaylist: noop,
-  onPlaylistFilterChange: noop,
-  onTogglePlaylistTrack: noop,
-  onQueryChange: noop,
-  onSortChange: noop,
-  onSelectItem: noop,
-  onRemoveItem: noop,
-  onDragOver: noop,
-  onDragLeave: noop,
-  onDrop: noop
-}
-
-describe('Kuyruk çalma listesi kontrolleri', () => {
-  it('satır düğmesi ekleme ve çıkarmayı doğru kuyruk kimliğiyle bildirir', () => {
-    const onTogglePlaylistTrack = vi.fn()
-    const { rerender } = render(<QueuePanel {...queueProps} onTogglePlaylistTrack={onTogglePlaylistTrack} />)
-    const add = screen.getByRole('button', { name: 'Şarkı A parçasını Akşam listesine ekle' })
-    expect(add.getAttribute('aria-pressed')).toBe('false')
-    fireEvent.click(add)
-    expect(onTogglePlaylistTrack).toHaveBeenCalledWith('q1')
-
-    rerender(
-      <QueuePanel
-        {...queueProps}
-        playlistTrackIds={new Set([LIBRARY_A])}
-        onTogglePlaylistTrack={onTogglePlaylistTrack}
-      />
-    )
-    const remove = screen.getByRole('button', { name: 'Şarkı A parçasını Akşam listesinden çıkar' })
-    expect(remove.getAttribute('aria-pressed')).toBe('true')
-  })
-
-  it('boş kuyrukta kayıtlı liste şarkılarının neden görünmediğini açıklar', () => {
-    render(
-      <QueuePanel
-        {...queueProps}
-        items={[]}
-        totalItems={0}
-        currentId={null}
-        playlistTrackIds={new Set([LIBRARY_A])}
-        playlistFilterActive
-      />
-    )
-    expect(screen.getByText('Kayıtlı çalma listen burada')).toBeDefined()
-    expect(screen.getByText(/Dosyaları kuyruğa eklediğinde burada görünürler/)).toBeDefined()
-  })
-})
-
-describe('Listeler kart görünümü', () => {
-  it('Favoriler ve çalma listelerini ikonlu kartlar ve şarkı sayılarıyla gösterir', () => {
-    render(<QueuePanel {...queueProps} favoriteCount={3} />)
+describe('Listeler sekmesi ve koleksiyon detayları', () => {
+  it('Favoriler ve çalma listelerini sayılarıyla gösterir; detay Listeler içinde kalır', () => {
+    const onOpenPlaylist = vi.fn()
+    const props = createQueuePanelProps({
+      items: [ITEM_A, ITEM_B],
+      libraryItems: [ITEM_A, ITEM_B],
+      currentId: ITEM_A.id,
+      favorites: [FAVORITE_A],
+      playlists: [PLAYLIST],
+      onOpenPlaylist
+    })
+    const { rerender } = render(<QueuePanel {...props} />)
 
     expect(screen.queryByRole('button', { name: 'Favorileri göster' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Tüm kuyruğu göster' })).toBeNull()
-    fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
+    openLists()
+    expect(screen.getByRole('button', { name: 'Favoriler, 1 şarkı' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Akşam, 1 şarkı' })).toBeDefined()
+    expect(screen.getByText('ÇALMA LİSTELERİM')).toBeDefined()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Akşam, 1 şarkı' }))
+    expect(onOpenPlaylist).toHaveBeenCalledWith('p1')
+    rerender(<QueuePanel {...props} openCollection="playlist" selectedPlaylist={PLAYLIST} />)
 
     expect(screen.getByRole('tab', { name: 'Listeler' }).getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByRole('button', { name: 'Favoriler, 3 şarkı' })).toBeDefined()
-    expect(screen.getByRole('button', { name: 'Akşam, 1 şarkı' })).toBeDefined()
-    expect(screen.getByRole('button', { name: 'Yeni liste' })).toBeDefined()
-    expect(screen.getByText('ÇALMA LİSTELERİM')).toBeDefined()
-    expect(screen.queryByRole('combobox', { name: 'Çalma listesi' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Listeler' })).toBeDefined()
+    expect(screen.getByRole('heading', { level: 3, name: 'Akşam' })).toBeDefined()
+    expect(screen.queryByRole('list', { name: 'Kuyruktaki şarkılar' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Kuyruk' }))
+    const queue = screen.getByRole('list', { name: 'Kuyruktaki şarkılar' })
+    expect(within(queue).getByText('Şarkı A')).toBeDefined()
+    expect(within(queue).getByText('Şarkı B')).toBeDefined()
   })
 
-  it('liste kartı seçimi filtreyi Kuyruk’ta açar ve odağı sekmeye verir', () => {
-    const onSelectPlaylist = vi.fn()
-    render(<QueuePanel {...queueProps} onSelectPlaylist={onSelectPlaylist} />)
+  it('liste üyeliğini çıkarma ve ekleme geçici kuyruk ID yerine libraryId ile bildirir', () => {
+    const onTogglePlaylistTrack = vi.fn()
+    render(
+      <QueuePanel
+        {...createQueuePanelProps({
+          libraryItems: [ITEM_A, ITEM_B],
+          playlists: [PLAYLIST],
+          selectedPlaylist: PLAYLIST,
+          openCollection: 'playlist',
+          onTogglePlaylistTrack
+        })}
+      />
+    )
+    openLists()
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Akşam, 1 şarkı' }))
-
-    expect(onSelectPlaylist).toHaveBeenCalledWith('p1', true)
-    const queueTab = screen.getByRole('tab', { name: 'Kuyruk' })
-    expect(queueTab.getAttribute('aria-selected')).toBe('true')
-    expect(document.activeElement).toBe(queueTab)
+    fireEvent.click(screen.getByRole('button', { name: 'Şarkı A parçasını Akşam koleksiyonundan çıkar' }))
+    expect(onTogglePlaylistTrack).toHaveBeenCalledWith(LIBRARY_A)
+    fireEvent.click(screen.getByRole('button', { name: 'Şarkı ekle' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Koleksiyona ekle' }))
+    expect(onTogglePlaylistTrack).toHaveBeenCalledWith(LIBRARY_B)
   })
 
-  it('Favoriler kartı favori filtresini ister ve Kuyruk sekmesine döner', () => {
-    const onFavoritesOnlyChange = vi.fn()
-    render(<QueuePanel {...queueProps} onFavoritesOnlyChange={onFavoritesOnlyChange} />)
+  it('Tüm şarkılar aynı içerik kimliğine sahip kayıtları tek kart ve tek satırda birleştirir', () => {
+    const duplicateInactive = { ...ITEM_A, id: 'q-copy', inQueue: false, addedAt: 3 }
+    const props = createQueuePanelProps({ libraryItems: [duplicateInactive, ITEM_A] })
+    const { rerender } = render(<QueuePanel {...props} />)
+    openLists()
+    expect(screen.getByRole('button', { name: 'Tüm şarkılar, 1 şarkı' })).toBeDefined()
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Favoriler, 0 şarkı' }))
-
-    expect(onFavoritesOnlyChange).toHaveBeenCalledWith(true)
-    const queueTab = screen.getByRole('tab', { name: 'Kuyruk' })
-    expect(queueTab.getAttribute('aria-selected')).toBe('true')
-    expect(document.activeElement).toBe(queueTab)
+    rerender(<QueuePanel {...props} openCollection="library" />)
+    const list = screen.getByRole('list', { name: 'Tüm şarkılar şarkıları' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(list).getByText('Aktif kuyrukta')).toBeDefined()
   })
 
   it('sekme ok tuşları görünümü değiştirir ve odağı taşır', () => {
-    render(<QueuePanel {...queueProps} />)
+    render(<QueuePanel {...createQueuePanelProps()} />)
     const queueTab = screen.getByRole('tab', { name: 'Kuyruk' })
     queueTab.focus()
 
@@ -218,9 +207,9 @@ describe('Listeler kart görünümü', () => {
 
   it('kart görünümünde başarısız oluşturma formu ve girilen adı korur', () => {
     const onCreatePlaylist = vi.fn(() => false)
-    render(<QueuePanel {...queueProps} onCreatePlaylist={onCreatePlaylist} />)
+    render(<QueuePanel {...createQueuePanelProps({ onCreatePlaylist })} />)
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
+    openLists()
     fireEvent.click(screen.getByRole('button', { name: 'Yeni liste' }))
     fireEvent.change(screen.getByLabelText('Çalma listesi adı'), { target: { value: 'Kalacak ad' } })
     fireEvent.click(screen.getByRole('button', { name: 'Oluştur' }))

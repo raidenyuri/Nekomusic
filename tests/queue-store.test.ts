@@ -103,3 +103,28 @@ describe('QueueStore', () => {
     expect((await store.load()).state).toEqual(state)
   })
 })
+
+describe('QueueStore: ortak kitaplık byte kalıcılığı', () => {
+  it('inQueue false kaydın MP3 kopyasını sync ve process restart sonrası da okur', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'neko-library-store-'))
+    try {
+      const store = new QueueStore(directory)
+      const state = makeState(['q-1', 'q-2'])
+      state.items[1] = { ...state.items[1]!, inQueue: false }
+      await store.sync(state, [
+        { id: 'q-1', bytes: new Uint8Array([1, 2]) },
+        { id: 'q-2', bytes: new Uint8Array([3, 4, 5]) }
+      ])
+
+      await store.sync(state, [])
+      expect([...(await store.read('q-2') ?? [])]).toEqual([3, 4, 5])
+      expect(readdirSync(join(directory, 'items'))).toHaveLength(2)
+
+      const restarted = new QueueStore(directory)
+      expect((await restarted.load()).state).toEqual(state)
+      expect([...(await restarted.read('q-2') ?? [])]).toEqual([3, 4, 5])
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  })
+})

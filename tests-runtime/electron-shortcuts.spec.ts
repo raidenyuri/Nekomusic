@@ -136,12 +136,16 @@ test('klavye kısayolları gerçek Electron ve HTMLAudioElement ile çalışır'
     await expect(queueItem(page, FIXTURE_A.title)).toHaveAttribute('aria-current', 'true')
     await expect(page.getByRole('button', { name: 'Önceki şarkı' })).toBeDisabled()
 
-    // Search input ve modifier'li tuşlar global kısayolları tetiklememeli.
-    const search = page.getByPlaceholder('Şarkı adına göre ara…')
-    await search.focus()
+    // Metin girişi ve modifier'li tuşlar global kısayolları tetiklememeli.
+    await page.getByRole('tab', { name: 'Listeler', exact: true }).click()
+    await page.getByRole('button', { name: 'Yeni liste', exact: true }).click()
+    const playlistName = page.getByRole('textbox', { name: 'Çalma listesi adı', exact: true })
+    await playlistName.focus()
     await page.keyboard.press('m')
+    await expect(playlistName).toHaveValue('m')
     await expect(page.getByRole('button', { name: 'Sessize al' })).toBeVisible()
     await page.keyboard.press('Space')
+    await expect(playlistName).toHaveValue('m ')
     await expect(page.getByRole('button', { name: 'Oynat' })).toBeVisible()
     await blurActiveElement(page)
     await page.keyboard.press('Control+m')

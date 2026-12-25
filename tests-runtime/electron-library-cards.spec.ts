@@ -23,18 +23,22 @@ function readPngSize(path: string): { width: number; height: number } {
   return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) }
 }
 
-test('Favoriler ve çalma listesi kartları gerçek Electron’da çalışır', async () => {
-  const app: ElectronApplication = await _electron.launch({
-    args: [join(import.meta.dirname, '..')]
-  })
+async function capture(page: Page, name: string, width: number, height: number): Promise<void> {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  expect(await page.locator('.queue-panel').evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+  const path = join(SCREENSHOT_DIR, name)
+  await page.screenshot({ path, scale: 'css' })
+  expect(readPngSize(path)).toEqual({ width, height })
+}
+
+test('Tüm şarkılar, Favoriler ve liste kartları gerçek Electron’da Listeler içinde açılır', async () => {
+  const app: ElectronApplication = await _electron.launch({ args: [join(import.meta.dirname, '..')] })
 
   try {
     const page = await app.firstWindow()
     const pageErrors: string[] = []
     const consoleErrors: string[] = []
-    page.on('pageerror', (error) => {
-      pageErrors.push(String(error))
-    })
+    page.on('pageerror', (error) => pageErrors.push(String(error)))
     page.on('console', (message) => {
       if (message.type() === 'error') {
         consoleErrors.push(message.text())
@@ -46,60 +50,64 @@ test('Favoriler ve çalma listesi kartları gerçek Electron’da çalışır', 
       window.localStorage.clear()
     })
     await page.reload()
-    await expect(page.getByRole('heading', { level: 1, name: 'NekoMusic' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Çalma Akışı' })).toBeVisible()
 
     const listsTab = page.getByRole('tab', { name: 'Listeler', exact: true })
     const queueTab = page.getByRole('tab', { name: 'Kuyruk', exact: true })
-    await expect(page.locator('.queue-heading-actions').getByRole('button', { name: 'Favorileri göster', exact: true })).toHaveCount(0)
+    await expect(page.locator('.queue-heading-actions')).toHaveCount(0)
     await expect(page.locator('.favorites-count')).toHaveCount(0)
+    await expect(page.getByPlaceholder('Şarkı adına göre ara…')).toHaveCount(0)
+    await expect(page.getByLabel('Sıralama', { exact: true })).toHaveCount(0)
+
     await listsTab.click()
     await expect(listsTab).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('button', { name: 'Tüm şarkılar, 0 şarkı', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Favoriler, 0 şarkı', exact: true })).toBeVisible()
     await expect(page.getByText('Henüz çalma listen yok. Yeni liste düğmesiyle ilk listeni oluştur.', { exact: true })).toBeVisible()
 
     await page.getByRole('button', { name: 'Yeni liste', exact: true }).click()
     await page.getByRole('textbox', { name: 'Çalma listesi adı', exact: true }).fill(PLAYLIST_NAME)
     await page.getByRole('button', { name: 'Oluştur', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 3, name: PLAYLIST_NAME, exact: true })).toBeVisible()
+    await expect(page.getByText('Bu koleksiyon henüz boş', { exact: true })).toBeVisible()
+    await expect(listsTab).toHaveAttribute('aria-selected', 'true')
+    await expect(queueTab).toHaveAttribute('aria-selected', 'false')
+    await expect(page.getByRole('button', { name: 'Tüm şarkılar, 0 şarkı', exact: true })).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Listelere dön', exact: true }).click()
     const playlistCard = page.getByRole('button', { name: `${PLAYLIST_NAME}, 0 şarkı`, exact: true })
     await expect(playlistCard).toBeVisible()
-
     const iconBox = await playlistCard.locator('.library-card-icon').boundingBox()
     expect(iconBox?.width).toBe(44)
     expect(iconBox?.height).toBe(44)
 
     mkdirSync(SCREENSHOT_DIR, { recursive: true })
     await setViewport(app, page, 1280, 720)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    const wideScreenshot = join(SCREENSHOT_DIR, '1280x720-library-cards.png')
-    await page.screenshot({ path: wideScreenshot, scale: 'css' })
-    expect(readPngSize(wideScreenshot)).toEqual({ width: 1280, height: 720 })
-
+    await capture(page, '1280x720-library-cards.png', 1280, 720)
     await setViewport(app, page, 1024, 768)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    const narrowScreenshot = join(SCREENSHOT_DIR, '1024x768-library-cards.png')
-    await page.screenshot({ path: narrowScreenshot, scale: 'css' })
-    expect(readPngSize(narrowScreenshot)).toEqual({ width: 1024, height: 768 })
+    await capture(page, '1024x768-library-cards.png', 1024, 768)
 
-    // Renderer reload sonrası liste kaydı ve kart sayısı korunur.
     await page.reload()
     await listsTab.click()
     await expect(playlistCard).toBeVisible()
-
     await playlistCard.click()
-    await expect(queueTab).toHaveAttribute('aria-selected', 'true')
-    await expect(queueTab).toBeFocused()
-    await expect(page.getByText('Bu çalma listesi henüz boş', { exact: true })).toBeVisible()
+    await expect(listsTab).toHaveAttribute('aria-selected', 'true')
+    await expect(queueTab).toHaveAttribute('aria-selected', 'false')
+    await expect(page.getByRole('heading', { level: 3, name: PLAYLIST_NAME, exact: true })).toBeVisible()
+    await expect(page.getByText('Bu koleksiyon henüz boş', { exact: true })).toBeVisible()
+    await setViewport(app, page, 1280, 720)
+    await capture(page, '1280x720-collection-detail.png', 1280, 720)
 
-    await listsTab.click()
+    await page.getByRole('button', { name: 'Listelere dön', exact: true }).click()
     await page.getByRole('button', { name: 'Favoriler, 0 şarkı', exact: true }).click()
-    await expect(queueTab).toHaveAttribute('aria-selected', 'true')
-    await expect(queueTab).toBeFocused()
-    await expect(page.getByText('Henüz favori şarkı yok', { exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Tüm kuyruğu göster', exact: true })).toBeVisible()
-    await page.getByRole('button', { name: 'Tüm kuyruğu göster', exact: true }).click()
+    await expect(listsTab).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('heading', { level: 3, name: 'Favoriler', exact: true })).toBeVisible()
+    await expect(page.getByText('Bu koleksiyon henüz boş', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Tüm kuyruğu göster', exact: true })).toHaveCount(0)
-    await expect(page.getByText('Müziklerini buraya bırak', { exact: true })).toBeVisible()
 
+    await page.getByRole('button', { name: 'Listelere dön', exact: true }).click()
+    await queueTab.click()
+    await expect(page.getByText('Müziklerini buraya bırak', { exact: true })).toBeVisible()
     expect(pageErrors).toEqual([])
     expect(consoleErrors).toEqual([])
   } finally {

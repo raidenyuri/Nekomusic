@@ -230,39 +230,30 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     })
   })
 
-  it('kuyrukta arama yalnızca görünümü filtreler; current korunur', async () => {
-    installNeko({
-      selectFiles: async () => fakeSelection([{ id: 'file-ahmet', name: 'ahmet.mp3' }, { id: 'file-burak', name: 'burak.mp3' }])
-    })
-    render(<App />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
-    await waitForQueueItem('burak')
-
-    fireEvent.change(screen.getByLabelText('Kuyrukta ara'), { target: { value: 'burak' } })
-
-    expect(screen.queryByText('Aramaya uygun şarkı yok.')).toBeNull()
-    expect(queueItem('burak')).toBeDefined()
-    expect(within(queueList()).queryByText('ahmet')).toBeNull()
-    fireEvent.change(screen.getByLabelText('Kuyrukta ara'), { target: { value: '' } })
-    expect(queueItem('ahmet').getAttribute('aria-current')).toBe('true')
-  })
-
-  it('sıralama değişimi kuyruğu yeniden sıralar ve current ID korunur', async () => {
-    installNeko({
+  it('Çalma Akışı eski arama ve sıralama kontrolleri yerine manuel ok sıralaması sunar', async () => {
+    const { queue } = installNeko({
       selectFiles: async () => fakeSelection([{ id: 'file-z', name: 'zeynep.mp3' }, { id: 'file-a', name: 'ahmet.mp3' }])
     })
     render(<App />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
     await waitForQueueItem('ahmet')
-
     expect(queueItem('zeynep').getAttribute('aria-current')).toBe('true')
+    expect(screen.queryByLabelText('Kuyrukta ara')).toBeNull()
+    expect(screen.queryByPlaceholderText('Şarkı adına göre ara…')).toBeNull()
+    expect(screen.queryByLabelText('Sıralama')).toBeNull()
 
-    fireEvent.change(screen.getByLabelText('Sıralama'), { target: { value: 'title-asc' } })
-
-    const titles = [...queueList().querySelectorAll('.queue-item-title')].map((el) => el.textContent)
+    await waitFor(() => {
+      expect(queue.getState().currentId).not.toBeNull()
+    })
+    const currentId = queue.getState().currentId
+    fireEvent.click(screen.getByRole('button', { name: 'zeynep parçasını aşağı taşı' }))
+    await waitFor(() => {
+      expect(queue.getState().items.map((item) => item.title)).toEqual(['ahmet', 'zeynep'])
+    })
+    const titles = [...queueList().querySelectorAll('.queue-item-title')].map((element) => element.textContent)
     expect(titles).toEqual(['ahmet', 'zeynep'])
+    expect(queue.getState().currentId).toBe(currentId)
     expect(queueItem('zeynep').getAttribute('aria-current')).toBe('true')
   })
 
@@ -347,67 +338,92 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     expect(queueItem('burak').getAttribute('aria-current')).toBe('true')
   })
 
-  it('current çıkarma: engine.clear eski src den ayrıldıktan sonra URL revoke edilir', async () => {
+  it('current çıkarma engineı değiştirir, URL ve byteı korur; Tüm şarkılar yeniden çalabilir', async () => {
     const { engine } = makeEngine()
     const clearSpy = vi.spyOn(engine, 'clear')
-    installNeko({
+    const { queue } = installNeko({
       selectFiles: async () => fakeSelection([{ id: 'file-a', name: 'ahmet.mp3' }, { id: 'file-b', name: 'burak.mp3' }])
     })
     render(<App engine={engine} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
     await waitForQueueItem('burak')
+    await waitFor(() => {
+      expect(queue.getState().items).toHaveLength(2)
+      expect(queue.getState().currentId).not.toBeNull()
+    })
     expect(queueItem('ahmet').getAttribute('aria-current')).toBe('true')
+    const originalAhmet = queue.getState().items.find((item) => item.title === 'ahmet')
+    const originalBytes = originalAhmet ? queue.getBytes(originalAhmet.id) : null
+    expect(originalBytes).not.toBeNull()
+    if (!originalAhmet || !originalBytes) {
+      return
+    }
 
     const spies = getObjectUrlSpies()
     expect(spies).not.toBeNull()
     if (!spies) {
       return
     }
-
-    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını çıkar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını kuyruktan çıkar' }))
     await waitFor(() => {
       expect(clearSpy).toHaveBeenCalled()
-      expect(spies.revokeSpy).toHaveBeenCalled()
-    })
-
-    // Sıralama: clear, revoke'dan önce çağrıldı.
-    const clearCalls = clearSpy.mock.invocationCallOrder[0] ?? -1
-    const revokeCalls = spies.revokeSpy.mock.invocationCallOrder[0] ?? -1
-    expect(clearCalls).toBeLessThan(revokeCalls)
-
-    // Current sonrası aynı indexedeki sonraki parça current olur.
-    await waitFor(() => {
       expect(queueItem('burak').getAttribute('aria-current')).toBe('true')
     })
+    expect(spies.revokeSpy).not.toHaveBeenCalled()
+
+    await waitFor(() => {
+      expect(queue.getState().items.find((item) => item.title === 'ahmet')?.inQueue).toBe(false)
+    })
+    const storedAhmet = queue.getState().items.find((item) => item.title === 'ahmet')
+    expect(storedAhmet).toBeDefined()
+    if (!storedAhmet) {
+      return
+    }
+    expect(storedAhmet.id).toBe(originalAhmet.id)
+    expect([...(queue.getBytes(storedAhmet.id) ?? [])]).toEqual([...originalBytes])
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tüm şarkılar, 2 şarkı' }))
+    expect(screen.getByText('Yalnızca ortak kitaplıkta')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını şimdi çal' }))
+    await waitFor(() => {
+      expect(queue.getState().currentId).toBe(storedAhmet.id)
+      expect(engine.state.status).toBe('playing')
+    })
+    expect(storedAhmet.inQueue).toBe(false)
+    expect(queue.getState().items.find((item) => item.id === storedAhmet.id)?.inQueue).toBe(true)
+    expect(spies.revokeSpy).not.toHaveBeenCalled()
   })
 
-  it('non-current çıkarma oynatmayı etkilemez', async () => {
+  it('non-current çıkarma oynatmayı etkilemez ve kitaplık kaydını silmez', async () => {
     const { engine } = makeEngine()
-    installNeko({
+    const { queue } = installNeko({
       selectFiles: async () => fakeSelection([{ id: 'file-a', name: 'ahmet.mp3' }, { id: 'file-b', name: 'burak.mp3' }])
     })
     render(<App engine={engine} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
     await waitForQueueItem('burak')
-
     fireEvent.click(screen.getByRole('button', { name: 'Oynat' }))
     await waitFor(() => {
       expect(engine.state.status).toBe('playing')
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'burak parçasını çıkar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'burak parçasını kuyruktan çıkar' }))
     await waitFor(() => {
       expect(within(queueList()).queryByText('burak')).toBeNull()
+      expect(queue.getState().items.find((item) => item.title === 'burak')?.inQueue).toBe(false)
     })
 
-    // Current (ahmet) çalmaya devam eder.
     expect(queueItem('ahmet').getAttribute('aria-current')).toBe('true')
     expect(engine.state.status).toBe('playing')
+    expect(queue.getState().items).toHaveLength(2)
+    const spies = getObjectUrlSpies()
+    expect(spies?.revokeSpy).not.toHaveBeenCalled()
   })
 
-  it('unmount: engine temizliği sonrası revokeAll; her URL tam bir kez revoke edilir', async () => {
+  it('unmount: engine temizliği sonrası kitaplıkta kalan tüm URL\'ler tam bir kez revoke edilir', async () => {
     const { engine } = makeEngine()
     const clearSpy = vi.spyOn(engine, 'clear')
     installNeko({
@@ -417,9 +433,7 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
     await waitForQueueItem('burak')
-
-    // Non-current çıkarma: 1 revoke.
-    fireEvent.click(screen.getByRole('button', { name: 'burak parçasını çıkar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'burak parçasını kuyruktan çıkar' }))
     await waitFor(() => {
       expect(within(queueList()).queryByText('burak')).toBeNull()
     })
@@ -428,17 +442,13 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     if (!spies) {
       throw new Error('URL spies bulunamadı')
     }
-    const revokesAfterRemove = spies.revokeSpy.mock.calls.length
-    expect(revokesAfterRemove).toBe(1)
+    expect(spies.revokeSpy).not.toHaveBeenCalled()
 
     unmount()
     await waitFor(() => {
       expect(clearSpy).toHaveBeenCalled()
     })
-
-    // Unmount: kalan 1 URL revoke edilir; toplam tam 2 (exactly-once).
-    expect(spies.revokeSpy.mock.calls.length).toBe(2)
-    // Sıralama: son clear çağrısı unmount revokelarından önce.
+    expect(spies.revokeSpy).toHaveBeenCalledTimes(2)
     const lastClear = clearSpy.mock.invocationCallOrder.at(-1) ?? -1
     const lastRevoke = spies.revokeSpy.mock.invocationCallOrder.at(-1) ?? -1
     expect(lastClear).toBeLessThan(lastRevoke)
@@ -448,7 +458,7 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     installNeko()
     render(<App />)
 
-    const queuePanel = screen.getByRole('region', { name: 'Çalma Kuyruğu' })
+    const queuePanel = screen.getByRole('region', { name: 'Çalma Akışı' })
 
     // Aktif işlem sayacı: arrayBuffer çağrıldığında işlem başlamış sayılır;
     // deferred çözülmeden önce çağrı sayısı 1'in üzerinde olamaz.
@@ -519,7 +529,7 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     installNeko()
     render(<App />)
 
-    const queuePanel = screen.getByRole('region', { name: 'Çalma Kuyruğu' })
+    const queuePanel = screen.getByRole('region', { name: 'Çalma Akışı' })
 
     // İlk drop'un KENDİSİ (koleksiyon aşaması) reddeder: entry.file hata verir
     // ve collectDroppedFiles task'ı redseder. Bu, dosya bazlı catch'in
@@ -551,7 +561,7 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     installNeko()
     render(<App />)
 
-    const queuePanel = screen.getByRole('region', { name: 'Çalma Kuyruğu' })
+    const queuePanel = screen.getByRole('region', { name: 'Çalma Akışı' })
     const deferredA = createDeferred<ArrayBuffer>()
     const fileA = { name: 'yavas.mp3', arrayBuffer: () => deferredA.promise } as unknown as File
     const fileB = new File([new Uint8Array([1])], 'hizli.mp3', { type: 'audio/mpeg' })
@@ -598,7 +608,7 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     installNeko()
     render(<App />)
 
-    const queuePanel = screen.getByRole('region', { name: 'Çalma Kuyruğu' })
+    const queuePanel = screen.getByRole('region', { name: 'Çalma Akışı' })
     const brokenEntry = {
       isFile: true,
       isDirectory: false,
@@ -695,7 +705,7 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     installNeko()
     render(<App />)
 
-    const queuePanel = screen.getByRole('region', { name: 'Çalma Kuyruğu' })
+    const queuePanel = screen.getByRole('region', { name: 'Çalma Akışı' })
     const mp3 = new File([new Uint8Array([1])], 'klasik.mp3', { type: 'audio/mpeg' })
     const txt = new File([new Uint8Array([1])], 'notlar.txt', { type: 'text/plain' })
     fireEvent.drop(queuePanel, { dataTransfer: { items: [], files: [mp3, txt] } })
@@ -713,7 +723,7 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     installNeko()
     render(<App />)
 
-    const queuePanel = screen.getByRole('region', { name: 'Çalma Kuyruğu' })
+    const queuePanel = screen.getByRole('region', { name: 'Çalma Akışı' })
     const ok = new File([new Uint8Array([1])], 'iyi.mp3', { type: 'audio/mpeg' })
     const broken = {
       name: 'bozuk2.mp3',
@@ -740,8 +750,8 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     await waitForQueueItem('klasor')
   })
 
-  it('favoriler içerik kimliğiyle kalıcı olur; filtre ve Now Playing toggle çalışır', async () => {
-    installNeko({
+  it('favoriler Now Playing ve Listeler detayında içerik kimliğiyle kalır; kuyruktan çıkarma silmez', async () => {
+    const { queue } = installNeko({
       selectFiles: async () => fakeSelection([
         { id: 'file-ahmet', name: 'ahmet.mp3' },
         { id: 'file-burak', name: 'burak.mp3' }
@@ -753,137 +763,128 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     await waitForQueueItem('ahmet')
     await waitForQueueItem('burak')
     await waitFor(() => {
+      expect(queue.getState().items).toHaveLength(2)
       expect((screen.getByRole('button', { name: 'Dosya Aç' }) as HTMLButtonElement).disabled).toBe(false)
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını favorilere ekle' }))
-    expect(screen.getByRole('button', { name: 'ahmet parçasını favorilerden çıkar' }).getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByRole('button', { name: 'Favorilerden çıkar' })).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Favorilere ekle' }))
+    expect(screen.getByRole('button', { name: 'Favorilerden çıkar' }).getAttribute('aria-pressed')).toBe('true')
     expect(JSON.parse(window.localStorage.getItem('nekomusic.favorites.v1') ?? '[]')).toHaveLength(1)
 
-    expect(screen.queryByRole('button', { name: 'Favorileri göster' })).toBeNull()
     fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
     fireEvent.click(screen.getByRole('button', { name: 'Favoriler, 1 şarkı' }))
+    expect(screen.getByRole('heading', { level: 3, name: 'Favoriler' })).toBeDefined()
+    expect(screen.getByRole('tab', { name: 'Listeler' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.queryByRole('list', { name: 'Kuyruktaki şarkılar' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Listelere dön' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Kuyruk' }))
     expect(queueItem('ahmet')).toBeDefined()
-    expect(within(queueList()).queryByText('burak')).toBeNull()
-    expect(queueItem('ahmet').getAttribute('aria-current')).toBe('true')
-
-    fireEvent.click(screen.getByRole('button', { name: 'Tüm kuyruğu göster' }))
     expect(queueItem('burak')).toBeDefined()
+
+    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını kuyruktan çıkar' }))
+    await waitFor(() => {
+      expect(within(queueList()).queryByText('ahmet')).toBeNull()
+      expect(queue.getState().items.find((item) => item.title === 'ahmet')?.inQueue).toBe(false)
+    })
+    expect(JSON.parse(window.localStorage.getItem('nekomusic.favorites.v1') ?? '[]')).toHaveLength(1)
     first.unmount()
 
-    // Yeni App kuyruğu ve ses byte'larını depodan geri yükler; favori hash ile eşleşir.
     render(<App />)
-    await waitForQueueItem('ahmet')
     await waitForQueueItem('burak')
-    expect(screen.getByRole('button', { name: 'ahmet parçasını favorilerden çıkar' })).toBeDefined()
-    expect(screen.getByRole('button', { name: 'burak parçasını favorilere ekle' })).toBeDefined()
+    await waitFor(() => {
+      expect((screen.getByRole('button', { name: 'Dosya Aç' }) as HTMLButtonElement).disabled).toBe(false)
+    })
+    expect(within(queueList()).queryByText('ahmet')).toBeNull()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
+    expect(screen.getByRole('button', { name: 'Tüm şarkılar, 2 şarkı' })).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Favoriler, 1 şarkı' }))
+    expect(screen.getByText('ahmet')).toBeDefined()
+    expect(screen.getByText('Ortak kitaplıkta')).toBeDefined()
+
+    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını şimdi çal' }))
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Favorilerden çıkar' })).toBeDefined()
     })
-
     fireEvent.click(screen.getByRole('button', { name: 'Favorilerden çıkar' }))
-    expect(screen.getByRole('button', { name: 'ahmet parçasını favorilere ekle' })).toBeDefined()
     expect(JSON.parse(window.localStorage.getItem('nekomusic.favorites.v1') ?? '[]')).toHaveLength(0)
+    expect(screen.getByText('Bu koleksiyon henüz boş')).toBeDefined()
   })
 
-  it('şarkıyı kuyruktan çıkarmak favori kaydını silmez', async () => {
-    installNeko({
-      selectFiles: async () => fakeSelection([{ id: 'file-ahmet', name: 'ahmet.mp3' }])
-    })
-    render(<App />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
-    await waitForQueueItem('ahmet')
-    await waitFor(() => {
-      expect((screen.getByRole('button', { name: 'Dosya Aç' }) as HTMLButtonElement).disabled).toBe(false)
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını favorilere ekle' }))
-    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını çıkar' }))
-    expect(screen.getByText('Müziklerini buraya bırak')).toBeDefined()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
-    await waitForQueueItem('ahmet')
-    expect(screen.getByRole('button', { name: 'ahmet parçasını favorilerden çıkar' })).toBeDefined()
-  })
-
-  it('çalma listesi içerik kimliğiyle kalıcı olur; filtre current parçayı değiştirmez', async () => {
-    installNeko({
+  it('çalma listesi üyeliği kuyruktan bağımsız kalır; ekle ve tümünü çal farklı sırayı uygular', async () => {
+    const { engine } = makeEngine()
+    const { queue } = installNeko({
       selectFiles: async () => fakeSelection([
         { id: 'file-ahmet', name: 'ahmet.mp3' },
         { id: 'file-burak', name: 'burak.mp3' }
       ])
     })
-    const first = render(<App />)
+    render(<App engine={engine} />)
     fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
     await waitForQueueItem('ahmet')
     await waitForQueueItem('burak')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Yeni Liste' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yeni liste' }))
     fireEvent.change(screen.getByLabelText('Çalma listesi adı'), { target: { value: '  Akşam   sürüşü  ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Oluştur' }))
     const created = JSON.parse(window.localStorage.getItem('nekomusic.playlists.v1') ?? '[]') as Playlist[]
     expect(created).toHaveLength(1)
     expect(created[0]?.name).toBe('Akşam sürüşü')
-    const playlistId = created[0]?.id
-    expect(playlistId).toBeTruthy()
-    expect((screen.getByLabelText('Çalma listesi') as HTMLSelectElement).value).toBe(playlistId)
 
-    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını Akşam sürüşü listesine ekle' }))
-    const withTrack = JSON.parse(window.localStorage.getItem('nekomusic.playlists.v1') ?? '[]') as Playlist[]
-    expect(withTrack[0]?.tracks).toHaveLength(1)
-    expect(withTrack[0]?.tracks[0]?.libraryId).toMatch(/^[a-f0-9]{64}$/)
+    const addTrack = (title: string): void => {
+      if (!screen.queryByLabelText('Ortak kitaplıktan şarkı seç')) {
+        fireEvent.click(screen.getByRole('button', { name: 'Şarkı ekle' }))
+      }
+      const select = screen.getByLabelText('Ortak kitaplıktan şarkı seç') as HTMLSelectElement
+      const option = [...select.options].find((candidate) => candidate.textContent === title)
+      if (!option) {
+        throw new Error(`${title} seçicide bulunamadı`)
+      }
+      fireEvent.change(select, { target: { value: option.value } })
+      fireEvent.click(screen.getByRole('button', { name: 'Koleksiyona ekle' }))
+    }
+    addTrack('burak')
+    addTrack('ahmet')
+    const withTracks = JSON.parse(window.localStorage.getItem('nekomusic.playlists.v1') ?? '[]') as Playlist[]
+    expect(withTracks[0]?.tracks.map((track) => track.title)).toEqual(['burak', 'ahmet'])
+    expect(withTracks[0]?.tracks[0]?.libraryId).toMatch(/^[a-f0-9]{64}$/)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Listeyi Filtrele' }))
-    expect(queueItem('ahmet').getAttribute('aria-current')).toBe('true')
-    expect(within(queueList()).queryByText('burak')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Liste Filtresini Kapat' }))
-    first.unmount()
+    fireEvent.click(screen.getByRole('button', { name: 'Listelere dön' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Kuyruk' }))
+    fireEvent.click(screen.getByRole('button', { name: 'burak parçasını kuyruktan çıkar' }))
+    await waitFor(() => {
+      expect(within(queueList()).queryByText('burak')).toBeNull()
+    })
+    expect(JSON.parse(window.localStorage.getItem('nekomusic.playlists.v1') ?? '[]')[0].tracks).toHaveLength(2)
 
-    // Yeni App kuyruğu geri yükler; liste seçimi oturumluk kalır, üyelik korunur.
-    render(<App />)
-    await waitForQueueItem('ahmet')
-    await waitForQueueItem('burak')
-    expect((screen.getByLabelText('Çalma listesi') as HTMLSelectElement).value).toBe('')
-    fireEvent.change(screen.getByLabelText('Çalma listesi'), { target: { value: playlistId } })
-    fireEvent.click(screen.getByRole('button', { name: 'Listeyi Filtrele' }))
-    expect(queueItem('ahmet')).toBeDefined()
-    expect(within(queueList()).queryByText('burak')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Liste Filtresini Kapat' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Akşam sürüşü, 2 şarkı' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Kuyruğa ekle' }))
+    await waitFor(() => {
+      expect(queue.getState().items.filter((item) => item.inQueue !== false).map((item) => item.title)).toEqual(['ahmet', 'burak'])
+    })
+    expect(queue.getState().items.find((item) => item.title === 'ahmet')?.id).toBe(queue.getState().currentId)
 
-    expect(screen.getByRole('button', { name: 'ahmet parçasını Akşam sürüşü listesinden çıkar' })).toBeDefined()
-    expect(screen.getByRole('button', { name: 'burak parçasını Akşam sürüşü listesine ekle' })).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Tümünü çal' }))
+    await waitFor(() => {
+      expect(engine.state.track?.title).toBe('burak')
+      expect(engine.state.status).toBe('playing')
+      expect(queue.getState().items.filter((item) => item.inQueue !== false).map((item) => item.title)).toEqual(['burak', 'ahmet'])
+    })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Listeyi Filtrele' }))
-    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını Akşam sürüşü listesinden çıkar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını Akşam sürüşü koleksiyonundan çıkar' }))
     const afterRemove = JSON.parse(window.localStorage.getItem('nekomusic.playlists.v1') ?? '[]') as Playlist[]
-    expect(afterRemove[0]?.tracks).toEqual([])
-    expect(screen.getByRole('heading', { level: 3, name: 'ahmet' })).toBeDefined()
-    expect(screen.getByText('2 şarkı')).toBeDefined()
+    expect(afterRemove[0]?.tracks.map((track) => track.title)).toEqual(['burak'])
+    expect(queue.getState().items).toHaveLength(2)
+    expect(queue.getState().items.filter((item) => item.inQueue !== false).map((item) => item.title)).toEqual(['burak', 'ahmet'])
   })
 
-  it('şarkıyı kuyruktan çıkarmak çalma listesi üyeliğini silmez', async () => {
-    installNeko({ selectFiles: async () => fakeSelection([{ id: 'file-ahmet', name: 'ahmet.mp3' }]) })
-    render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
-    await waitForQueueItem('ahmet')
-    fireEvent.click(screen.getByRole('button', { name: 'Yeni Liste' }))
-    fireEvent.change(screen.getByLabelText('Çalma listesi adı'), { target: { value: 'Kalacak' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Oluştur' }))
-    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını Kalacak listesine ekle' }))
-    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını çıkar' }))
-
-    const stored = JSON.parse(window.localStorage.getItem('nekomusic.playlists.v1') ?? '[]') as Playlist[]
-    expect(stored[0]?.tracks).toHaveLength(1)
-    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
-    await waitForQueueItem('ahmet')
-    expect(screen.getByRole('button', { name: 'ahmet parçasını Kalacak listesinden çıkar' })).toBeDefined()
-  })
-
-  it('çalma listesini yeniden adlandırma ve onaylı silme depolamayı günceller', () => {
+  it('çalma listesini Listeler detayında yeniden adlandırma ve onaylı silme depolamayı günceller', () => {
     installNeko()
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Yeni Liste' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yeni liste' }))
     fireEvent.change(screen.getByLabelText('Çalma listesi adı'), { target: { value: 'Eski ad' } })
     fireEvent.click(screen.getByRole('button', { name: 'Oluştur' }))
 
@@ -892,11 +893,13 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Adı Kaydet' }))
     const renamed = JSON.parse(window.localStorage.getItem('nekomusic.playlists.v1') ?? '[]') as Playlist[]
     expect(renamed[0]?.name).toBe('Yeni ad')
+    expect(screen.getByRole('heading', { level: 3, name: 'Yeni ad' })).toBeDefined()
 
     fireEvent.click(screen.getByRole('button', { name: 'Listeyi Sil' }))
     fireEvent.click(screen.getByRole('button', { name: 'Silmeyi Onayla' }))
     expect(JSON.parse(window.localStorage.getItem('nekomusic.playlists.v1') ?? '[]')).toEqual([])
-    expect((screen.getByLabelText('Çalma listesi') as HTMLSelectElement).value).toBe('')
+    expect(screen.getByRole('button', { name: 'Tüm şarkılar, 0 şarkı' })).toBeDefined()
+    expect(screen.queryByRole('combobox', { name: 'Çalma listesi' })).toBeNull()
   })
 
   it('gerçek engine olaylarından dinleme istatistiği üretir ve yeniden mount sonrası korur', async () => {

@@ -48,13 +48,14 @@ async function setVolume(page: Page, value: number): Promise<void> {
 async function readPersistedSummary(page: Page): Promise<string> {
   return page.evaluate(async () => {
     const state = (await window.neko.queue.load()).state
+    const active = state.items.filter((item) => item.inQueue !== false)
     const currentTitle = state.items.find((item) => item.id === state.currentId)?.title ?? 'none'
-    return `${state.items.length}:${currentTitle}:${state.sort}`
+    return `${active.length}:${state.items.length}:${currentTitle}:${state.sort}`
   })
 }
 
-test('kuyruk ve ayarlar gerçek Electron process restart sonrası geri yüklenir', async () => {
-  test.setTimeout(120_000)
+test('ortak kitaplık ve aktif kuyruk gerçek process restart sonrası byte\'ları ile geri yüklenir', async () => {
+  test.setTimeout(180_000)
   let app = await launch()
   const pageErrors: string[] = []
   const consoleErrors: string[] = []
@@ -86,11 +87,13 @@ test('kuyruk ve ayarlar gerçek Electron process restart sonrası geri yüklenir
     await expect(page.locator('#volume')).toHaveValue('37')
     await page.getByRole('button', { name: 'Sessize al' }).click()
     await expect(page.getByRole('button', { name: 'Sesi aç' })).toBeVisible()
-    await page.getByLabel('Sıralama').selectOption('title-desc')
     await queueItem(page, FIXTURE_B.title).click()
     await expect(queueItem(page, FIXTURE_B.title)).toHaveAttribute('aria-current', 'true')
-
-    await expect.poll(() => readPersistedSummary(page)).toBe(`2:${FIXTURE_B.title}:title-desc`)
+    await page.getByRole('button', { name: `${FIXTURE_A.title} parçasını kuyruktan çıkar`, exact: true }).click()
+    await expect(queueItem(page, FIXTURE_A.title)).toHaveCount(0)
+    await expect(queueItem(page, FIXTURE_B.title)).toHaveAttribute('aria-current', 'true')
+    await expect(page.getByLabel('Sıralama', { exact: true })).toHaveCount(0)
+    await expect.poll(() => readPersistedSummary(page)).toBe(`1:2:${FIXTURE_B.title}:added`)
     await expect.poll(() => page.evaluate(() => {
       const settings = JSON.parse(window.localStorage.getItem('nekomusic.settings.v1') ?? '{}') as { volume?: number; muted?: boolean }
       return `${settings.volume}:${settings.muted}`
@@ -102,21 +105,35 @@ test('kuyruk ve ayarlar gerçek Electron process restart sonrası geri yüklenir
     page = await app.firstWindow()
     attachErrorCollectors(page)
 
-    await expect(queueItem(page, FIXTURE_A.title)).toBeVisible()
+    await expect(queueItem(page, FIXTURE_A.title)).toHaveCount(0)
     await expect(queueItem(page, FIXTURE_B.title)).toBeVisible()
     await expect(queueItem(page, FIXTURE_B.title)).toHaveAttribute('aria-current', 'true')
-    await expect(page.getByLabel('Sıralama')).toHaveValue('title-desc')
+    await expect(page.getByLabel('Sıralama', { exact: true })).toHaveCount(0)
     await expect(page.locator('#volume')).toHaveValue('37')
     await expect(page.getByRole('button', { name: 'Sesi aç' })).toBeVisible()
     await expect(page.locator('.track-status')).toHaveText('Hazır')
-    const play = page.getByRole('button', { name: 'Oynat', exact: true })
-    await expect(play).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Oynat', exact: true })).toBeEnabled()
 
-    // Geri yüklenen byte'lar gerçekten çözümlenir ve muted playback ilerler.
-    await play.click()
+    await page.getByRole('button', { name: 'Oynat', exact: true }).click()
     await expect.poll(async () => Number(await page.locator('#seek').inputValue()), { timeout: 15000 }).toBeGreaterThan(0.2)
     await page.getByRole('button', { name: 'Duraklat', exact: true }).click()
     await expect(page.locator('.track-status')).toHaveText('Duraklatıldı')
+
+    const listsTab = page.getByRole('tab', { name: 'Listeler', exact: true })
+    await listsTab.click()
+    await expect(page.getByRole('button', { name: 'Tüm şarkılar, 2 şarkı', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Tüm şarkılar, 2 şarkı', exact: true }).click()
+    await expect(page.locator('.collection-item')).toHaveCount(2)
+    await expect(page.getByText('Yalnızca ortak kitaplıkta', { exact: true })).toBeVisible()
+    await expect(page.getByText('Aktif kuyrukta', { exact: true })).toBeVisible()
+
+    // Process restart sonrası kitaplıkta kalan A kaydının byte'ı gerçekten çalar.
+    await page.getByRole('button', { name: `${FIXTURE_A.title} parçasını şimdi çal`, exact: true }).click()
+    await expect(page.locator('h3.empty-title').first()).toHaveText(FIXTURE_A.title)
+    await expect(page.locator('.track-status')).toHaveText('Çalıyor')
+    await expect.poll(async () => Number(await page.locator('#seek').inputValue()), { timeout: 15000 }).toBeGreaterThan(0.2)
+    await page.getByRole('button', { name: 'Duraklat', exact: true }).click()
+    await expect.poll(() => readPersistedSummary(page)).toBe(`2:2:${FIXTURE_A.title}:added`)
 
     const windowHandle = await app.browserWindow(page)
     await windowHandle.evaluate((win: { setContentSize(width: number, height: number): void }) => {
@@ -129,17 +146,18 @@ test('kuyruk ve ayarlar gerçek Electron process restart sonrası geri yüklenir
     const png = readFileSync(screenshot)
     expect({ width: png.readUInt32BE(16), height: png.readUInt32BE(20) }).toEqual({ width: 1280, height: 720 })
 
-    // Silme de kalıcıdır; üçüncü process açılışında çıkarılan şarkı geri gelmez.
-    await page.getByRole('button', { name: `${FIXTURE_A.title} parçasını çıkar` }).click()
-    await expect(queueItem(page, FIXTURE_A.title)).toHaveCount(0)
-    await expect.poll(() => readPersistedSummary(page)).toBe(`1:${FIXTURE_B.title}:title-desc`)
+    // Üçüncü process: yeniden aktif edilen A ve mevcut B birlikte, current A olarak gelir.
     await app.close()
     app = await launch()
     page = await app.firstWindow()
     attachErrorCollectors(page)
-    await expect(queueItem(page, FIXTURE_A.title)).toHaveCount(0)
+    await expect(queueItem(page, FIXTURE_A.title)).toHaveAttribute('aria-current', 'true')
     await expect(queueItem(page, FIXTURE_B.title)).toBeVisible()
     await expect(page.locator('#volume')).toHaveValue('37')
+    await expect(page.locator('.track-status')).toHaveText('Hazır')
+    await expect.poll(() => readPersistedSummary(page)).toBe(`2:2:${FIXTURE_A.title}:added`)
+    await page.getByRole('tab', { name: 'Listeler', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Tüm şarkılar, 2 şarkı', exact: true })).toBeVisible()
 
     expect(pageErrors).toEqual([])
     expect(consoleErrors).toEqual([])

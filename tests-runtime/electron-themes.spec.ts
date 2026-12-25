@@ -42,8 +42,8 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
       '.content',
       '.now-playing-panel',
       '.queue-panel',
-      '.queue-controls',
-      '.playlist-controls'
+      '.library-tabs',
+      '.queue-heading-row'
     ]
     const bounds = selectors.map((selector) => {
       const element = document.querySelector(selector)

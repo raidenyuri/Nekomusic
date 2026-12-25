@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import {
   addItem,
+  addItemsToQueue,
   canGoNext,
   canGoPrevious,
   createQueueState,
+  ensureItemInQueue,
   filterItems,
+  getQueueItems,
   indexOfCurrent,
+  moveItemBy,
   nextTrack,
   previousTrack,
+  removeFromQueue,
   removeItem,
+  replaceQueueItems,
   selectItem,
   sortItems
 } from '@renderer/queue/queue'
@@ -272,5 +278,115 @@ describe('Queue: monotonik addedAt (regresyon)', () => {
     expect(canGoNext(afterNext)).toBe(false)
     const prev = previousTrack(afterNext)
     expect(prev.nextItem?.id).toBe('b')
+  })
+})
+
+describe('Queue: ortak kitaplık ve aktif çalma akışı', () => {
+  function libraryQueue() {
+    let queue = createQueueState()
+    queue = addItem(queue, 'a', 'A', 'a'.repeat(64)).state
+    queue = addItem(queue, 'b', 'B', 'b'.repeat(64)).state
+    queue = addItem(queue, 'c', 'C', 'c'.repeat(64)).state
+    return queue
+  }
+
+  it('eski kayıtlarda inQueue undefined aktiftir; false yalnız kitaplıkta kalır', () => {
+    const queue = libraryQueue()
+    const withLegacy = {
+      ...queue,
+      items: queue.items.map((item, index) => index === 1 ? { ...item, inQueue: false } : { ...item, inQueue: undefined })
+    }
+    expect(getQueueItems(withLegacy).map((item) => item.id)).toEqual(['a', 'c'])
+    expect(withLegacy.items).toHaveLength(3)
+  })
+
+  it('kuyruktan çıkarma kaydı silmez ve aktif navigasyon false kayıtları atlar', () => {
+    const queue = libraryQueue()
+    const result = removeFromQueue(queue, 'b')
+
+    expect(result.removed?.id).toBe('b')
+    expect(result.newCurrent).toBeNull()
+    expect(result.state.currentId).toBe('a')
+    expect(result.state.items).toHaveLength(3)
+    expect(result.state.items.find((item) => item.id === 'b')?.inQueue).toBe(false)
+    expect(getQueueItems(result.state).map((item) => item.id)).toEqual(['a', 'c'])
+    expect(nextTrack(result.state).nextItem?.id).toBe('c')
+  })
+
+  it('current çıkarma sıradaki aktif parçayı seçer; son aktif çıkarsa current null olur', () => {
+    const queue = libraryQueue()
+    const first = removeFromQueue(queue, 'a')
+    expect(first.newCurrent?.id).toBe('b')
+    expect(first.state.items).toHaveLength(3)
+
+    const second = removeFromQueue(first.state, 'b')
+    const third = removeFromQueue(second.state, 'c')
+    expect(third.newCurrent).toBeNull()
+    expect(third.state.currentId).toBeNull()
+    expect(third.state.items).toHaveLength(3)
+    expect(getQueueItems(third.state)).toEqual([])
+  })
+
+  it('inactive kaydı seçme no-op; ensureItemInQueue yeniden etkinleştirir ve sona ekler', () => {
+    const removed = removeFromQueue(libraryQueue(), 'b').state
+    expect(selectItem(removed, 'b')).toBe(removed)
+    expect(ensureItemInQueue(removed, 'a')).toBe(removed)
+
+    const restored = ensureItemInQueue(removed, 'b')
+    expect(restored.currentId).toBe('a')
+    expect(getQueueItems(restored).map((item) => item.id)).toEqual(['a', 'c', 'b'])
+    expect(restored.items.find((item) => item.id === 'b')?.addedAt).toBe(4)
+    expect(restored.nextAddedAt).toBe(5)
+  })
+
+  it('koleksiyonu kuyruğa eklemek current ve mevcut aktif sırayı korur', () => {
+    const removed = removeFromQueue(libraryQueue(), 'b').state
+    const next = addItemsToQueue(removed, ['b', 'b', 'missing'])
+
+    expect(next.currentId).toBe('a')
+    expect(getQueueItems(next).map((item) => item.id)).toEqual(['a', 'c', 'b'])
+    expect(next.items).toHaveLength(3)
+  })
+
+  it('tümünü çal aktif kuyruğu verilen içerik sırasıyla değiştirir ama kayıtları silmez', () => {
+    const queue = libraryQueue()
+    const next = replaceQueueItems(queue, ['c', 'a', 'c', 'missing'])
+
+    expect(next.currentId).toBe('c')
+    expect(next.sort).toBe('added')
+    expect(getQueueItems(next).map((item) => item.id)).toEqual(['c', 'a'])
+    expect(next.items).toHaveLength(3)
+    expect(next.items.find((item) => item.id === 'b')?.inQueue).toBe(false)
+    expect(nextTrack(next).nextItem?.id).toBe('a')
+  })
+
+  it('boş koleksiyonla değiştirme bütün kayıtları kitaplıkta bırakır', () => {
+    const next = replaceQueueItems(libraryQueue(), [])
+    expect(next.currentId).toBeNull()
+    expect(next.items).toHaveLength(3)
+    expect(getQueueItems(next)).toEqual([])
+  })
+
+  it('ok ile taşıma yalnız aktif kayıtları sayar ve manuel added moduna geçer', () => {
+    let queue = removeFromQueue(libraryQueue(), 'b').state
+    queue = { ...queue, sort: 'title-desc' }
+    const moved = moveItemBy(queue, 'c', -1)
+
+    expect(getQueueItems(moved).map((item) => item.id)).toEqual(['c', 'a'])
+    expect(moved.items.find((item) => item.id === 'b')?.inQueue).toBe(false)
+    expect(moved.sort).toBe('added')
+    expect(moveItemBy(moved, 'missing', 1)).toBe(moved)
+  })
+
+  it('aktif kuyruk boşken yeni ekleme current olur ve eski kitaplık kayıtları korunur', () => {
+    const emptyActive = removeFromQueue(libraryQueue(), 'a').state
+    const withoutB = removeFromQueue(emptyActive, 'b').state
+    const withoutC = removeFromQueue(withoutB, 'c').state
+    const result = addItem(withoutC, 'd', 'D', 'd'.repeat(64))
+
+    expect(result.becameCurrent?.id).toBe('d')
+    expect(result.state.currentId).toBe('d')
+    expect(result.state.items).toHaveLength(4)
+    expect(getQueueItems(result.state).map((item) => item.id)).toEqual(['d'])
   })
 })

@@ -87,7 +87,7 @@ async function assertNoHorizontalOverflow(page: Page): Promise<void> {
     ['body', overflow.body],
     ['.content', overflow.content],
     ['Şimdi Çalınan paneli', overflow.nowPlaying],
-    ['Çalma Kuyruğu paneli', overflow.queue]
+    ['Çalma Akışı paneli', overflow.queue]
   ]
 
   for (const [name, metrics] of targets) {
@@ -296,7 +296,7 @@ test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async 
     await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: 'NekoMusic' })).toBeVisible()
     await expect(page.getByRole('heading', { level: 2, name: 'Şimdi Çalınan' })).toBeVisible()
-    await expect(page.getByRole('heading', { level: 2, name: 'Çalma Kuyruğu' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Çalma Akışı' })).toBeVisible()
     await expect(page.getByText('Çalan şarkı yok')).toBeVisible()
     await expect(page.getByText('Müziklerini buraya bırak')).toBeVisible()
 
@@ -315,7 +315,7 @@ test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async 
 
     const wideLayout = await readPanelLayout(page)
     expect(wideLayout.nowPlaying, 'Şimdi Çalınan paneli bulunamadı').not.toBeNull()
-    expect(wideLayout.queue, 'Çalma Kuyruğu paneli bulunamadı').not.toBeNull()
+    expect(wideLayout.queue, 'Çalma Akışı paneli bulunamadı').not.toBeNull()
     expect(Math.abs((wideLayout.nowPlaying?.y ?? -1) - (wideLayout.queue?.y ?? -2))).toBeLessThan(2)
     expect((wideLayout.queue?.x ?? 0)).toBeGreaterThan((wideLayout.nowPlaying?.x ?? 0) + (wideLayout.nowPlaying?.width ?? 0) / 2)
     await assertNoHorizontalOverflow(page)
@@ -343,7 +343,7 @@ test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async 
 
     const tallLayout = await readPanelLayout(page)
     expect(tallLayout.nowPlaying, 'Şimdi Çalınan paneli bulunamadı').not.toBeNull()
-    expect(tallLayout.queue, 'Çalma Kuyruğu paneli bulunamadı').not.toBeNull()
+    expect(tallLayout.queue, 'Çalma Akışı paneli bulunamadı').not.toBeNull()
     expect(Math.abs((tallLayout.nowPlaying?.x ?? -1) - (tallLayout.queue?.x ?? -2))).toBeLessThan(2)
     expect((tallLayout.queue?.y ?? 0)).toBeGreaterThanOrEqual((tallLayout.nowPlaying?.y ?? 0) + (tallLayout.nowPlaying?.height ?? 0))
     await assertNoHorizontalOverflow(page)
@@ -356,7 +356,7 @@ test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async 
     // Dosya adlarındaki 1024x768 ifadesi viewport bağlamını belirtir;
     // PNG'nin kendi piksel boyutu panelin boundingBox'udur.
     await capturePanelScreenshot(page, 'Şimdi Çalınan', '1024x768-now-playing-panel.png')
-    await capturePanelScreenshot(page, 'Çalma Kuyruğu', '1024x768-queue-panel.png')
+    await capturePanelScreenshot(page, 'Çalma Akışı', '1024x768-queue-panel.png')
 
     expect(errors.pageErrors, `pageerror: ${errors.pageErrors.join(' | ')}`).toEqual([])
     expect(errors.consoleErrors, `console error: ${errors.consoleErrors.join(' | ')}`).toEqual([])

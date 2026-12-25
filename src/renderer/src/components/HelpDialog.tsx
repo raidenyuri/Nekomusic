@@ -89,7 +89,7 @@ export default function HelpDialog({ onClose }: HelpDialogProps): JSX.Element {
           <div>
             <h2 id="help-title">NekoMusic Yardımı</h2>
             <p id="help-description">
-              Yerel MP3 dosyalarını çalmak, kuyruğu düzenlemek ve dinleme istatistiklerini takip etmek için kısa rehber.
+              Yerel MP3 kitaplığını çalmak, çalma akışını düzenlemek ve dinleme istatistiklerini takip etmek için kısa rehber.
             </p>
           </div>
           <button
@@ -106,17 +106,17 @@ export default function HelpDialog({ onClose }: HelpDialogProps): JSX.Element {
         <section className="help-section" aria-labelledby="help-start">
           <h3 id="help-start">Başlarken</h3>
           <p>
-            <strong>Dosya Aç</strong> ile bir veya birden fazla MP3 seç, <strong>Klasör Aç</strong> ile klasörün alt klasörlerindeki MP3 dosyalarını da ekle veya dosyaları <strong>Çalma Kuyruğu</strong> paneline sürükle. Yalnızca MP3 desteklenir.
+            <strong>Dosya Aç</strong> ile bir veya birden fazla MP3 seç, <strong>Klasör Aç</strong> ile klasörün alt klasörlerindeki MP3 dosyalarını da ekle veya dosyaları uygulama paneline sürükle. Eklenenler ortak kitaplığa ve aktif kuyruğa gider. Yalnızca MP3 desteklenir.
           </p>
           <p>
-            Kuyruktaki şarkı adına tıklayarak çalınacak parçayı değiştirebilirsin. Arama ve sıralama görünür kuyruğu düzenler; çıkardığın şarkının sesi ve kuyruk kaydı da silinir.
+            <strong>Kuyruk</strong> sekmesindeki <strong>Çalma Akışı</strong> yalnızca önceki, şimdi ve sıradaki aktif parçaları gösterir. Şarkı adına tıklayarak çalınacak parçayı değiştir, ok düğmeleriyle manuel sırayı düzenle. Kuyruktan çıkarmak şarkıyı silmez; ortak kitaplıkta kalır ve Listeler’den yeniden eklenebilir.
           </p>
         </section>
 
         <section className="help-section" aria-labelledby="help-modes">
           <h3 id="help-modes">Oynatma modları ve dalga</h3>
           <ul>
-            <li><strong>Karışık</strong> düğmesi görünür kuyruğun sırasını değiştirmez; sonraki ve önceki parça ayrı bir karışık sırayı izler. Düğmeyi her açışında sıra yeniden kurulur.</li>
+            <li><strong>Karışık</strong> düğmesi aktif kuyruğun manuel sırasını değiştirmez; sonraki ve önceki parça ayrı bir karışık sırayı izler. Düğmeyi her açışında sıra yeniden kurulur.</li>
             <li><strong>Tekrar</strong> düğmesi Kapalı, Tümü ve Tek modları arasında döner. Tümü sona gelince başa sarar. Tek yalnızca şarkı kendiliğinden bittiğinde aynı şarkıyı yeniden başlatır; manuel sonraki/önceki ve N/P komutlarında normal kuyruk sınırları geçerlidir.</li>
             <li>Karışık çalma ve tekrar seçimi diğer ayarlarla birlikte kaydedilir. Cover içindeki mor dalga dekoratiftir, ses frekansı ölçmez ve azaltılmış hareket tercihi açıkken animasyon yapmaz.</li>
           </ul>
@@ -144,10 +144,12 @@ export default function HelpDialog({ onClose }: HelpDialogProps): JSX.Element {
         </section>
 
         <section className="help-section" aria-labelledby="help-library">
-          <h3 id="help-library">Favoriler, listeler, görünüm ve istatistikler</h3>
+          <h3 id="help-library">Ortak kitaplık, favoriler, listeler ve görünüm</h3>
           <ul>
-            <li>Şarkı satırındaki veya Şimdi Çalınan panelindeki kalp düğmesiyle favori ekle veya çıkar. <strong>Listeler</strong> sekmesindeki Favoriler kartı favori filtresini Kuyruk’ta açar. Kuyruk başlığında kalıcı Favoriler düğmesi yoktur; filtre açıkken <strong>Tüm kuyruğu göster</strong> düğmesi filtreyi kapatır.</li>
-            <li><strong>Listeler</strong> sekmesindeki <strong>+ Yeni liste</strong> düğmesiyle çalma listesi oluştur. İkonlu liste kartı seçimi ve filtreyi Kuyruk’ta açar; yeniden adlandırma, onaylı silme ve şarkı ekleme/çıkarma araçları Kuyruk’ta korunur.</li>
+            <li><strong>Listeler</strong> sekmesinde <strong>Tüm şarkılar</strong>, <strong>Favoriler</strong> ve çalma listesi kartları bulunur. Bir kart, koleksiyon detayını yine Listeler içinde açar; Kuyruk sekmesi filtrelenmez.</li>
+            <li>Şimdi Çalınan panelindeki kalp düğmesiyle current şarkıyı favorilere ekle veya çıkar. Favoriler detayındaki <strong>Şarkı ekle</strong> ve <strong>Çıkar</strong> düğmeleri yalnızca favori üyeliğini değiştirir.</li>
+            <li>Koleksiyonda bir şarkının <strong>Çal</strong> düğmesi onu aktif kuyruğa alıp hemen çalar. <strong>Tümünü çal</strong> aktif kuyruğu koleksiyonla değiştirir; <strong>Kuyruğa ekle</strong> mevcut çalmayı ve sırayı koruyarak ekler. Hiçbiri ortak kitaplıktaki diğer şarkıları silmez.</li>
+            <li><strong>Yeni liste</strong> ile çalma listesi oluştur. Liste detayında şarkı üyeliğini, adı ve onaylı silme işlemini yönet. Listeden şarkı çıkarmak ortak kitaplığı, favorileri ve aktif kuyruğu değiştirmez.</li>
             <li><strong>Tema</strong> seçicisiyle Neko Koyu, Gece Mavisi, Açık, Gece, Sakura, Matcha ve Karamel temaları arasında geçiş yap.</li>
             <li><strong>Ayarlar</strong> diyaloğundan temayı, Rahat/Kompakt yoğunluğu, Akışkan/Ortalanmış genişliği ve hareket tercihini değiştirebilirsin. Varsayılan Akışkan yerleşim sağ ve solda 16 px boşluk bırakır; Ortalanmış içeriği 1320 px ile sınırlar.</li>
             <li>Şimdi Çalınan panelindeki istatistik bölümü gerçek çalma sayısını, dinleme süresini ve son çalma zamanını gösterir. Duraklatma süresi dinleme süresine eklenmez.</li>
@@ -157,10 +159,10 @@ export default function HelpDialog({ onClose }: HelpDialogProps): JSX.Element {
         <section className="help-section" aria-labelledby="help-storage">
           <h3 id="help-storage">Kalıcılık ve gizlilik</h3>
           <p>
-            Kuyruk ve MP3 kopyaları Electron’un yerel uygulama verisinde, favoriler, çalma listeleri, istatistikler ve ayarlar cihazındaki yerel depolamada tutulur. Müzik çalmak için dosyaların karşıya yüklenmez ve orijinal dosya yolları arayüze açılmaz.
+            Ortak kitaplık kaydı, aktif kuyruk ve MP3 kopyaları Electron’un yerel uygulama verisinde; favoriler, çalma listeleri, istatistikler ve ayarlar cihazındaki yerel depolamada tutulur. Müzik çalmak için dosyalar karşıya yüklenmez ve orijinal dosya yolları arayüze açılmaz.
           </p>
           <p>
-            Uygulamayı tamamen kapatıp açtığında kuyruk, ses ayarları, tema, yoğunluk, yerleşim, hareket, karışık çalma ve tekrar modu geri yüklenir; current şarkı otomatik çalmadan ve baştan hazırlanır. Kuyruktaki MP3 kopyaları depolama alanı kullanır ve şarkı kuyruktan çıkarılınca kopyası silinir.
+            Uygulamayı tamamen kapatıp açtığında ortak kitaplık, aktif kuyruk ve ayarlar geri yüklenir; current şarkı otomatik çalmadan ve baştan hazırlanır. Kuyruktan veya bir koleksiyondan çıkarmak MP3 kopyasını silmez. Kitaplıkta kalan şarkılar depolama alanı kullanmaya devam eder ve Tüm şarkılar üzerinden yeniden çalınabilir.
           </p>
         </section>
 
@@ -168,8 +170,8 @@ export default function HelpDialog({ onClose }: HelpDialogProps): JSX.Element {
           <h3 id="help-troubleshooting">Sorun giderme</h3>
           <ul>
             <li>Bir dosya eklenmediyse paneldeki Türkçe uyarıyı oku; yalnızca MP3 dosyaları kabul edilir ve okunamayan dosyalar ayrıca listelenir.</li>
-            <li>Şarkı çalmıyorsa dosyanın bozuk olmadığından ve ses çıktısının sessize alınmadığından emin ol.</li>
-            <li>Kayıtlı kuyruk okunamazsa uygulama seni uyarır ve yeni bir kuyruk başlatır. Dosyaları yeniden ekleyerek devam edebilirsin.</li>
+            <li>Şarkı çalmıyorsa dosyanın bozuk olmadığından ve ses çıktısının sessize alınmadığından emin ol. Koleksiyonda “Ses dosyası kitaplıkta yok” yazan kayıt çalınamaz; aynı MP3 dosyasını yeniden ekle.</li>
+            <li>Kayıtlı kitaplık okunamazsa uygulama seni uyarır ve yeni bir kitaplık başlatır. Dosyaları yeniden ekleyerek devam edebilirsin.</li>
           </ul>
         </section>
 

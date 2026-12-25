@@ -10,7 +10,7 @@ describe('App smoke test', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'NekoMusic' })).toBeDefined()
     expect(screen.getByRole('heading', { level: 2, name: 'Şimdi Çalınan' })).toBeDefined()
-    expect(screen.getByRole('heading', { level: 2, name: 'Çalma Kuyruğu' })).toBeDefined()
+    expect(screen.getByRole('heading', { level: 2, name: 'Çalma Akışı' })).toBeDefined()
   })
 
   it('ana içerik main landmark içinde ve header dışındadır', () => {
@@ -24,7 +24,7 @@ describe('App smoke test', () => {
 
     const nowPlaying = screen.getByRole('heading', { level: 2, name: 'Şimdi Çalınan' })
     expect(main.contains(nowPlaying)).toBe(true)
-    const queue = screen.getByRole('heading', { level: 2, name: 'Çalma Kuyruğu' })
+    const queue = screen.getByRole('heading', { level: 2, name: 'Çalma Akışı' })
     expect(main.contains(queue)).toBe(true)
   })
 })
