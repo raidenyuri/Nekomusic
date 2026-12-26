@@ -1,0 +1,124 @@
+name: Geçici CI log tanısı
+
+on:
+  push:
+    branches: [feature/bottom-player-layout]
+    paths: [.github/workflows/ci-log-diagnostic.yml]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+
+jobs:
+  export-failure-logs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Eski başarısız job kuyruklarını PR yorumlarına yaz
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          python3 - <<'PY'
+          import io
+          import json
+          import os
+          import re
+          import urllib.request
+          import zipfile
+
+          API = 'https://api.github.com'
+          REPO = 'raidenyuri/Nekomusic'
+          MARKER = '<!-- nekomusic-ci-diagnostic:v1 -->'
+          TOKEN = os.environ['GH_TOKEN']
+          HEADERS = {
+              'Authorization': 'Bearer ' + TOKEN,
+              'Accept': 'application/vnd.github+json',
+              'X-GitHub-Api-Version': '2022-11-28',
+              'User-Agent': 'nekomusic-ci-diagnostic'
+          }
+
+          if 'geçici CI tanısını kaldır' in os.environ.get('HEAD_COMMIT_MESSAGE', ''):
+              print('Geçici tanı kaldırıldı; log aktarımı atlandı.')
+              raise SystemExit(0)
+
+          def api(path, method='GET', payload=None):
+              data = None if payload is None else json.dumps(payload).encode('utf-8')
+              headers = dict(HEADERS)
+              if data is not None:
+                  headers['Content-Type'] = 'application/json'
+              request = urllib.request.Request(API + path, data=data, headers=headers, method=method)
+              with urllib.request.urlopen(request, timeout=60) as response:
+                  body = response.read()
+              return json.loads(body.decode('utf-8')) if body else None
+
+          def download_logs(run_id):
+              request = urllib.request.Request(
+                  API + '/repos/' + REPO + '/actions/runs/' + str(run_id) + '/logs',
+                  headers=HEADERS,
+                  method='GET'
+              )
+              with urllib.request.urlopen(request, timeout=120) as response:
+                  return response.read()
+
+          def step_key(name):
+              match = re.search(r'/(\d+)_', name)
+              return (int(match.group(1)) if match else 0, name)
+
+          def compact(text, limit=14000):
+              if len(text) <= limit:
+                  return text
+              return text[:6000] + '\n...[orta bölüm kısaltıldı]...\n' + text[-7000:]
+
+          def job_excerpt(archive, job_name):
+              names = archive.namelist()
+              members = [name for name in names if name.split('/')[0].lower() == job_name.lower()]
+              if not members:
+                  members = [name for name in names if job_name.lower() in name.lower()]
+              if not members:
+                  return 'Job log dizini bulunamadı. Arşiv kayıtları:\n' + '\n'.join(names[:80])
+              chunks = []
+              for name in sorted(members, key=step_key):
+                  chunks.append('=== ' + name + ' ===\n' + archive.read(name).decode('utf-8', errors='replace'))
+              text = '\n'.join(chunks)
+              lines = text.splitlines()
+              pattern = re.compile(r'##\[error\]|error TS\d+|AssertionError|Error:|FAILED|Failed|FAIL!|npm error|ELIFECYCLE|Expected|Received', re.IGNORECASE)
+              interesting = [line for line in lines if pattern.search(line)]
+              selected = []
+              selected.append('=== Hata ve annotation satırları (son 100) ===')
+              selected.extend(interesting[-100:] or ['Eşleşen hata satırı bulunamadı.'])
+              selected.append('=== Son 180 log satırı ===')
+              selected.extend(lines[-180:])
+              return compact('\n'.join(selected).replace('```', "'''"))
+
+          targets = [
+              {'run': 51991139924, 'pr': 32, 'job': 'runtime-smoke', 'job_id': 160749415018},
+              {'run': 51991156913, 'pr': 33, 'job': 'check', 'job_id': 160749470729},
+              {'run': 51991156913, 'pr': 33, 'job': 'runtime-smoke', 'job_id': 160749470403}
+          ]
+          grouped = {32: [], 33: []}
+          archives = {}
+          for target in targets:
+              run_id = target['run']
+              try:
+                  if run_id not in archives:
+                      archives[run_id] = zipfile.ZipFile(io.BytesIO(download_logs(run_id)))
+                  excerpt = job_excerpt(archives[run_id], target['job'])
+              except Exception as error:
+                  excerpt = 'Log indirme/ayrıştırma hatası: ' + repr(error)
+              url = 'https://github.com/' + REPO + '/actions/runs/' + str(run_id) + '/job/' + str(target['job_id'])
+              grouped[target['pr']].append('### ' + target['job'] + ' / run ' + str(run_id) + '\n' + url + '\n\n```text\n' + excerpt + '\n```')
+
+          for pr, sections in grouped.items():
+              body = MARKER + '\n## Geçici CI hata tanısı\n\nYalnızca hata annotation’ları ve log kuyrukları eklendi. Bu yorum, mevcut CI çıktısının bağlı GitHub aracıyla okunabilmesi için oluşturuldu.\n\n' + '\n\n'.join(sections)
+              body = compact(body, 60000)
+              comments = api('/repos/' + REPO + '/issues/' + str(pr) + '/comments?per_page=100')
+              existing = next((comment for comment in comments if MARKER in comment.get('body', '')), None)
+              if existing:
+                  api('/repos/' + REPO + '/issues/comments/' + str(existing['id']), method='PATCH', payload={'body': body})
+                  print('PR #' + str(pr) + ' tanı yorumu güncellendi.')
+              else:
+                  api('/repos/' + REPO + '/issues/' + str(pr) + '/comments', method='POST', payload={'body': body})
+                  print('PR #' + str(pr) + ' tanı yorumu oluşturuldu.')
+          PY
