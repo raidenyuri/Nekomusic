@@ -1,4 +1,5 @@
 import type { NekoQueueApi } from '../../shared/queue-persistence'
+import type { NekoUpdateApi } from '../../shared/update'
 
 export {}
 
@@ -27,6 +28,7 @@ declare global {
       version: string
       files: NekoFilesApi
       queue: NekoQueueApi
+      update?: NekoUpdateApi
     }>
   }
 }

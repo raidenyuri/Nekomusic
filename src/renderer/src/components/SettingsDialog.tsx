@@ -1,4 +1,6 @@
 import { useEffect, useRef, type JSX } from 'react'
+import type { NekoUpdateApi, UpdateStateDto } from '../../../shared/update'
+import { useUpdateSettings } from '../settings/update'
 import {
   DENSITY_IDS,
   LAYOUT_IDS,
@@ -40,21 +42,55 @@ const MOTION_LABELS: Record<MotionId, string> = {
   reduce: 'Azaltılmış hareket'
 }
 
+function getUpdateStatusMessage(
+  state: UpdateStateDto | null,
+  loading: boolean,
+  error: string | null
+): string {
+  if (error) {
+    return error
+  }
+  if (loading || !state) {
+    return 'Güncelleme durumu yükleniyor…'
+  }
+  if (state.message) {
+    return state.message
+  }
+  if (state.status === 'error') {
+    return 'Güncelleme işlemi başarısız. Lütfen tekrar dene.'
+  }
+  if (state.mode === 'disabled') {
+    return 'Bu paket otomatik güncellemeyi desteklemiyor. Updater içeren NSIS kurulumunu kullan; portable exe desteklenmez.'
+  }
+  if (state.currentVersion) {
+    return `Mevcut sürüm: ${state.currentVersion}. Güncellemeleri elle kontrol edebilirsin.`
+  }
+  return 'Güncellemeleri elle kontrol edebilirsin.'
+}
+
 export interface SettingsDialogProps {
   settings: AppearanceSettings
   onChange: (patch: AppearanceSettingsPatch) => void
   onClose: () => void
   saveError?: string | null
+  updateApi?: NekoUpdateApi
 }
 
 export default function SettingsDialog({
   settings,
   onChange,
   onClose,
-  saveError = null
+  saveError = null,
+  updateApi
 }: SettingsDialogProps): JSX.Element {
   const dialogRef = useRef<HTMLElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
+  const {
+    state: updateState,
+    error: updateError,
+    checkForUpdates,
+    installUpdate
+  } = useUpdateSettings(updateApi)
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement
@@ -106,6 +142,17 @@ export default function SettingsDialog({
     }
   }, [onClose])
 
+  const updateLoading = updateApi !== undefined && updateState === null && updateError === null
+  const updateBusy = updateLoading ||
+    updateState?.status === 'checking' ||
+    updateState?.status === 'downloading' ||
+    updateState?.promptOpen === true
+  const updateCheckDisabled = updateApi === undefined || updateBusy ||
+    updateState?.status === 'downloaded' ||
+    (updateState?.mode === 'disabled' && updateError === null)
+  const updateStatusMessage = getUpdateStatusMessage(updateState, updateLoading, updateError)
+  const updateHasError = updateError !== null || updateState?.status === 'error'
+
   return (
     <div
       className="settings-backdrop"
@@ -128,7 +175,7 @@ export default function SettingsDialog({
           <div>
             <h2 id="settings-title">NekoMusic Ayarları</h2>
             <p id="settings-description">
-              Görünümü ekranına göre ayarla. Değişiklikler anında uygulanır ve bu cihazda kaydedilir.
+              Görünüm seçeneklerini ekranına göre ayarla; güncellemeleri de buradan kontrol et. Görünüm değişiklikleri anında uygulanır ve bu cihazda kaydedilir.
             </p>
           </div>
           <button
@@ -214,8 +261,73 @@ export default function SettingsDialog({
           </div>
         </div>
 
+        <section className="settings-update" aria-labelledby="settings-update-title">
+          <div className="settings-update-header">
+            <div>
+              <h3 id="settings-update-title">Güncelleme</h3>
+              <p>GitHub Releases üzerindeki yeni stable sürümü uygulama içinden tara ve indir.</p>
+            </div>
+            <button
+              type="button"
+              className="settings-update-button"
+              disabled={updateCheckDisabled}
+              aria-busy={updateBusy}
+              onClick={() => {
+                void checkForUpdates()
+              }}
+            >
+              Güncellemeleri kontrol et
+            </button>
+          </div>
+
+          {updateState?.currentVersion ? (
+            <p className="settings-update-version">Mevcut sürüm: {updateState.currentVersion}</p>
+          ) : null}
+          <p
+            className="settings-update-status"
+            data-tone={updateHasError ? 'error' : 'normal'}
+            role={updateHasError ? 'alert' : 'status'}
+            aria-live="polite"
+          >
+            {updateStatusMessage}
+          </p>
+
+          {updateState?.status === 'downloading' && updateState.progress !== null ? (
+            <div className="settings-update-progress-row">
+              <progress
+                className="settings-update-progress"
+                max={100}
+                value={updateState.progress}
+                aria-label="Güncelleme indirme ilerlemesi"
+              />
+              <span>%{Math.round(updateState.progress)}</span>
+            </div>
+          ) : null}
+
+          {updateState?.status === 'downloaded' ? (
+            <div className="settings-update-actions">
+              <button
+                type="button"
+                className="settings-update-button"
+                disabled={updateState.promptOpen}
+                onClick={() => {
+                  void installUpdate()
+                }}
+              >
+                {updateState.promptOpen ? 'Kurulum onayı pencerede' : 'Kurulum onayını aç'}
+              </button>
+            </div>
+          ) : null}
+
+          {updateState?.mode === 'unsigned' ? (
+            <p className="settings-update-warning">
+              İmzasız güncelleme: Authenticode yayıncı doğrulaması yapılmaz. Kurulumu yalnızca güvendiğin release için onayla.
+            </p>
+          ) : null}
+        </section>
+
         <p className="settings-footer">
-          Bu seçenekler yalnızca görünümü değiştirir; kuyruk, çalma konumu ve oynatma durumu korunur.
+          Görünüm seçenekleri yalnızca görünümü değiştirir; kuyruk, çalma konumu ve oynatma durumu korunur.
           Kapatmak için <kbd>Escape</kbd> tuşunu da kullanabilirsin.
         </p>
       </section>

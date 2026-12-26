@@ -5,11 +5,13 @@ import { join } from 'node:path'
 import { isNavigationAllowed } from './navigation-policy'
 import { FileSelectionRegistry, disposeFileIpcSelections, registerFileIpcHandlers } from './files'
 import { QueueStore, registerQueueIpcHandlers } from './queue-store'
+import { createDisabledUpdateState } from '../shared/update'
+import { broadcastUpdateState, registerUpdateIpcHandlers } from './update-ipc'
 import {
+  createUpdateController,
   getUpdateConfigMode,
   getUpdatePromptContent,
   isInstalledNsisApp,
-  startUpdateController,
   type UpdateConfigMode
 } from './update-controller'
 
@@ -75,14 +77,25 @@ void app.whenReady().then(() => {
   registerFileIpcHandlers(fileSelectionRegistry)
   const queueStore = new QueueStore(join(app.getPath('userData'), 'queue-v1'))
   registerQueueIpcHandlers(queueStore)
-  createWindow()
 
   // Development, portable, normal CI paketleri ve CI smoke testleri tarama
   // başlatmaz. İmzasız mod yalnızca ayrılmış release config işaretiyle açılır.
   const updateMode = getAutoUpdaterMode()
-  const stopUpdateController = startUpdateController({
+  let updateController: ReturnType<typeof createUpdateController> | null = null
+  registerUpdateIpcHandlers({
+    getState: () => updateController?.getState() ?? createDisabledUpdateState(app.getVersion()),
+    checkForUpdates: async () => {
+      await updateController?.checkForUpdates()
+    },
+    requestInstall: () => updateController?.requestInstall() ?? false
+  })
+
+  const controller = createUpdateController({
     updater: autoUpdater,
     enabled: updateMode !== 'disabled',
+    mode: updateMode,
+    currentVersion: app.getVersion(),
+    onStateChange: broadcastUpdateState,
     promptForInstall: async (version) => {
       const prompt = getUpdatePromptContent(updateMode, version)
       const { response } = await dialog.showMessageBox({
@@ -98,7 +111,9 @@ void app.whenReady().then(() => {
       return response === 0
     }
   })
-  app.once('will-quit', stopUpdateController)
+  updateController = controller
+  createWindow()
+  app.once('will-quit', controller.stop)
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

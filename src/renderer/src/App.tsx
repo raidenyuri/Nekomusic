@@ -1191,6 +1191,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
           onChange={handleAppearanceChange}
           onClose={handleCloseSettings}
           saveError={settingsSaveError}
+          updateApi={window.neko?.update}
         />
       ) : null}
     </div>

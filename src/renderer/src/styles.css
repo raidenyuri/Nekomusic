@@ -2013,6 +2013,10 @@ button.collection-item-title:hover:not(:disabled) {
   overscroll-behavior: contain;
 }
 
+.settings-backdrop {
+  grid-template-rows: minmax(0, 1fr);
+}
+
 .help-dialog {
   width: min(760px, 100%);
   max-height: calc(100vh - 48px);
@@ -2148,7 +2152,9 @@ button.collection-item-title:hover:not(:disabled) {
 
 .settings-dialog {
   width: min(580px, 100%);
-  max-height: calc(100vh - 48px);
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
   padding: 24px;
   overflow-y: auto;
   border: 1px solid var(--surface-border);
@@ -2254,6 +2260,117 @@ button.collection-item-title:hover:not(:disabled) {
   line-height: 1.45;
 }
 
+.settings-update {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--surface-border-subtle);
+  border-radius: 12px;
+  background: var(--inset-bg);
+}
+
+.settings-update-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-update-header h3 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+}
+
+.settings-update-header p,
+.settings-update-version,
+.settings-update-status,
+.settings-update-warning {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  line-height: 1.45;
+}
+
+.settings-update-version,
+.settings-update-status,
+.settings-update-warning {
+  margin-top: 0;
+}
+
+.settings-update-status {
+  color: var(--text-secondary);
+}
+
+.settings-update-status[data-tone='error'] {
+  color: var(--danger-text);
+}
+
+.settings-update-warning {
+  padding-top: 10px;
+  border-top: 1px solid var(--surface-border-subtle);
+  color: var(--text-secondary);
+}
+
+.settings-update-button {
+  min-height: 40px;
+  flex-shrink: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  background: var(--control-bg);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+
+.settings-update-button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.settings-update-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.settings-update-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.settings-update-actions,
+.settings-update-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.settings-update-progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+
+.settings-update-progress-row span {
+  min-width: 42px;
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  text-align: right;
+}
+
+@media (max-width: 720px) {
+  .settings-update-header {
+    flex-direction: column;
+  }
+
+  .settings-update-button {
+    width: 100%;
+  }
+}
+
 .settings-footer {
   margin: 18px 0 0;
   padding-top: 14px;
@@ -2304,9 +2421,12 @@ button.collection-item-title:hover:not(:disabled) {
     padding: 12px;
   }
 
+  .help-dialog {
+    max-height: calc(100vh - 24px);
+  }
+
   .help-dialog,
   .settings-dialog {
-    max-height: calc(100vh - 24px);
     padding: 20px;
   }
 
