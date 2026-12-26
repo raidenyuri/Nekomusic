@@ -103,6 +103,13 @@ test('mor dalga gerçek playing durumunda hareket eder, durur ve reduced-motion 
     await expect(addedFeedback).toHaveCSS('animation-name', 'neko-feedback-in')
     await expect(page.getByLabel('Şarkı ilerlemesi')).toBeEnabled()
 
+    const queueList = page.getByRole('list', { name: 'Kuyruktaki şarkılar' })
+    const timeline = await queueList.evaluate((element) => ({
+      className: element.className,
+      beforeContent: getComputedStyle(element, '::before').content
+    }))
+    expect(timeline).toEqual({ className: 'queue-list', beforeContent: 'none' })
+
     const initial = await readWave(page)
     expect(initial.playing).toBe('false')
     expect(initial.count).toBe(5)

@@ -57,6 +57,18 @@ describe('PlaylistControls kart ve detay görünümü', () => {
     expect(screen.queryByRole('button', { name: 'Listeyi Filtrele' })).toBeNull()
   })
 
+  it('Tüm şarkılar kartı açık kitap yerine dekoratif çift nota simgesi kullanır', () => {
+    render(<PlaylistControls {...controlProps({ playlists: [] })} />)
+
+    const card = screen.getByRole('button', { name: 'Tüm şarkılar, 2 şarkı' })
+    const icon = card.querySelector('svg.library-music-icon')
+    expect(icon).not.toBeNull()
+    expect(icon?.getAttribute('aria-hidden')).toBe('true')
+    expect(icon?.getAttribute('viewBox')).toBe('0 0 24 24')
+    expect(icon?.querySelector('path')?.getAttribute('d')).toBe('M9 18V5l12-2v13')
+    expect(icon?.querySelectorAll('circle')).toHaveLength(2)
+  })
+
   it('oluşturma gerçektir ve başarısızsa form ile girilen ad korunur', () => {
     const onCreate = vi.fn(() => false)
     render(<PlaylistControls {...controlProps({ playlists: [], onCreate })} />)

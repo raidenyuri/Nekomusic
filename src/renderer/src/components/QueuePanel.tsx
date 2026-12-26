@@ -208,7 +208,7 @@ export default function QueuePanel({
             {initialEmpty ? <p className="queue-empty-hint">Üstteki Dosya Aç ve Klasör Aç düğmelerini de kullanabilirsin.</p> : null}
           </div>
         ) : (
-          <ol className="queue-list queue-timeline" aria-label="Kuyruktaki şarkılar">
+          <ol className="queue-list" aria-label="Kuyruktaki şarkılar">
             {items.map((item, index) => {
               const isCurrent = item.id === currentId
               const position = isCurrent

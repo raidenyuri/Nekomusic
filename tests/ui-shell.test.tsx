@@ -200,6 +200,15 @@ describe('QueuePanel', () => {
     expect(onMoveItem).toHaveBeenCalledWith('c', -1)
   })
 
+  it('kuyruk listesi tek şarkıda bile dekoratif timeline sınıfı taşımaz', () => {
+    const item: QueueItem = { id: 'a', libraryId: 'a'.repeat(64), title: 'Ahmet', addedAt: 1 }
+    render(<QueuePanel {...createQueuePanelProps({ items: [item], libraryItems: [item], currentId: 'a' })} />)
+
+    const queue = screen.getByRole('list', { name: 'Kuyruktaki şarkılar' })
+    expect(queue.className).toBe('queue-list')
+    expect(queue.classList.contains('queue-timeline')).toBe(false)
+  })
+
   it('eski arama, sıralama, favori filtresi ve satır koleksiyon kontrollerini render etmez', () => {
     const item: QueueItem = { id: 'a', libraryId: 'a'.repeat(64), title: 'Ahmet', addedAt: 1 }
     render(<QueuePanel {...createQueuePanelProps({ items: [item], libraryItems: [item], currentId: 'a' })} />)

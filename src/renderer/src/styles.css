@@ -1318,17 +1318,6 @@ button {
   scrollbar-color: var(--scrollbar) transparent;
 }
 
-.queue-timeline::before {
-  position: absolute;
-  top: 22px;
-  bottom: 22px;
-  left: 21px;
-  width: 1px;
-  background: var(--surface-border);
-  content: '';
-  pointer-events: none;
-}
-
 .queue-item {
   position: relative;
   display: grid;
@@ -2332,10 +2321,6 @@ button.collection-item-title:hover:not(:disabled) {
   .queue-item-actions {
     grid-column: 3;
     grid-row: 1 / span 2;
-  }
-
-  .queue-timeline::before {
-    left: 19px;
   }
 
   .library-card-list {
