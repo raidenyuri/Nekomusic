@@ -21,6 +21,10 @@ function wave(container: HTMLElement): HTMLElement | null {
   return container.querySelector<HTMLElement>('.playback-wave')
 }
 
+function cover(container: HTMLElement): HTMLElement | null {
+  return container.querySelector<HTMLElement>('.cover-placeholder')
+}
+
 afterEach(cleanup)
 
 describe('PlaybackWave durum eşlemesi', () => {
@@ -41,6 +45,8 @@ describe('PlaybackWave durum eşlemesi', () => {
       expect(element?.getAttribute('aria-hidden')).toBe('true')
       expect(element?.classList.contains('playback-wave--active')).toBe(false)
       expect(element?.querySelectorAll('.playback-wave-bar')).toHaveLength(5)
+      expect(cover(container)?.getAttribute('data-playing')).toBe('false')
+      expect(cover(container)?.classList.contains('cover-placeholder--playing')).toBe(false)
     }
   })
 
@@ -50,9 +56,13 @@ describe('PlaybackWave durum eşlemesi', () => {
     )
     expect(wave(container)?.getAttribute('data-playing')).toBe('true')
     expect(wave(container)?.classList.contains('playback-wave--active')).toBe(true)
+    expect(cover(container)?.getAttribute('data-playing')).toBe('true')
+    expect(cover(container)?.classList.contains('cover-placeholder--playing')).toBe(true)
 
     rerender(<NowPlayingPanel track={TRACK} playback={makeState('paused')} />)
     expect(wave(container)?.getAttribute('data-playing')).toBe('false')
     expect(wave(container)?.classList.contains('playback-wave--active')).toBe(false)
+    expect(cover(container)?.getAttribute('data-playing')).toBe('false')
+    expect(cover(container)?.classList.contains('cover-placeholder--playing')).toBe(false)
   })
 })

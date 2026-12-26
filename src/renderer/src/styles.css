@@ -47,6 +47,9 @@
   --content-max: none;
   --content-inner-max: none;
   --page-gutter: 16px;
+  --motion-panel: 180ms;
+  --motion-fast: 160ms;
+  --motion-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
   font-family: 'Segoe UI', system-ui, sans-serif;
   font-synthesis: none;
 }
@@ -2400,15 +2403,261 @@ button.collection-item-title:hover:not(:disabled) {
   }
 }
 
+/* Odaklı UI hareketi: geri bildirim verir, playback ve kuyruk state'ini değiştirmez. */
+
+.queue-panel {
+  position: relative;
+}
+
+.queue-view:not([hidden]),
+.lists-view,
+.collection-detail,
+.collection-picker,
+.playlist-form,
+.playlist-delete-confirm {
+  animation: neko-panel-in var(--motion-panel) var(--motion-ease);
+}
+
+.help-backdrop,
+.settings-backdrop {
+  animation: neko-backdrop-in var(--motion-fast) ease-out;
+}
+
+.help-dialog,
+.settings-dialog {
+  animation: neko-dialog-in var(--motion-panel) var(--motion-ease);
+}
+
+.queue-item {
+  animation: neko-queue-item-in var(--motion-panel) var(--motion-ease);
+}
+
+.queue-feedback {
+  position: absolute;
+  z-index: 10;
+  right: var(--panel-padding);
+  bottom: var(--panel-padding);
+  left: var(--panel-padding);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--shadow) 32%, transparent);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  pointer-events: none;
+  animation: neko-feedback-in var(--motion-panel) var(--motion-ease);
+}
+
+.queue-feedback--added {
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+  color: var(--accent);
+}
+
+.queue-feedback--removed {
+  border-color: color-mix(in srgb, var(--favorite) 34%, transparent);
+  color: var(--favorite);
+}
+
+.queue-feedback-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.queue-feedback--removed .queue-feedback-dot {
+  border-radius: 2px;
+}
+
+.cover-placeholder > svg {
+  transition: color var(--motion-fast) ease, transform var(--motion-fast) ease;
+}
+
+.cover-placeholder--playing {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--cover-border));
+}
+
+.cover-placeholder--playing > svg {
+  color: var(--accent);
+  animation: neko-cover-float 2400ms ease-in-out infinite alternate;
+}
+
+.cover-placeholder:not(.cover-placeholder--playing) > svg {
+  animation: none;
+}
+
+.playback-wave {
+  transition: opacity var(--motion-fast) ease;
+}
+
+.icon-button {
+  transition: color var(--motion-fast) ease, border-color var(--motion-fast) ease, background var(--motion-fast) ease, box-shadow var(--motion-fast) ease, transform var(--motion-fast) ease;
+}
+
+.icon-button:hover:not(:disabled) {
+  box-shadow: 0 5px 14px color-mix(in srgb, var(--shadow) 20%, transparent);
+}
+
+.library-tab {
+  transition: border-color var(--motion-fast) ease, background var(--motion-fast) ease, color var(--motion-fast) ease, transform var(--motion-fast) ease;
+}
+
+.library-tab:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.library-card {
+  transition: border-color var(--motion-fast) ease, background var(--motion-fast) ease, box-shadow var(--motion-fast) ease, transform var(--motion-fast) ease;
+}
+
+.library-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--shadow) 20%, transparent);
+}
+
+.playlist-new-button,
+.collection-primary-action {
+  transition: background var(--motion-fast) ease, box-shadow var(--motion-fast) ease, transform var(--motion-fast) ease;
+}
+
+.playlist-new-button:hover:not(:disabled),
+.collection-primary-action:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent-strong) 20%, transparent);
+}
+
+.transport-button--skip:hover:not(:disabled),
+.transport-button--mode:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.queue-item,
+.collection-item {
+  transition: border-color var(--motion-fast) ease, background var(--motion-fast) ease, transform var(--motion-fast) ease;
+}
+
+.queue-item:hover,
+.collection-item:hover {
+  transform: translateY(-1px);
+}
+
+.queue-item-title,
+button.collection-item-title {
+  transition: color var(--motion-fast) ease, transform var(--motion-fast) ease;
+}
+
+.queue-item-title:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.queue-item-title:active:not(:disabled),
+button.collection-item-title:active:not(:disabled) {
+  transform: translateY(1px);
+  transition-duration: 80ms;
+}
+
+.icon-button:active:not(:disabled),
+.library-tab:active:not(:disabled),
+.library-card:active:not(:disabled),
+.playlist-new-button:active:not(:disabled),
+.collection-primary-action:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+  transition-duration: 80ms;
+}
+
+.transport-button:active:not(:disabled) {
+  transform: scale(0.92);
+  transition-duration: 80ms;
+}
+
+.transport-button--primary:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+@keyframes neko-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes neko-queue-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes neko-feedback-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes neko-backdrop-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes neko-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes neko-cover-float {
+  from {
+    transform: translateY(2px) rotate(-2deg);
+  }
+
+  to {
+    transform: translateY(-3px) rotate(2deg);
+  }
+}
+
+/* Uygulama ve sistem tercihi bütün keyframe ve geçişleri birlikte kapatır. */
+:root[data-motion='reduce'],
 :root[data-motion='reduce'] *,
 :root[data-motion='reduce'] *::before,
 :root[data-motion='reduce'] *::after {
   scroll-behavior: auto !important;
   transition-duration: 0.01ms !important;
-}
-
-:root[data-motion='reduce'] .playback-wave--active .playback-wave-bar {
-  animation: none;
+  transition-delay: 0ms !important;
+  animation: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2417,9 +2666,7 @@ button.collection-item-title:hover:not(:disabled) {
   *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
-  }
-
-  .playback-wave--active .playback-wave-bar {
-    animation: none;
+    transition-delay: 0ms !important;
+    animation: none !important;
   }
 }

@@ -142,6 +142,31 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     expect(screen.queryByRole('button', { name: 'Duraklat' })).toBeNull()
   })
 
+  it('kuyruk ekleme ve silmeyen çıkarma geri bildirimini anında gösterir', async () => {
+    installNeko({
+      selectFiles: async () => fakeSelection([{ id: 'file-a', name: 'ahmet.mp3' }])
+    })
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dosya Aç' }))
+    await waitForQueueItem('ahmet')
+    await waitFor(() => {
+      expect(screen.getByRole('status').textContent).toContain('1 şarkı kuyruğa eklendi')
+    })
+    await waitFor(() => {
+      expect((screen.getByRole('button', { name: 'Dosya Aç' }) as HTMLButtonElement).disabled).toBe(false)
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'ahmet parçasını kuyruktan çıkar' }))
+    expect(screen.queryByRole('button', { name: 'ahmet parçasını kuyruktan çıkar' })).toBeNull()
+    expect(screen.getByRole('status').textContent).toContain('kuyruktan çıkarıldı')
+    expect(screen.getByRole('status').textContent).toContain('ortak kitaplıkta kaldı')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tüm şarkılar, 1 şarkı' }))
+    expect(screen.getByText('Yalnızca ortak kitaplıkta')).toBeDefined()
+  })
+
   it('MP3 dışı dosya reddedilir (gerçekçi DTO); kuyrukta görünmez', async () => {
     installNeko({
       // Gerçekçi main DTO'su: rejected dosya files listesinde YOK.

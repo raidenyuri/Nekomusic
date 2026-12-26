@@ -150,6 +150,9 @@ test('Ayarlar gerçek Electron’da erişilebilir, responsive, kalıcı ve gör�
     await settingsButton.click()
     const dialog = page.getByRole('dialog', { name: 'NekoMusic Ayarları' })
     await expect(dialog).toBeVisible()
+    await expect(dialog).toHaveCSS('animation-name', 'neko-dialog-in')
+    await expect(dialog).toHaveCSS('animation-duration', '0.18s')
+    await expect(page.locator('.settings-backdrop')).toHaveCSS('animation-name', 'neko-backdrop-in')
     await expect(settingsButton).toHaveAttribute('aria-expanded', 'true')
     const close = page.getByRole('button', { name: 'Ayarları kapat', exact: true })
     await expect(close).toBeFocused()
@@ -182,6 +185,8 @@ test('Ayarlar gerçek Electron’da erişilebilir, responsive, kalıcı ve gör�
 
     // Açık sistem tercihine rağmen uygulamanın kendi reduce seçimi animasyonu kapatır.
     await expect(motionProbe).toHaveCSS('animation-name', 'none')
+    await expect(dialog).toHaveCSS('animation-name', 'none')
+    await expect(page.locator('.queue-view')).toHaveCSS('animation-name', 'none')
     const transitionSeconds = await close.evaluate((element) => Number.parseFloat(getComputedStyle(element).transitionDuration))
     expect(transitionSeconds).toBeLessThan(0.001)
     await page.locator('#settings-motion-probe').evaluate((element) => element.remove())

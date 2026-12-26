@@ -11,6 +11,7 @@ export function createQueuePanelProps(overrides: Partial<QueuePanelProps> = {}):
     busy: false,
     dragActive: false,
     summaryError: null,
+    feedback: null,
     shuffle: false,
     favorites: [],
     playlists: [],

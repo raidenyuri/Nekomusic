@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { _electron, type ElectronApplication } from 'playwright'
 import { join } from 'node:path'
 import { mkdirSync, readFileSync } from 'node:fs'
@@ -21,6 +21,14 @@ async function setViewport(app: ElectronApplication, page: Page, width: number, 
 function readPngSize(path: string): { width: number; height: number } {
   const buffer = readFileSync(path)
   return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) }
+}
+
+async function readTransform(locator: Locator): Promise<{ scaleX: number; translateY: number }> {
+  return locator.evaluate((element) => {
+    const transform = getComputedStyle(element).transform
+    const matrix = new DOMMatrix(transform === 'none' ? 'matrix(1, 0, 0, 1, 0, 0)' : transform)
+    return { scaleX: matrix.a, translateY: matrix.m42 }
+  })
 }
 
 async function capture(page: Page, name: string, width: number, height: number): Promise<void> {
@@ -64,12 +72,22 @@ test('Tüm şarkılar, Favoriler ve liste kartları gerçek Electron’da Listel
     await expect(page.getByRole('button', { name: 'Tüm şarkılar, 0 şarkı', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Favoriler, 0 şarkı', exact: true })).toBeVisible()
     await expect(page.getByText('Henüz çalma listen yok. Yeni liste düğmesiyle ilk listeni oluştur.', { exact: true })).toBeVisible()
+    await expect(page.locator('.lists-view')).toHaveCSS('animation-name', 'neko-panel-in')
+    await expect(page.locator('.lists-view')).toHaveCSS('animation-duration', '0.18s')
 
-    await page.getByRole('button', { name: 'Yeni liste', exact: true }).click()
+    const newListButton = page.getByRole('button', { name: 'Yeni liste', exact: true })
+    await newListButton.hover()
+    await expect.poll(() => readTransform(newListButton)).toEqual({ scaleX: 1, translateY: -1 })
+    await page.mouse.down()
+    await expect.poll(async () => (await readTransform(newListButton)).scaleX).toBeLessThan(0.99)
+    await expect.poll(async () => (await readTransform(newListButton)).translateY).toBe(0)
+    await page.mouse.up()
+    await expect(page.locator('.playlist-form')).toHaveCSS('animation-name', 'neko-panel-in')
     await page.getByRole('textbox', { name: 'Çalma listesi adı', exact: true }).fill(PLAYLIST_NAME)
     await page.getByRole('button', { name: 'Oluştur', exact: true }).click()
     await expect(page.getByRole('heading', { level: 3, name: PLAYLIST_NAME, exact: true })).toBeVisible()
     await expect(page.getByText('Bu koleksiyon henüz boş', { exact: true })).toBeVisible()
+    await expect(page.locator('.collection-detail')).toHaveCSS('animation-name', 'neko-panel-in')
     await expect(listsTab).toHaveAttribute('aria-selected', 'true')
     await expect(queueTab).toHaveAttribute('aria-selected', 'false')
     await expect(page.getByRole('button', { name: 'Tüm şarkılar, 0 şarkı', exact: true })).toHaveCount(0)
@@ -90,7 +108,12 @@ test('Tüm şarkılar, Favoriler ve liste kartları gerçek Electron’da Listel
     await page.reload()
     await listsTab.click()
     await expect(playlistCard).toBeVisible()
-    await playlistCard.click()
+    await playlistCard.hover()
+    await expect.poll(() => readTransform(playlistCard)).toEqual({ scaleX: 1, translateY: -2 })
+    await page.mouse.down()
+    await expect.poll(async () => (await readTransform(playlistCard)).scaleX).toBeLessThan(0.99)
+    await expect.poll(async () => (await readTransform(playlistCard)).translateY).toBe(0)
+    await page.mouse.up()
     await expect(listsTab).toHaveAttribute('aria-selected', 'true')
     await expect(queueTab).toHaveAttribute('aria-selected', 'false')
     await expect(page.getByRole('heading', { level: 3, name: PLAYLIST_NAME, exact: true })).toBeVisible()
