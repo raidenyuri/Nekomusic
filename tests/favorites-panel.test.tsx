@@ -20,7 +20,7 @@ function openLists(): void {
 }
 
 describe('Favoriler ve ortak kitaplık bileşenleri', () => {
-  it('Kuyruk satırında favori düğmesi olmaz; favoriteler yalnız Listeler detayında yönetilir', () => {
+  it('Kuyruk satırında favori düğmesi olmaz; Listeler kısayolu mevcut detay akışını korur', () => {
     const onOpenFavorites = vi.fn()
     const onToggleFavorite = vi.fn()
     const props = createQueuePanelProps({

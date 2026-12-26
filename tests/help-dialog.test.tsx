@@ -22,6 +22,8 @@ describe('HelpDialog', () => {
     expect(within(dialog).getByText(/Rahat\/Kompakt yoğunluğu/)).toBeDefined()
     expect(within(dialog).getByText(/çalma listesi oluştur/)).toBeDefined()
     expect(within(dialog).getByText(/koleksiyon detayını yine Listeler içinde açar/)).toBeDefined()
+    expect(within(dialog).getByText(/Favoriler sekmesi doğrudan favori detayını açar/)).toBeDefined()
+    expect(within(dialog).getByText(/Alt çalma çubuğundaki kalp düğmesiyle/)).toBeDefined()
     expect(within(dialog).getByText(/aktif kuyruğu koleksiyonla değiştirir/)).toBeDefined()
     expect(within(dialog).getByText(/Yardım veya Ayarlar açıkken/)).toBeDefined()
     expect(within(dialog).getByText(/Kitaplıkta kalan şarkılar depolama alanı kullanmaya devam eder/)).toBeDefined()

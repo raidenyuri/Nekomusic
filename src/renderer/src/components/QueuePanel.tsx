@@ -6,6 +6,17 @@ import type { QueueFeedbackContent } from '../queue/queue-feedback'
 import ListsPanel from './ListsPanel'
 import type { CollectionKind } from './CollectionDetail'
 
+const LIBRARY_VIEWS = ['queue', 'lists', 'favorites'] as const
+type LibraryView = (typeof LIBRARY_VIEWS)[number]
+
+function libraryTabId(view: LibraryView): string {
+  return `${view}-tab`
+}
+
+function libraryViewId(view: LibraryView): string {
+  return `${view}-view`
+}
+
 function ImportIcon(): JSX.Element {
   return (
     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -95,35 +106,53 @@ export default function QueuePanel({
   onDragLeave,
   onDrop
 }: QueuePanelProps): JSX.Element {
-  const [activeView, setActiveView] = useState<'queue' | 'lists'>('queue')
+  const [activeView, setActiveView] = useState<LibraryView>('queue')
   const currentIndex = items.findIndex((item) => item.id === currentId)
   const initialEmpty = items.length === 0 && libraryItems.length === 0
+
+  const selectView = (nextView: LibraryView): void => {
+    setActiveView(nextView)
+    if (nextView === 'favorites') {
+      onOpenFavorites()
+    } else if (activeView === 'favorites') {
+      onCloseCollection()
+    }
+  }
 
   const handleViewKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
       return
     }
     event.preventDefault()
-    const nextView = event.key === 'Home'
-      ? 'queue'
-      : event.key === 'End'
-        ? 'lists'
-        : activeView === 'queue'
-          ? 'lists'
-          : 'queue'
-    setActiveView(nextView)
-    document.getElementById(nextView === 'queue' ? 'queue-tab' : 'lists-tab')?.focus()
+    event.stopPropagation()
+    const activeIndex = LIBRARY_VIEWS.indexOf(activeView)
+    let nextIndex = activeIndex
+    if (event.key === 'Home') {
+      nextIndex = 0
+    } else if (event.key === 'End') {
+      nextIndex = LIBRARY_VIEWS.length - 1
+    } else if (event.key === 'ArrowRight') {
+      nextIndex = (activeIndex + 1) % LIBRARY_VIEWS.length
+    } else {
+      nextIndex = (activeIndex - 1 + LIBRARY_VIEWS.length) % LIBRARY_VIEWS.length
+    }
+    const nextView = LIBRARY_VIEWS[nextIndex] ?? 'queue'
+    selectView(nextView)
+    document.getElementById(libraryTabId(nextView))?.focus()
   }
 
   const closeCollection = (): void => {
     onCloseCollection()
+    if (activeView === 'favorites') {
+      setActiveView('lists')
+    }
     document.getElementById('lists-tab')?.focus()
   }
 
   return (
     <section
       className={dragActive ? 'panel queue-panel drag-active' : 'panel queue-panel'}
-      aria-labelledby={activeView === 'queue' ? 'queue-heading' : 'lists-tab'}
+      aria-labelledby={activeView === 'queue' ? 'queue-heading' : libraryTabId(activeView)}
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
@@ -138,7 +167,7 @@ export default function QueuePanel({
           aria-controls="queue-view"
           tabIndex={activeView === 'queue' ? 0 : -1}
           onClick={() => {
-            setActiveView('queue')
+            selectView('queue')
           }}
         >
           Kuyruk
@@ -152,10 +181,24 @@ export default function QueuePanel({
           aria-controls="lists-view"
           tabIndex={activeView === 'lists' ? 0 : -1}
           onClick={() => {
-            setActiveView('lists')
+            selectView('lists')
           }}
         >
           Listeler
+        </button>
+        <button
+          type="button"
+          id="favorites-tab"
+          className={activeView === 'favorites' ? 'library-tab library-tab--active' : 'library-tab'}
+          role="tab"
+          aria-selected={activeView === 'favorites'}
+          aria-controls="favorites-view"
+          tabIndex={activeView === 'favorites' ? 0 : -1}
+          onClick={() => {
+            selectView('favorites')
+          }}
+        >
+          Favoriler
         </button>
       </div>
 
@@ -295,13 +338,15 @@ export default function QueuePanel({
         <p className="drop-hint" role="status">Dosyaları bırakarak ortak kitaplığa ve kuyruğa ekle</p>
       ) : null}
 
-      {activeView === 'lists' ? (
+      {activeView !== 'queue' ? (
         <ListsPanel
+          viewId={libraryViewId(activeView)}
+          labelledBy={libraryTabId(activeView)}
           libraryItems={libraryItems}
           favorites={favorites}
           playlists={playlists}
           selectedPlaylist={selectedPlaylist}
-          openCollection={openCollection}
+          openCollection={activeView === 'favorites' ? 'favorites' : openCollection}
           busy={busy}
           onOpenLibrary={onOpenLibrary}
           onOpenFavorites={onOpenFavorites}

@@ -19,10 +19,19 @@ interface RendererErrorCollector {
   attach(page: Page): void
 }
 
+interface LayoutBox {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 interface PanelLayout {
-  nowPlaying: { x: number; y: number; width: number; height: number } | null
-  queue: { x: number; y: number; width: number; height: number } | null
-  gridColumns: number
+  nowPlaying: LayoutBox | null
+  queue: LayoutBox | null
+  content: LayoutBox | null
+  viewportWidth: number
+  viewportHeight: number
 }
 
 const SCREENSHOT_DIR = join(import.meta.dirname, '..', 'test-results', 'screenshots')
@@ -139,14 +148,30 @@ async function readPanelLayout(page: Page): Promise<PanelLayout> {
       return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
     }
 
-    const columns = content ? getComputedStyle(content).gridTemplateColumns.split(' ').filter(Boolean).length : -1
-
     return {
       nowPlaying: box(nowPlaying),
       queue: box(queue),
-      gridColumns: columns
+      content: box(content),
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight
     }
   })
+}
+
+async function assertBottomPlayerLayout(page: Page): Promise<void> {
+  const layout = await readPanelLayout(page)
+  if (!layout.nowPlaying || !layout.queue || !layout.content) {
+    throw new Error('Alt çalma çubuğu geometrisi için layout öğeleri bulunamadı')
+  }
+  const player = layout.nowPlaying
+  const queue = layout.queue
+  const content = layout.content
+
+  expect(player.x).toBe(0)
+  expect(Math.abs(player.width - layout.viewportWidth)).toBeLessThanOrEqual(1)
+  expect(Math.abs(player.y + player.height - layout.viewportHeight)).toBeLessThanOrEqual(2)
+  expect(Math.abs(content.y + content.height - player.y)).toBeLessThanOrEqual(2)
+  expect(player.y).toBeGreaterThanOrEqual(queue.y + queue.height - 2)
 }
 
 function readPngSize(path: string): { width: number; height: number } {
@@ -241,8 +266,10 @@ async function assertFluidLayout(page: Page, expectedWidth: number): Promise<voi
   expect(metrics.pageGutter).toBe('16px')
   expect(metrics.content.x).toBe(0)
   expect(metrics.content.width).toBe(expectedWidth)
-  expectGap(metrics.nowPlaying.x, 'Sol panel boşluğu')
-  expectGap(expectedWidth - metrics.queue.right, 'Sağ panel boşluğu')
+  expect(metrics.nowPlaying.x).toBe(0)
+  expect(metrics.nowPlaying.width).toBe(expectedWidth)
+  expectGap(metrics.queue.x, 'İçerik sol boşluğu')
+  expectGap(expectedWidth - metrics.queue.right, 'İçerik sağ boşluğu')
   expectGap(metrics.brand.x, 'Header sol boşluğu')
   expectGap(expectedWidth - metrics.actions.right, 'Header sağ boşluğu')
   expectGap(metrics.header.x, 'Header kapsayıcı sol boşluğu')
@@ -307,54 +334,24 @@ test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async 
 
     mkdirSync(SCREENSHOT_DIR, { recursive: true })
 
-    // 1280x720 içerik viewport'u: iki sütunlu düzen
-    await setContentSize(app, page, { width: 1280, height: 720 })
-    await expect
-      .poll(async () => (await readPanelLayout(page)).gridColumns)
-      .toBe(2)
+    for (const size of [
+      { width: 1280, height: 720 },
+      { width: 1600, height: 900 },
+      { width: 1024, height: 768 }
+    ] as const) {
+      await setContentSize(app, page, size)
+      await assertBottomPlayerLayout(page)
+      if (size.width === 1600) {
+        await assertFluidLayout(page, size.width)
+      }
+      await assertNoHorizontalOverflow(page)
+      await assertAccessibleRangeLabels(page)
+      await assertNoPixelDecorations(page)
+      await captureViewportScreenshot(page, `${size.width}x${size.height}.png`, size)
+    }
 
-    const wideLayout = await readPanelLayout(page)
-    expect(wideLayout.nowPlaying, 'Şimdi Çalınan paneli bulunamadı').not.toBeNull()
-    expect(wideLayout.queue, 'Çalma Akışı paneli bulunamadı').not.toBeNull()
-    expect(Math.abs((wideLayout.nowPlaying?.y ?? -1) - (wideLayout.queue?.y ?? -2))).toBeLessThan(2)
-    expect((wideLayout.queue?.x ?? 0)).toBeGreaterThan((wideLayout.nowPlaying?.x ?? 0) + (wideLayout.nowPlaying?.width ?? 0) / 2)
-    await assertNoHorizontalOverflow(page)
-    await assertAccessibleRangeLabels(page)
-    await assertNoPixelDecorations(page)
-    await captureViewportScreenshot(page, '1280x720.png', { width: 1280, height: 720 })
-
-    // 1600x900 içerik viewport'u: akışkan genişlik ve ortak 16 px kenar boşluğu
-    await setContentSize(app, page, { width: 1600, height: 900 })
-    await expect
-      .poll(async () => (await readPanelLayout(page)).gridColumns)
-      .toBe(2)
-
-    await assertFluidLayout(page, 1600)
-    await assertNoHorizontalOverflow(page)
-    await assertAccessibleRangeLabels(page)
-    await assertNoPixelDecorations(page)
-    await captureViewportScreenshot(page, '1600x900.png', { width: 1600, height: 900 })
-
-    // 1024x768 içerik viewport'u: tek sütun, paneller alt alta
-    await setContentSize(app, page, { width: 1024, height: 768 })
-    await expect
-      .poll(async () => (await readPanelLayout(page)).gridColumns)
-      .toBe(1)
-
-    const tallLayout = await readPanelLayout(page)
-    expect(tallLayout.nowPlaying, 'Şimdi Çalınan paneli bulunamadı').not.toBeNull()
-    expect(tallLayout.queue, 'Çalma Akışı paneli bulunamadı').not.toBeNull()
-    expect(Math.abs((tallLayout.nowPlaying?.x ?? -1) - (tallLayout.queue?.x ?? -2))).toBeLessThan(2)
-    expect((tallLayout.queue?.y ?? 0)).toBeGreaterThanOrEqual((tallLayout.nowPlaying?.y ?? 0) + (tallLayout.nowPlaying?.height ?? 0))
-    await assertNoHorizontalOverflow(page)
-    await assertAccessibleRangeLabels(page)
-    await assertNoPixelDecorations(page)
-    await captureViewportScreenshot(page, '1024x768.png', { width: 1024, height: 768 })
-
-    // Tek sütunda kuyruk paneli görünür alanın dışında kalabileceği için
-    // görsel inceleme amacıyla her iki panelin ayrı screenshot'u da alınır.
-    // Dosya adlarındaki 1024x768 ifadesi viewport bağlamını belirtir;
-    // PNG'nin kendi piksel boyutu panelin boundingBox'udur.
+    // Panel screenshot'ları viewport bağlamını dosya adında, PNG boyutunu kendi
+    // boundingBox değerinde korur. Çalma çubuğu artık main dışında en altta durur.
     await capturePanelScreenshot(page, 'Şimdi Çalınan', '1024x768-now-playing-panel.png')
     await capturePanelScreenshot(page, 'Çalma Akışı', '1024x768-queue-panel.png')
 

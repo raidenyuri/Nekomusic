@@ -133,7 +133,7 @@ async function assertMinimalPlayerGeometry(page: Page): Promise<void> {
   await expect.poll(async () => {
     const bounds = await primaryButton.boundingBox()
     return bounds ? `${bounds.width}x${bounds.height}` : 'missing'
-  }).toBe('62x62')
+  }).toBe('46x46')
   const seek = page.getByRole('slider', { name: 'Şarkı ilerlemesi', exact: true })
   await expect(seek).toBeVisible()
   await expect(seek).toBeEnabled()
@@ -178,16 +178,16 @@ async function assertMinimalPlayerGeometry(page: Page): Promise<void> {
   expect(geometry.seekBeforeTimes, 'Süreler ilerleme çubuğunun altında olmalı').toBe(true)
   expect(geometry.modes).toHaveLength(2)
   for (const button of geometry.modes) {
-    expect(button.width).toBe(42)
-    expect(button.height).toBe(42)
+    expect(button.width).toBe(36)
+    expect(button.height).toBe(36)
     expect(['50%', '50% 50%', `${button.width / 2}px`, `${button.width / 2}px ${button.height / 2}px`]).toContain(button.radius)
     expect(button.text, 'Mod düğmeleri yalnız ikon içermeli').toBe('')
   }
-  expect(geometry.primary.width).toBe(62)
-  expect(geometry.primary.height).toBe(62)
+  expect(geometry.primary.width).toBe(46)
+  expect(geometry.primary.height).toBe(46)
   expect(['50%', '50% 50%', `${geometry.primary.width / 2}px`, `${geometry.primary.width / 2}px ${geometry.primary.height / 2}px`]).toContain(geometry.primary.radius)
   expect(geometry.volumeWidth).toBeGreaterThan(0)
-  expect(geometry.volumeWidth).toBeLessThanOrEqual(420)
+  expect(geometry.volumeWidth).toBeLessThanOrEqual(180)
   expect(geometry.volumeRangeHeight).toBe(20)
   expect(geometry.volumeValue).toMatch(/^(?:\d+%|Kapalı)$/)
 

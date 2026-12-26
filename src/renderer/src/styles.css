@@ -306,39 +306,30 @@ button {
 /* Content layout */
 
 .content {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: var(--gap);
   width: 100%;
   max-width: var(--content-max);
   margin: 0 auto;
-  padding: 10px var(--page-gutter) 28px;
+  padding: 10px var(--page-gutter) 12px;
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar) transparent;
 }
 
-.content::-webkit-scrollbar,
+.lists-view::-webkit-scrollbar,
 .queue-list::-webkit-scrollbar {
   width: 8px;
 }
 
-.content::-webkit-scrollbar-thumb,
+.lists-view::-webkit-scrollbar-thumb,
 .queue-list::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: 999px;
   background: var(--scrollbar);
   background-clip: padding-box;
-}
-
-@media (min-width: 1100px) {
-  .content {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: stretch;
-  }
 }
 
 .panel {
@@ -363,19 +354,257 @@ button {
 
 /* Now playing */
 
-.now-playing-panel {
-  justify-content: center;
-  gap: clamp(10px, 1.5vh, 16px);
-  padding: clamp(20px, 3vh, 32px) clamp(20px, 3vw, 40px);
+.now-playing-panel.player-bar {
+  position: relative;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) minmax(320px, 1.5fr) minmax(230px, 1fr);
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 96px;
+  flex-shrink: 0;
+  padding: 10px var(--page-gutter);
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+  border-radius: 0;
+  background: linear-gradient(180deg, var(--panel-highlight), transparent), var(--surface-raised);
+  box-shadow: 0 -12px 32px color-mix(in srgb, var(--shadow) 28%, transparent);
 }
 
-.now-playing-heading {
-  align-self: flex-start;
-  color: var(--text-muted);
+.player-track,
+.player-center,
+.player-actions {
+  min-width: 0;
+}
+
+.player-track {
+  display: flex;
+  grid-column: 1;
+  grid-row: 1;
+  align-items: center;
+  gap: 10px;
+}
+
+.player-center {
+  display: flex;
+  grid-column: 2;
+  grid-row: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+
+.player-actions {
+  display: flex;
+  grid-column: 3;
+  grid-row: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.player-bar .track-meta {
+  flex: 1;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.player-bar .track-title {
+  overflow: hidden;
+  font-size: 0.86rem;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-bar .track-status {
   font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+}
+
+.player-bar .track-meta .empty-hint {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.68rem;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-bar .favorite-button {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  align-self: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.player-bar .favorite-button span {
+  display: none;
+}
+
+.player-bar .playback-error {
+  position: absolute;
+  z-index: 30;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  width: min(480px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  background: var(--surface-raised);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--shadow) 32%, transparent);
+}
+
+.player-bar .transport-row {
+  gap: 8px;
+}
+
+.player-bar .transport-button,
+.player-bar .transport-button--mode {
+  width: 36px;
+  height: 36px;
+}
+
+.player-bar .transport-button--primary {
+  width: 46px;
+  height: 46px;
+}
+
+.player-bar .progress-row {
+  gap: 0;
+}
+
+.player-bar .volume-row {
+  justify-content: flex-end;
+  gap: 6px;
+  width: min(180px, 100%);
+  max-width: 180px;
+  margin: 0;
+}
+
+.player-bar .volume-row .range {
+  min-width: 50px;
+}
+
+.player-statistics {
+  position: static;
+  flex-shrink: 0;
+}
+
+.player-statistics .statistics-panel {
+  width: auto;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+
+.player-statistics .statistics-summary {
+  min-height: 34px;
+  padding: 7px 9px;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  background: var(--control-bg);
+  color: var(--text-secondary);
+  font-size: 0.68rem;
+  white-space: nowrap;
+  list-style: none;
+}
+
+.player-statistics .statistics-summary::-webkit-details-marker {
+  display: none;
+}
+
+.player-statistics .statistics-panel[open] .statistics-summary {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.player-statistics .statistics-content {
+  position: absolute;
+  z-index: 40;
+  right: var(--page-gutter);
+  bottom: calc(100% + 8px);
+  width: min(420px, calc(100vw - 32px));
+  max-height: min(480px, calc(100vh - 180px));
+  padding: 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  box-shadow: 0 14px 36px color-mix(in srgb, var(--shadow) 42%, transparent);
+}
+
+.player-statistics .statistics-panel:not([open]) .statistics-content {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .now-playing-panel.player-bar {
+    grid-template-columns: minmax(150px, 1fr) minmax(280px, 1.4fr) minmax(230px, 1fr);
+    gap: 10px;
+  }
+
+  .player-bar .volume-row {
+    max-width: 140px;
+  }
+}
+
+@media (max-width: 720px) {
+  .now-playing-panel.player-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+  }
+
+  .player-track {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .player-actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .player-center {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 480px) {
+  .now-playing-panel.player-bar {
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .now-playing-panel.player-bar .player-cover {
+    width: 44px;
+  }
+
+  .player-bar .transport-row {
+    gap: 4px;
+  }
+
+  .player-bar .transport-button,
+  .player-bar .transport-button--mode {
+    width: 34px;
+    height: 34px;
+  }
+
+  .player-bar .transport-button--primary {
+    width: 42px;
+    height: 42px;
+  }
+
+  .player-bar .volume-row {
+    max-width: 110px;
+  }
+
+  .player-bar .volume-value {
+    display: none;
+  }
 }
 
 .cover-placeholder {
@@ -397,6 +626,29 @@ button {
 .cover-placeholder svg {
   width: 38%;
   height: 38%;
+}
+
+.player-bar .player-cover {
+  width: 54px;
+  margin: 0;
+  border-radius: 12px;
+}
+
+.player-bar .player-cover > svg {
+  width: 24px;
+  height: 24px;
+}
+
+.player-bar .player-cover .playback-wave {
+  bottom: 4px;
+  gap: 2px;
+  width: 36px;
+  height: 12px;
+}
+
+.player-bar .player-cover .playback-wave-bar {
+  width: 2px;
+  height: 9px;
 }
 
 /* Dekoratif çalma göstergesi; ses frekansı ölçmez. */
@@ -914,12 +1166,16 @@ button {
 
 .queue-panel {
   gap: 14px;
-  min-height: 420px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
 }
 
 .library-tabs {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   flex-shrink: 0;
   gap: 4px;
   padding: 4px;
@@ -971,11 +1227,24 @@ button {
   min-height: 0;
 }
 
+.queue-view {
+  overflow: hidden;
+}
+
+.lists-view {
+  padding-right: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar) transparent;
+}
+
 .queue-view[hidden] {
   display: none;
 }
 
 .queue-heading-row {
+  flex-shrink: 0;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -1040,7 +1309,7 @@ button {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-height: 280px;
+  min-height: 0;
   padding: 28px 20px;
   border: 1px dashed var(--surface-border);
   border-radius: 16px;
@@ -1050,7 +1319,7 @@ button {
 }
 
 .queue-empty--library {
-  min-height: 220px;
+  min-height: 0;
 }
 
 .queue-empty-icon {
@@ -2163,10 +2432,6 @@ button.collection-item-title:hover:not(:disabled) {
   .transport-button--primary {
     width: 56px;
     height: 56px;
-  }
-
-  .now-playing-panel {
-    padding-inline: 18px;
   }
 }
 

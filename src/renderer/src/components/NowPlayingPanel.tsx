@@ -196,199 +196,207 @@ export default function NowPlayingPanel({
   const canRepeat = hasTrack && onCycleRepeat !== undefined
 
   return (
-    <section className="panel now-playing-panel" aria-labelledby="now-playing-heading">
-      <h2 className="panel-heading now-playing-heading" id="now-playing-heading">
+    <section className="panel now-playing-panel player-bar" aria-labelledby="now-playing-heading">
+      <h2 className="panel-heading now-playing-heading sr-only" id="now-playing-heading">
         Şimdi Çalınan
       </h2>
 
-      <div
-        className={isPlaying ? 'cover-placeholder cover-placeholder--playing' : 'cover-placeholder'}
-        data-playing={isPlaying ? 'true' : 'false'}
-        aria-hidden="true"
-      >
-        <MusicNoteIcon />
-        {hasTrack ? <PlaybackWave active={isPlaying} /> : null}
-      </div>
-
-      <div className="track-meta">
-        {hasTrack ? (
-          <h3 className="empty-title track-title">{track.title}</h3>
-        ) : (
-          <h3 className="empty-title track-title">Çalan şarkı yok</h3>
-        )}
-        {hasTrack ? (
-          <p className="track-status">{playbackStatusLabel(status)}</p>
-        ) : (
-          <p className="empty-hint">Dosya aç, klasör seç veya MP3 dosyalarını sürükleyip bırak.</p>
-        )}
-      </div>
-
-      {hasTrack ? (
-        <button
-          type="button"
-          className={isFavorite ? 'icon-button favorite-button favorite-button--active' : 'icon-button favorite-button'}
-          disabled={onToggleFavorite === undefined}
-          aria-pressed={isFavorite}
-          aria-label={isFavorite ? 'Favorilerden çıkar' : 'Favorilere ekle'}
-          title={onToggleFavorite ? (isFavorite ? 'Bu şarkıyı favorilerden çıkar' : 'Bu şarkıyı favorilere ekle') : 'Favori kontrolü kullanılamıyor'}
-          onClick={() => {
-            if (onToggleFavorite) {
-              onToggleFavorite()
-            }
-          }}
+      <div className="player-track">
+        <div
+          className={isPlaying ? 'cover-placeholder player-cover cover-placeholder--playing' : 'cover-placeholder player-cover'}
+          data-playing={isPlaying ? 'true' : 'false'}
+          aria-hidden="true"
         >
-          <HeartIcon filled={isFavorite} />
-          <span aria-hidden="true">{isFavorite ? 'Favorilerde' : 'Favori'}</span>
-        </button>
-      ) : null}
+          <MusicNoteIcon />
+          {hasTrack ? <PlaybackWave active={isPlaying} /> : null}
+        </div>
 
-      {hasTrack && playback?.error ? (
-        <p className="playback-error" role="alert">
-          {playback.error}
-        </p>
-      ) : null}
+        <div className="track-meta">
+          {hasTrack ? (
+            <h3 className="empty-title track-title">{track.title}</h3>
+          ) : (
+            <h3 className="empty-title track-title">Çalan şarkı yok</h3>
+          )}
+          {hasTrack ? (
+            <p className="track-status">{playbackStatusLabel(status)}</p>
+          ) : (
+            <p className="empty-hint">Dosya aç, klasör seç veya MP3 dosyalarını sürükleyip bırak.</p>
+          )}
+        </div>
 
-      <div className="progress-row">
-        <label className="sr-only" htmlFor="seek">
-          İlerleme
-        </label>
-        <input
-          id="seek"
-          className="range seek-range"
-          style={{ '--range-progress': `${duration > 0 ? (currentTime / duration) * 100 : 0}%` } as CSSProperties}
-          type="range"
-          min={0}
-          max={Math.max(duration, 1)}
-          value={Math.min(currentTime, Math.max(duration, 1))}
-          disabled={!canSeek}
-          aria-label="Şarkı ilerlemesi"
-          title={canSeek ? 'Şarkı ilerlemesi' : 'Şarkı ilerlemesi (şarkı yüklenmedi)'}
-          onChange={(event) => {
-            if (onSeek) {
-              onSeek(Number(event.target.value))
-            }
-          }}
-        />
-        <div className="progress-times" aria-hidden="true">
-          <span>{formatTime(currentTime)}</span>
-          <span>{formatTime(duration)}</span>
+        {hasTrack ? (
+          <button
+            type="button"
+            className={isFavorite ? 'icon-button favorite-button favorite-button--active' : 'icon-button favorite-button'}
+            disabled={onToggleFavorite === undefined}
+            aria-pressed={isFavorite}
+            aria-label={isFavorite ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+            title={onToggleFavorite ? (isFavorite ? 'Bu şarkıyı favorilerden çıkar' : 'Bu şarkıyı favorilere ekle') : 'Favori kontrolü kullanılamıyor'}
+            onClick={() => {
+              if (onToggleFavorite) {
+                onToggleFavorite()
+              }
+            }}
+          >
+            <HeartIcon filled={isFavorite} />
+            <span aria-hidden="true">{isFavorite ? 'Favorilerde' : 'Favori'}</span>
+          </button>
+        ) : null}
+      </div>
+
+      <div className="player-center">
+        {hasTrack && playback?.error ? (
+          <p className="playback-error" role="alert">
+            {playback.error}
+          </p>
+        ) : null}
+
+        <div className="transport-row">
+          <button
+            type="button"
+            className={shuffle ? 'transport-button transport-button--mode transport-button--mode-active' : 'transport-button transport-button--mode'}
+            disabled={!canShuffle}
+            aria-label="Karışık çalma"
+            aria-pressed={shuffle}
+            title={!canShuffle ? 'Karışık çalma için şarkı gerekli' : shuffle ? 'Karışık çalmayı kapat' : 'Karışık çalmayı aç'}
+            onClick={() => {
+              if (canShuffle && onToggleShuffle) {
+                onToggleShuffle()
+              }
+            }}
+          >
+            <ShuffleIcon />
+          </button>
+          <button
+            type="button"
+            className="transport-button transport-button--skip"
+            disabled={!(onPrevious !== undefined && canGoPrevious)}
+            aria-label="Önceki şarkı"
+            title={onPrevious !== undefined && canGoPrevious ? 'Önceki şarkı' : 'Önceki şarkı (oynatma sırasında önceki parça yok)'}
+            onClick={() => {
+              if (onPrevious && canGoPrevious) {
+                onPrevious()
+              }
+            }}
+          >
+            <SkipBackIcon />
+          </button>
+          <button
+            type="button"
+            className="transport-button transport-button--primary"
+            disabled={!canControl}
+            aria-label={isPlaying ? 'Duraklat' : 'Oynat'}
+            title={canControl ? (isPlaying ? 'Duraklat' : 'Oynat') : 'Oynat (şarkı yüklenmedi)'}
+            onClick={() => {
+              if (canControl) {
+                onTogglePlay()
+              }
+            }}
+          >
+            {isPlaying ? <PauseIcon /> : <PlayIcon />}
+          </button>
+          <button
+            type="button"
+            className="transport-button transport-button--skip"
+            disabled={!(onNext !== undefined && canGoNext)}
+            aria-label="Sonraki şarkı"
+            title={onNext !== undefined && canGoNext ? 'Sonraki şarkı' : 'Sonraki şarkı (oynatma sırasında sonraki parça yok)'}
+            onClick={() => {
+              if (onNext && canGoNext) {
+                onNext()
+              }
+            }}
+          >
+            <SkipForwardIcon />
+          </button>
+          <button
+            type="button"
+            className={repeat !== 'off' ? 'transport-button transport-button--mode transport-button--mode-active' : 'transport-button transport-button--mode'}
+            disabled={!canRepeat}
+            aria-label={`Tekrar modu: ${REPEAT_LABELS[repeat]}`}
+            data-repeat={repeat}
+            title={!canRepeat ? 'Tekrar modu için şarkı gerekli' : `Tekrar modunu değiştir. Şu an: ${REPEAT_LABELS[repeat]}`}
+            onClick={() => {
+              if (canRepeat && onCycleRepeat) {
+                onCycleRepeat()
+              }
+            }}
+          >
+            <RepeatIcon />
+          </button>
+        </div>
+
+        <div className="progress-row">
+          <label className="sr-only" htmlFor="seek">
+            İlerleme
+          </label>
+          <input
+            id="seek"
+            className="range seek-range"
+            style={{ '--range-progress': `${duration > 0 ? (currentTime / duration) * 100 : 0}%` } as CSSProperties}
+            type="range"
+            min={0}
+            max={Math.max(duration, 1)}
+            value={Math.min(currentTime, Math.max(duration, 1))}
+            disabled={!canSeek}
+            aria-label="Şarkı ilerlemesi"
+            title={canSeek ? 'Şarkı ilerlemesi' : 'Şarkı ilerlemesi (şarkı yüklenmedi)'}
+            onChange={(event) => {
+              if (onSeek) {
+                onSeek(Number(event.target.value))
+              }
+            }}
+          />
+          <div className="progress-times" aria-hidden="true">
+            <span>{formatTime(currentTime)}</span>
+            <span>{formatTime(duration)}</span>
+          </div>
         </div>
       </div>
 
-      <div className="transport-row">
-        <button
-          type="button"
-          className={shuffle ? 'transport-button transport-button--mode transport-button--mode-active' : 'transport-button transport-button--mode'}
-          disabled={!canShuffle}
-          aria-label="Karışık çalma"
-          aria-pressed={shuffle}
-          title={!canShuffle ? 'Karışık çalma için şarkı gerekli' : shuffle ? 'Karışık çalmayı kapat' : 'Karışık çalmayı aç'}
-          onClick={() => {
-            if (canShuffle && onToggleShuffle) {
-              onToggleShuffle()
-            }
-          }}
-        >
-          <ShuffleIcon />
-        </button>
-        <button
-          type="button"
-          className="transport-button transport-button--skip"
-          disabled={!(onPrevious !== undefined && canGoPrevious)}
-          aria-label="Önceki şarkı"
-          title={onPrevious !== undefined && canGoPrevious ? 'Önceki şarkı' : 'Önceki şarkı (oynatma sırasında önceki parça yok)'}
-          onClick={() => {
-            if (onPrevious && canGoPrevious) {
-              onPrevious()
-            }
-          }}
-        >
-          <SkipBackIcon />
-        </button>
-        <button
-          type="button"
-          className="transport-button transport-button--primary"
-          disabled={!canControl}
-          aria-label={isPlaying ? 'Duraklat' : 'Oynat'}
-          title={canControl ? (isPlaying ? 'Duraklat' : 'Oynat') : 'Oynat (şarkı yüklenmedi)'}
-          onClick={() => {
-            if (canControl) {
-              onTogglePlay()
-            }
-          }}
-        >
-          {isPlaying ? <PauseIcon /> : <PlayIcon />}
-        </button>
-        <button
-          type="button"
-          className="transport-button transport-button--skip"
-          disabled={!(onNext !== undefined && canGoNext)}
-          aria-label="Sonraki şarkı"
-          title={onNext !== undefined && canGoNext ? 'Sonraki şarkı' : 'Sonraki şarkı (oynatma sırasında sonraki parça yok)'}
-          onClick={() => {
-            if (onNext && canGoNext) {
-              onNext()
-            }
-          }}
-        >
-          <SkipForwardIcon />
-        </button>
-        <button
-          type="button"
-          className={repeat !== 'off' ? 'transport-button transport-button--mode transport-button--mode-active' : 'transport-button transport-button--mode'}
-          disabled={!canRepeat}
-          aria-label={`Tekrar modu: ${REPEAT_LABELS[repeat]}`}
-          data-repeat={repeat}
-          title={!canRepeat ? 'Tekrar modu için şarkı gerekli' : `Tekrar modunu değiştir. Şu an: ${REPEAT_LABELS[repeat]}`}
-          onClick={() => {
-            if (canRepeat && onCycleRepeat) {
-              onCycleRepeat()
-            }
-          }}
-        >
-          <RepeatIcon />
-        </button>
-      </div>
+      <div className="player-actions">
+        <div className="volume-row">
+          <button
+            type="button"
+            className="icon-button volume-button"
+            disabled={!canMute}
+            aria-label={muted ? 'Sesi aç' : 'Sessize al'}
+            title={canMute ? (muted ? 'Sesi aç' : 'Sessize al') : 'Sessize alma (şarkı yüklenmedi)'}
+            onClick={() => {
+              if (canMute && onMuteToggle) {
+                onMuteToggle()
+              }
+            }}
+          >
+            <VolumeIcon muted={muted} />
+          </button>
+          <label className="sr-only" htmlFor="volume">Ses düzeyi</label>
+          <input
+            id="volume"
+            className="range volume-range"
+            style={{ '--range-progress': `${Math.round(volume * 100)}%` } as CSSProperties}
+            type="range"
+            min={0}
+            max={100}
+            value={Math.round(volume * 100)}
+            disabled={!canVolume}
+            aria-label="Ses düzeyi"
+            title={canVolume ? 'Ses düzeyi' : 'Ses düzeyi (şarkı yüklenmedi)'}
+            onChange={(event) => {
+              if (canVolume && onVolumeChange) {
+                onVolumeChange(Number(event.target.value) / 100)
+              }
+            }}
+          />
+          <span className="volume-value" aria-hidden="true">
+            {muted ? 'Kapalı' : `${Math.round(volume * 100)}%`}
+          </span>
+        </div>
 
-      <div className="volume-row">
-        <button
-          type="button"
-          className="icon-button volume-button"
-          disabled={!canMute}
-          aria-label={muted ? 'Sesi aç' : 'Sessize al'}
-          title={canMute ? (muted ? 'Sesi aç' : 'Sessize al') : 'Sessize alma (şarkı yüklenmedi)'}
-          onClick={() => {
-            if (canMute && onMuteToggle) {
-              onMuteToggle()
-            }
-          }}
-        >
-          <VolumeIcon muted={muted} />
-        </button>
-        <label className="sr-only" htmlFor="volume">Ses düzeyi</label>
-        <input
-          id="volume"
-          className="range volume-range"
-          style={{ '--range-progress': `${Math.round(volume * 100)}%` } as CSSProperties}
-          type="range"
-          min={0}
-          max={100}
-          value={Math.round(volume * 100)}
-          disabled={!canVolume}
-          aria-label="Ses düzeyi"
-          title={canVolume ? 'Ses düzeyi' : 'Ses düzeyi (şarkı yüklenmedi)'}
-          onChange={(event) => {
-            if (canVolume && onVolumeChange) {
-              onVolumeChange(Number(event.target.value) / 100)
-            }
-          }}
-        />
-        <span className="volume-value" aria-hidden="true">
-          {muted ? 'Kapalı' : `${Math.round(volume * 100)}%`}
-        </span>
+        <div className="player-statistics">
+          <StatisticsPanel records={statistics} compact />
+        </div>
       </div>
-
-      <StatisticsPanel records={statistics} />
     </section>
   )
 }
