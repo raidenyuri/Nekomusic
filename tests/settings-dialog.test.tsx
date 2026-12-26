@@ -4,7 +4,7 @@ import SettingsDialog from '@renderer/components/SettingsDialog'
 import type { AppearanceSettings } from '@renderer/settings/settings'
 
 const defaults: AppearanceSettings = {
-  theme: 'dark',
+  accent: 'purple',
   density: 'comfortable',
   layout: 'fluid',
   motion: 'system'
@@ -28,8 +28,8 @@ describe('SettingsDialog', () => {
 
     const dialog = screen.getByRole('dialog', { name: 'NekoMusic Ayarları' })
     expect(dialog.getAttribute('aria-modal')).toBe('true')
-    expect(within(dialog).getByRole('combobox', { name: 'Arayüz teması' })).toBeDefined()
-    expect(within(dialog).getAllByRole('option')).toHaveLength(13)
+    expect(within(dialog).getByRole('combobox', { name: 'Vurgu rengi' })).toBeDefined()
+    expect(within(dialog).getAllByRole('option')).toHaveLength(11)
     expect(within(dialog).getByRole('combobox', { name: 'Yoğunluk' })).toBeDefined()
     expect(within(dialog).getByRole('combobox', { name: 'Yerleşim genişliği' })).toBeDefined()
     expect(within(dialog).getByRole('combobox', { name: 'Hareket' })).toBeDefined()
@@ -41,13 +41,13 @@ describe('SettingsDialog', () => {
     const onChange = vi.fn()
     render(<SettingsDialog settings={defaults} onChange={onChange} onClose={vi.fn()} />)
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Arayüz teması' }), { target: { value: 'matcha' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Vurgu rengi' }), { target: { value: 'green' } })
     fireEvent.change(screen.getByRole('combobox', { name: 'Yoğunluk' }), { target: { value: 'compact' } })
     fireEvent.change(screen.getByRole('combobox', { name: 'Yerleşim genişliği' }), { target: { value: 'centered' } })
     fireEvent.change(screen.getByRole('combobox', { name: 'Hareket' }), { target: { value: 'reduce' } })
 
     expect(onChange.mock.calls).toEqual([
-      [{ theme: 'matcha' }],
+      [{ accent: 'green' }],
       [{ density: 'compact' }],
       [{ layout: 'centered' }],
       [{ motion: 'reduce' }]

@@ -112,14 +112,14 @@ describe('App: dosya erişimi ve kuyruk akışları', () => {
     createObjectUrlStub()
   })
 
-  it('Dosya Aç, Tema ve Yardım etkin (regresyon)', async () => {
+  it('Dosya Aç, Renk ve Yardım etkin (regresyon)', async () => {
     installNeko()
     render(<App />)
 
     await waitFor(() => {
       expect((screen.getByRole('button', { name: 'Dosya Aç' }) as HTMLButtonElement).disabled).toBe(false)
       expect((screen.getByRole('button', { name: 'Klasör Aç' }) as HTMLButtonElement).disabled).toBe(false)
-      expect((screen.getByRole('combobox', { name: 'Tema' }) as HTMLSelectElement).disabled).toBe(false)
+      expect((screen.getByRole('combobox', { name: 'Renk' }) as HTMLSelectElement).disabled).toBe(false)
       expect((screen.getByRole('button', { name: 'Yardım' }) as HTMLButtonElement).disabled).toBe(false)
     })
   })

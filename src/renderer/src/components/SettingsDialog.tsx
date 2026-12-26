@@ -3,12 +3,12 @@ import {
   DENSITY_IDS,
   LAYOUT_IDS,
   MOTION_IDS,
-  THEME_IDS,
-  THEME_LABELS,
+  ACCENT_IDS,
+  ACCENT_LABELS,
   isDensityId,
   isLayoutId,
   isMotionId,
-  isThemeId,
+  isAccentId,
   type AppearanceSettings,
   type AppearanceSettingsPatch,
   type DensityId,
@@ -146,20 +146,20 @@ export default function SettingsDialog({
 
         <div className="settings-form">
           <div className="settings-field">
-            <label htmlFor="settings-theme">Arayüz teması</label>
+            <label htmlFor="settings-accent">Vurgu rengi</label>
             <select
-              id="settings-theme"
-              value={settings.theme}
+              id="settings-accent"
+              value={settings.accent}
               onChange={(event) => {
                 const next: unknown = event.target.value
-                if (isThemeId(next)) {
-                  onChange({ theme: next })
+                if (isAccentId(next)) {
+                  onChange({ accent: next })
                 }
               }}
             >
-              {THEME_IDS.map((id) => <option key={id} value={id}>{THEME_LABELS[id]}</option>)}
+              {ACCENT_IDS.map((id) => <option key={id} value={id}>{ACCENT_LABELS[id]}</option>)}
             </select>
-            <p>Header’daki hızlı Tema seçicisi de aynı ayarı kullanır.</p>
+            <p>AMOLED siyah zemin korunur; yalnızca vurgu rengi değişir. Header’daki hızlı Renk seçicisi de aynı ayarı kullanır.</p>
           </div>
 
           <div className="settings-field">

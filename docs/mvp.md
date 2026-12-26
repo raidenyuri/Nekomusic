@@ -163,3 +163,11 @@ Kabul kriterleri: `tests/ui-shell.test.tsx` tek şarkılı listenin yalnız `que
 ## Geliştirme Süreci Kuralı
 
 Her stage kendi içinde tek odaklı, ayrı bir PR ile ilerler. Bir stage'in kapsamı dışındaki özellikler o PR'a eklenmez. Her özellik için test ve kabul kriteri tanımlanır; CI'daki hiçbir adım bypass edilmez.
+
+## AMOLED Taban ve Beş Accent Renk
+
+Önceki tema bölümleri PR geçmişi olarak korunur; mevcut arayüzü artık onlar tanımlamaz. Yedi ayrı tema ve tema seçicisi kaldırılır. Tek AMOLED siyah taban (`#000000`) üzerinde beş accent seçeneği bulunur: Mor (`purple`), Mavi (`blue`), Pembe (`pink`), Kırmızı (`red`) ve Yeşil (`green`). Zemin, yüzey ve metin renkleri accent değişiminde sabit kalır; yalnızca semantik accent değişkenleri değişir. Root `data-accent` niteliği ve `color-scheme: dark` bütün seçeneklerde korunur.
+
+Eski `nekomusic.settings.v1` kayıtları okunabilir. `dark`, `light` ve `night` Mor; `midnight` Mavi; `sakura` Pembe; `matcha` Yeşil; `karamel` Kırmızı accent’e eşlenir. Geçerli yeni `accent` alanı eski `theme` alanına önceliklidir. Yeni yazmalar `theme` üretmez ve sonraki ayar yazması eski alanı kaldırır. Ses, kuyruk, favoriler, listeler ve diğer görünüm tercihleri bu dönüşümden etkilenmez.
+
+Kabul kriterleri: `settings.test.ts` bütün eski eşlemeleri ve geçersiz kayıtları; `app-accent.test.tsx` beş seçeneği, yeniden mount kalıcılığını ve eski kaydın sonraki yazmada temizlenmesini; `electron-accent.spec.ts` gerçek hesaplanan CSS renklerini, siyah `body` arka planını, 1280×720 ve 1024×768 taşma kontrollerini ve process restart kalıcılığını kapsar. Merge öncesi `check` ve ilgili runtime CI işleri başarılı olmalıdır.

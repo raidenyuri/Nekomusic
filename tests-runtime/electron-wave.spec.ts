@@ -77,7 +77,7 @@ async function capture(page: Page, width: number, height: number, name: string):
   expect({ width: png.readUInt32BE(16), height: png.readUInt32BE(20) }).toEqual({ width, height })
 }
 
-test('mor dalga gerçek playing durumunda hareket eder, durur ve reduced-motion kurallarına uyar', async () => {
+test('accent dalga gerçek playing durumunda hareket eder, durur ve reduced-motion kurallarına uyar', async () => {
   test.setTimeout(180_000)
   const app = await _electron.launch({ args: [ROOT] })
   const pageErrors: string[] = []
@@ -134,7 +134,7 @@ test('mor dalga gerçek playing durumunda hareket eder, durur ve reduced-motion 
     await expect.poll(async () => (await readCover(page)).animationName).toBe('neko-cover-float')
     const firstCoverTransform = (await readCover(page)).transform
     await expect.poll(async () => (await readCover(page)).transform).not.toBe(firstCoverTransform)
-    await capture(page, 1280, 720, '1280x720-wave-playing-dark.png')
+    await capture(page, 1280, 720, '1280x720-wave-playing-purple.png')
 
     await page.getByRole('button', { name: 'Duraklat', exact: true }).click()
     await expect(page.locator('.playback-wave')).toHaveAttribute('data-playing', 'false')
@@ -148,10 +148,10 @@ test('mor dalga gerçek playing durumunda hareket eder, durur ve reduced-motion 
     await page.waitForTimeout(250)
     expect((await readCover(page)).transform).toBe(pausedCover.transform)
 
-    await page.getByLabel('Tema', { exact: true }).selectOption('light')
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+    await page.getByLabel('Renk', { exact: true }).selectOption('blue')
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'blue')
     await setViewport(app, page, 1024, 768)
-    await capture(page, 1024, 768, '1024x768-wave-paused-light.png')
+    await capture(page, 1024, 768, '1024x768-wave-paused-blue.png')
 
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.getByRole('button', { name: 'Oynat', exact: true }).click()
@@ -161,7 +161,7 @@ test('mor dalga gerçek playing durumunda hareket eder, durur ve reduced-motion 
     expect((await readCover(page)).animationName).toBe('none')
     await expect(page.locator('.queue-view')).toHaveCSS('animation-name', 'none')
     await expect(page.locator('.queue-item').first()).toHaveCSS('animation-name', 'none')
-    await capture(page, 1024, 768, '1024x768-wave-reduced-motion-light.png')
+    await capture(page, 1024, 768, '1024x768-wave-reduced-motion-blue.png')
 
     await page.getByRole('button', { name: `${FIXTURE.title} parçasını kuyruktan çıkar` }).click()
     await expect(page.locator('.queue-item')).toHaveCount(0)

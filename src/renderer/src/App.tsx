@@ -63,13 +63,12 @@ import {
   type PlaybackSample
 } from './statistics/statistics'
 import {
-  THEME_COLOR_SCHEMES,
   nextRepeatMode,
   readSettings,
   writeSettings,
   type AppearanceSettingsPatch,
   type RepeatMode,
-  type ThemeId
+  type AccentId
 } from './settings/settings'
 import Header from './components/Header'
 import NowPlayingPanel from './components/NowPlayingPanel'
@@ -126,7 +125,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const [queueSaveError, setQueueSaveError] = useState<string | null>(null)
   const [queueFeedback, setQueueFeedback] = useState<QueueFeedback | null>(null)
   const [initialSettings] = useState(() => readSettings())
-  const [theme, setTheme] = useState<ThemeId>(initialSettings.settings.theme)
+  const [accent, setAccent] = useState<AccentId>(initialSettings.settings.accent)
   const [density, setDensity] = useState(initialSettings.settings.density)
   const [layout, setLayout] = useState(initialSettings.settings.layout)
   const [motion, setMotion] = useState(initialSettings.settings.motion)
@@ -177,22 +176,22 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     repeatRef.current = repeat
   }, [busy, engineState, helpOpen, repeat, settingsOpen, shuffle])
 
-  // Tema ve görünüm boyamadan önce uygulanır; kayıtlı tercihler açılışta flash oluşturmaz.
+  // Accent ve görünüm boyamadan önce uygulanır; kayıtlı tercihler açılışta flash oluşturmaz.
   useLayoutEffect(() => {
     const root = document.documentElement
-    root.dataset.theme = theme
+    root.dataset.accent = accent
     root.dataset.density = density
     root.dataset.layout = layout
     root.dataset.motion = motion
-    root.style.colorScheme = THEME_COLOR_SCHEMES[theme]
+    root.style.colorScheme = 'dark'
     return () => {
-      delete root.dataset.theme
+      delete root.dataset.accent
       delete root.dataset.density
       delete root.dataset.layout
       delete root.dataset.motion
       root.style.colorScheme = ''
     }
-  }, [density, layout, motion, theme])
+  }, [accent, density, layout, motion])
 
   // Kayıtlı ses ayarları yalnızca açılışta engine'e uygulanır; bu effect
   // varsayılanları kullanıcının kaydının üzerine yazmaz.
@@ -980,8 +979,8 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const handleAppearanceChange = useCallback((patch: AppearanceSettingsPatch): void => {
     const next = { ...settingsRef.current, ...patch }
     settingsRef.current = next
-    if (patch.theme !== undefined) {
-      setTheme(patch.theme)
+    if (patch.accent !== undefined) {
+      setAccent(patch.accent)
     }
     if (patch.density !== undefined) {
       setDensity(patch.density)
@@ -994,8 +993,8 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     }
     setSettingsSaveError(writeSettings(next))
   }, [])
-  const handleThemeChange = useCallback((nextTheme: ThemeId): void => {
-    handleAppearanceChange({ theme: nextTheme })
+  const handleAccentChange = useCallback((nextAccent: AccentId): void => {
+    handleAppearanceChange({ accent: nextAccent })
   }, [handleAppearanceChange])
   const handleVolumeChange = useCallback((volume: number): void => {
     engineSetVolume(volume)
@@ -1122,8 +1121,8 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
         onOpenFiles={handleOpenFiles}
         onOpenFolder={handleOpenFolder}
         busy={busy}
-        theme={theme}
-        onThemeChange={handleThemeChange}
+        accent={accent}
+        onAccentChange={handleAccentChange}
         onHelp={handleOpenHelp}
         helpOpen={helpOpen}
         onSettings={handleOpenSettings}
@@ -1188,7 +1187,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
       {helpOpen ? <HelpDialog onClose={handleCloseHelp} /> : null}
       {settingsOpen ? (
         <SettingsDialog
-          settings={{ theme, density, layout, motion }}
+          settings={{ accent, density, layout, motion }}
           onChange={handleAppearanceChange}
           onClose={handleCloseSettings}
           saveError={settingsSaveError}

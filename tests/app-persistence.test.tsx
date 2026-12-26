@@ -72,7 +72,7 @@ describe('App queue and settings persistence', () => {
     createObjectUrlStub()
   })
 
-  it('ortak kitaplık, aktif current, legacy sıralama, ses ve temayı yeniden mount’ta geri yükler', async () => {
+  it('ortak kitaplık, aktif current, legacy sıralama, ses ve accent’i yeniden mount’ta geri yükler', async () => {
     const queue = createQueueApiMock()
     const alphaBytes = new TextEncoder().encode('alpha-mp3')
     const betaBytes = new TextEncoder().encode('beta-mp3')
@@ -112,7 +112,7 @@ describe('App queue and settings persistence', () => {
     expect(screen.queryByLabelText('Sıralama')).toBeNull()
     expect((screen.getByLabelText('Ses düzeyi') as HTMLInputElement).value).toBe('37')
     expect(screen.getByRole('button', { name: 'Sesi aç' })).toBeDefined()
-    expect((screen.getByLabelText('Tema') as HTMLSelectElement).value).toBe('dark')
+    expect((screen.getByLabelText('Renk') as HTMLSelectElement).value).toBe('purple')
 
     fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
     fireEvent.click(screen.getByRole('button', { name: 'Tüm şarkılar, 3 şarkı' }))
@@ -123,7 +123,7 @@ describe('App queue and settings persistence', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Listelere dön' }))
     fireEvent.click(screen.getByRole('tab', { name: 'Kuyruk' }))
 
-    fireEvent.change(screen.getByLabelText('Tema'), { target: { value: 'midnight' } })
+    fireEvent.change(screen.getByLabelText('Renk'), { target: { value: 'blue' } })
     fireEvent.change(screen.getByLabelText('Ses düzeyi'), { target: { value: '62' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sesi aç' }))
     fireEvent.click(queueItem('Alfa'))
@@ -134,7 +134,7 @@ describe('App queue and settings persistence', () => {
     expect(JSON.parse(window.localStorage.getItem(SETTINGS_STORAGE_KEY) ?? '{}')).toEqual({
       volume: 0.62,
       muted: false,
-      theme: 'midnight',
+      accent: 'blue',
       shuffle: false,
       repeat: 'off',
       density: 'comfortable',
@@ -155,8 +155,8 @@ describe('App queue and settings persistence', () => {
     expect(screen.queryByLabelText('Sıralama')).toBeNull()
     expect((screen.getByLabelText('Ses düzeyi') as HTMLInputElement).value).toBe('62')
     expect(screen.getByRole('button', { name: 'Sessize al' })).toBeDefined()
-    expect((screen.getByLabelText('Tema') as HTMLSelectElement).value).toBe('midnight')
-    expect(document.documentElement.dataset.theme).toBe('midnight')
+    expect((screen.getByLabelText('Renk') as HTMLSelectElement).value).toBe('blue')
+    expect(document.documentElement.dataset.accent).toBe('blue')
     expect(queueItem('Alfa').getAttribute('aria-current')).toBe('true')
     expect(second.adapter.playCount).toBe(0)
     fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))

@@ -80,8 +80,8 @@ async function renderWithTracks(): Promise<{
   return { engine, adapter, selectFiles: mocks.selectFiles }
 }
 
-function storedSettings(): { volume: number; muted: boolean; theme: string } {
-  return JSON.parse(window.localStorage.getItem(SETTINGS_STORAGE_KEY) ?? '{}') as { volume: number; muted: boolean; theme: string }
+function storedSettings(): { volume: number; muted: boolean; accent: string } {
+  return JSON.parse(window.localStorage.getItem(SETTINGS_STORAGE_KEY) ?? '{}') as { volume: number; muted: boolean; accent: string }
 }
 
 function storedFavoriteCount(): number {
@@ -128,7 +128,7 @@ describe('App klavye kısayolları', () => {
   })
 
   it('ses, sessize alma, favori ve parça geçişlerini kalıcı durumla birlikte uygular', async () => {
-    window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ volume: 0.5, muted: false, theme: 'dark' }))
+    window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ volume: 0.5, muted: false, accent: 'purple' }))
     const { engine } = await renderWithTracks()
 
     fireEvent.keyDown(window, { key: 'ArrowUp' })

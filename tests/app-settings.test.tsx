@@ -35,20 +35,20 @@ describe('App görünüm ayarları', () => {
     expect(button.getAttribute('aria-expanded')).toBe('true')
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ayarları kapat' }))
 
-    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Arayüz teması' }), { target: { value: 'light' } })
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Vurgu rengi' }), { target: { value: 'blue' } })
     fireEvent.change(within(dialog).getByRole('combobox', { name: 'Yoğunluk' }), { target: { value: 'compact' } })
     fireEvent.change(within(dialog).getByRole('combobox', { name: 'Yerleşim genişliği' }), { target: { value: 'centered' } })
     fireEvent.change(within(dialog).getByRole('combobox', { name: 'Hareket' }), { target: { value: 'reduce' } })
 
-    expect((screen.getByRole('combobox', { name: 'Tema' }) as HTMLSelectElement).value).toBe('light')
-    expect(document.documentElement.dataset.theme).toBe('light')
+    expect((screen.getByRole('combobox', { name: 'Renk' }) as HTMLSelectElement).value).toBe('blue')
+    expect(document.documentElement.dataset.accent).toBe('blue')
     expect(document.documentElement.dataset.density).toBe('compact')
     expect(document.documentElement.dataset.layout).toBe('centered')
     expect(document.documentElement.dataset.motion).toBe('reduce')
     expect(storedSettings()).toEqual({
       volume: 1,
       muted: false,
-      theme: 'light',
+      accent: 'blue',
       shuffle: false,
       repeat: 'off',
       density: 'compact',
@@ -66,7 +66,7 @@ describe('App görünüm ayarları', () => {
     window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({
       volume: 0.37,
       muted: true,
-      theme: 'night',
+      accent: 'pink',
       shuffle: true,
       repeat: 'all',
       density: 'compact',
@@ -74,7 +74,7 @@ describe('App görünüm ayarları', () => {
       motion: 'reduce'
     }))
     const first = render(<App />)
-    expect(document.documentElement.dataset.theme).toBe('night')
+    expect(document.documentElement.dataset.accent).toBe('pink')
     expect(document.documentElement.dataset.density).toBe('compact')
     expect(document.documentElement.dataset.layout).toBe('centered')
     expect(document.documentElement.dataset.motion).toBe('reduce')
@@ -84,13 +84,13 @@ describe('App görünüm ayarları', () => {
     expect(document.documentElement.dataset.layout).toBeUndefined()
     expect(document.documentElement.dataset.motion).toBeUndefined()
     render(<App />)
-    expect(document.documentElement.dataset.theme).toBe('night')
+    expect(document.documentElement.dataset.accent).toBe('pink')
     expect(document.documentElement.dataset.density).toBe('compact')
     expect(document.documentElement.dataset.layout).toBe('centered')
     expect(document.documentElement.dataset.motion).toBe('reduce')
 
     fireEvent.click(settingsButton())
-    expect((screen.getByRole('combobox', { name: 'Arayüz teması' }) as HTMLSelectElement).value).toBe('night')
+    expect((screen.getByRole('combobox', { name: 'Vurgu rengi' }) as HTMLSelectElement).value).toBe('pink')
     expect((screen.getByRole('combobox', { name: 'Yoğunluk' }) as HTMLSelectElement).value).toBe('compact')
     expect((screen.getByRole('combobox', { name: 'Yerleşim genişliği' }) as HTMLSelectElement).value).toBe('centered')
     expect((screen.getByRole('combobox', { name: 'Hareket' }) as HTMLSelectElement).value).toBe('reduce')
