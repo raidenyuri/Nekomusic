@@ -69,9 +69,11 @@ describe('App AMOLED accent renkleri', () => {
     expect(document.documentElement.dataset.accent).toBe('pink')
     expect(document.documentElement.dataset.theme).toBeUndefined()
 
-    fireEvent.change(screen.getByLabelText('Ses düzeyi'), { target: { value: '42' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ayarlar' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Yoğunluk' }), { target: { value: 'compact' } })
     expect(storedSettings().accent).toBe('pink')
-    expect(storedSettings().volume).toBe(0.42)
+    expect(storedSettings().density).toBe('compact')
+    expect(storedSettings().volume).toBe(0.37)
     expect(storedSettings()).not.toHaveProperty('theme')
   })
 
