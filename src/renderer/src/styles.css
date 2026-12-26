@@ -2,20 +2,19 @@
   color-scheme: dark;
   --bg: #000000;
   --bg-deep: #000000;
-  --surface: #0b0b0e;
-  --surface-raised: #141419;
+  --surface: #000000;
+  --surface-raised: #000000;
   --surface-border: #28282f;
   --surface-border-subtle: #1b1b21;
-  --control-bg: #101014;
+  --control-bg: #000000;
   --control-bg-hover: #18181e;
   --control-border-hover: #3a3a44;
   --control-text: #c7c7cf;
-  --input-bg: #050507;
-  --item-bg: #0d0d11;
+  --input-bg: #000000;
+  --item-bg: #000000;
   --item-marker-bg: #19191f;
   --inset-bg: rgba(0, 0, 0, 0.42);
   --overlay-subtle: rgba(255, 255, 255, 0.025);
-  --panel-highlight: rgba(255, 255, 255, 0.018);
   --scrollbar: #2c2c34;
   --range-track: #2a2a31;
   --shadow: #000000;
@@ -28,8 +27,8 @@
   --text-secondary: #b0b0b8;
   --text-muted: #85858f;
   --cover-border: #26262e;
-  --cover-start: #141419;
-  --cover-end: #050507;
+  --cover-start: #000000;
+  --cover-end: #000000;
   --cover-icon: #5d5d68;
   --cover-highlight: rgba(255, 255, 255, 0.03);
   --play-bg: var(--accent);
@@ -349,7 +348,7 @@ button {
   padding: var(--panel-padding);
   border: 1px solid var(--surface-border);
   border-radius: var(--radius-lg);
-  background: linear-gradient(180deg, var(--panel-highlight), transparent), var(--surface);
+  background: var(--surface);
   box-shadow: 0 18px 50px color-mix(in srgb, var(--shadow) 18%, transparent);
 }
 
@@ -1741,7 +1740,7 @@ button.collection-item-title:hover:not(:disabled) {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(3, 3, 8, 0.78);
+  background: rgba(0, 0, 0, 0.78);
   overscroll-behavior: contain;
 }
 

@@ -100,14 +100,36 @@ async function expectAccent(page: Page, accent: AccentId, persisted = true): Pro
   await expect(page.locator('html')).toHaveAttribute('data-accent', accent)
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)')
+  for (const selector of ['.queue-panel', '.now-playing-panel']) {
+    await expect(page.locator(selector)).toHaveCSS('background-color', 'rgb(0, 0, 0)')
+    await expect(page.locator(selector)).toHaveCSS('background-image', 'none')
+  }
   const colors = await page.evaluate(() => {
     const style = getComputedStyle(document.documentElement)
+    const read = (name: string): string => style.getPropertyValue(name).trim()
     return {
-      accent: style.getPropertyValue('--accent').trim(),
-      background: style.getPropertyValue('--bg').trim()
+      accent: read('--accent'),
+      background: read('--bg'),
+      surface: read('--surface'),
+      surfaceRaised: read('--surface-raised'),
+      control: read('--control-bg'),
+      input: read('--input-bg'),
+      item: read('--item-bg'),
+      coverStart: read('--cover-start'),
+      coverEnd: read('--cover-end')
     }
   })
-  expect(colors).toEqual({ accent: ACCENT_COLORS[accent], background: '#000000' })
+  expect(colors).toEqual({
+    accent: ACCENT_COLORS[accent],
+    background: '#000000',
+    surface: '#000000',
+    surfaceRaised: '#000000',
+    control: '#000000',
+    input: '#000000',
+    item: '#000000',
+    coverStart: '#000000',
+    coverEnd: '#000000'
+  })
   if (persisted) {
     await expect.poll(() => page.evaluate(() => {
       const settings = JSON.parse(window.localStorage.getItem('nekomusic.settings.v1') ?? '{}') as { accent?: string }
