@@ -157,20 +157,20 @@ test('Ayarlar gerçek Electron’da erişilebilir, responsive, kalıcı ve gör�
     const close = page.getByRole('button', { name: 'Ayarları kapat', exact: true })
     await expect(close).toBeFocused()
 
-    await page.getByRole('combobox', { name: 'Arayüz teması', exact: true }).selectOption('light')
+    await page.getByRole('combobox', { name: 'Vurgu rengi', exact: true }).selectOption('blue')
     await page.getByRole('combobox', { name: 'Yoğunluk', exact: true }).selectOption('compact')
     await page.getByRole('combobox', { name: 'Yerleşim genişliği', exact: true }).selectOption('centered')
     await page.getByRole('combobox', { name: 'Hareket', exact: true }).selectOption('reduce')
 
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'blue')
     await expect(page.locator('html')).toHaveAttribute('data-density', 'compact')
     await expect(page.locator('html')).toHaveAttribute('data-layout', 'centered')
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduce')
-    await expect(page.getByLabel('Tema', { exact: true })).toHaveValue('light')
+    await expect(page.getByLabel('Renk', { exact: true })).toHaveValue('blue')
     await expect.poll(() => page.evaluate(() => {
       const settings = JSON.parse(window.localStorage.getItem('nekomusic.settings.v1') ?? '{}') as Record<string, unknown>
-      return [settings.theme, settings.density, settings.layout, settings.motion].join(',')
-    })).toBe('light,compact,centered,reduce')
+      return [settings.accent, settings.density, settings.layout, settings.motion].join(',')
+    })).toBe('blue,compact,centered,reduce')
 
     const centered = await readAppearanceCss(page)
     expect(centered).toMatchObject({
@@ -208,7 +208,7 @@ test('Ayarlar gerçek Electron’da erişilebilir, responsive, kalıcı ve gör�
     page = await app.firstWindow()
     attachErrorCollectors(page)
     await setViewport(app, page, 1600, 900)
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'blue')
     await expect(page.locator('html')).toHaveAttribute('data-density', 'compact')
     await expect(page.locator('html')).toHaveAttribute('data-layout', 'centered')
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduce')
@@ -221,7 +221,7 @@ test('Ayarlar gerçek Electron’da erişilebilir, responsive, kalıcı ve gör�
     })
 
     await openSettings(page)
-    await expect(page.getByRole('combobox', { name: 'Arayüz teması', exact: true })).toHaveValue('light')
+    await expect(page.getByRole('combobox', { name: 'Vurgu rengi', exact: true })).toHaveValue('blue')
     await expect(page.getByRole('combobox', { name: 'Yoğunluk', exact: true })).toHaveValue('compact')
     await expect(page.getByRole('combobox', { name: 'Yerleşim genişliği', exact: true })).toHaveValue('centered')
     await expect(page.getByRole('combobox', { name: 'Hareket', exact: true })).toHaveValue('reduce')

@@ -20,29 +20,33 @@ export function nextRepeatMode(mode: RepeatMode): RepeatMode {
   return mode === 'all' ? 'one' : 'off'
 }
 
-export const THEME_IDS = ['dark', 'midnight', 'light', 'night', 'sakura', 'matcha', 'karamel'] as const
-export type ThemeId = (typeof THEME_IDS)[number]
+export const ACCENT_IDS = ['purple', 'blue', 'pink', 'red', 'green'] as const
+export type AccentId = (typeof ACCENT_IDS)[number]
 
-export const THEME_LABELS: Record<ThemeId, string> = {
-  dark: 'Neko Koyu',
-  midnight: 'Gece Mavisi',
-  light: 'Açık',
-  night: 'Gece',
-  sakura: 'Sakura',
-  matcha: 'Matcha',
-  karamel: 'Karamel'
+export const ACCENT_LABELS: Record<AccentId, string> = {
+  purple: 'Mor',
+  blue: 'Mavi',
+  pink: 'Pembe',
+  red: 'Kırmızı',
+  green: 'Yeşil'
 }
 
-// Record tipi, yeni bir tema ID'si eklendiğinde renk şemasının da
-// açıkça tanımlanmasını zorunlu kılar.
-export const THEME_COLOR_SCHEMES: Record<ThemeId, 'light' | 'dark'> = {
-  dark: 'dark',
-  midnight: 'dark',
-  light: 'light',
-  night: 'dark',
-  sakura: 'light',
-  matcha: 'light',
-  karamel: 'light'
+// Eski tema kayıtları yalnızca okuma sırasında accent seçeneğine eşlenir.
+// Yeni yazmalar theme alanını üretmez; bütün arayüz AMOLED koyu kalır.
+const LEGACY_THEME_ACCENTS = {
+  dark: 'purple',
+  midnight: 'blue',
+  light: 'purple',
+  night: 'purple',
+  sakura: 'pink',
+  matcha: 'green',
+  karamel: 'red'
+} as const satisfies Record<string, AccentId>
+
+type LegacyThemeId = keyof typeof LEGACY_THEME_ACCENTS
+
+function isLegacyThemeId(value: unknown): value is LegacyThemeId {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(LEGACY_THEME_ACCENTS, value)
 }
 
 export const DENSITY_IDS = ['comfortable', 'compact'] as const
@@ -57,7 +61,7 @@ export type MotionId = (typeof MOTION_IDS)[number]
 export interface PlaybackSettings {
   volume: number
   muted: boolean
-  theme: ThemeId
+  accent: AccentId
   shuffle: boolean
   repeat: RepeatMode
   density: DensityId
@@ -65,13 +69,13 @@ export interface PlaybackSettings {
   motion: MotionId
 }
 
-export type AppearanceSettings = Pick<PlaybackSettings, 'theme' | 'density' | 'layout' | 'motion'>
+export type AppearanceSettings = Pick<PlaybackSettings, 'accent' | 'density' | 'layout' | 'motion'>
 export type AppearanceSettingsPatch = Partial<AppearanceSettings>
 
 export const DEFAULT_PLAYBACK_SETTINGS: PlaybackSettings = {
   volume: 1,
   muted: false,
-  theme: 'dark',
+  accent: 'purple',
   shuffle: false,
   repeat: 'off',
   density: 'comfortable',
@@ -84,8 +88,8 @@ export interface ReadSettingsResult {
   error: string | null
 }
 
-export function isThemeId(value: unknown): value is ThemeId {
-  return typeof value === 'string' && THEME_IDS.includes(value as ThemeId)
+export function isAccentId(value: unknown): value is AccentId {
+  return typeof value === 'string' && ACCENT_IDS.includes(value as AccentId)
 }
 
 export function isDensityId(value: unknown): value is DensityId {
@@ -100,24 +104,36 @@ export function isMotionId(value: unknown): value is MotionId {
   return typeof value === 'string' && MOTION_IDS.includes(value as MotionId)
 }
 
+function parseAccent(candidate: Record<string, unknown>): AccentId | null {
+  if (candidate.accent !== undefined) {
+    return isAccentId(candidate.accent) ? candidate.accent : null
+  }
+  if (candidate.theme === undefined) {
+    return DEFAULT_PLAYBACK_SETTINGS.accent
+  }
+  return isLegacyThemeId(candidate.theme)
+    ? LEGACY_THEME_ACCENTS[candidate.theme]
+    : null
+}
+
 function parseSettings(value: unknown): PlaybackSettings | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return null
   }
   const candidate = value as Record<string, unknown>
-  const theme = candidate.theme
+  const accent = parseAccent(candidate)
   const shuffle = candidate.shuffle
   const repeat = candidate.repeat
   const density = candidate.density
   const layout = candidate.layout
   const motion = candidate.motion
   if (
+    accent === null ||
     typeof candidate.volume !== 'number' ||
     !Number.isFinite(candidate.volume) ||
     candidate.volume < 0 ||
     candidate.volume > 1 ||
     typeof candidate.muted !== 'boolean' ||
-    (theme !== undefined && !isThemeId(theme)) ||
     (shuffle !== undefined && typeof shuffle !== 'boolean') ||
     (repeat !== undefined && !isRepeatMode(repeat)) ||
     (density !== undefined && !isDensityId(density)) ||
@@ -129,8 +145,7 @@ function parseSettings(value: unknown): PlaybackSettings | null {
   return {
     volume: candidate.volume,
     muted: candidate.muted,
-    // Görünüm ve mod alanlarından önceki v1 kayıtları mevcut davranışı korur.
-    theme: theme ?? DEFAULT_PLAYBACK_SETTINGS.theme,
+    accent,
     shuffle: shuffle ?? DEFAULT_PLAYBACK_SETTINGS.shuffle,
     repeat: repeat ?? DEFAULT_PLAYBACK_SETTINGS.repeat,
     density: density ?? DEFAULT_PLAYBACK_SETTINGS.density,

@@ -72,10 +72,10 @@ async function expectDialogFits(page: Page, width: number, height: number): Prom
   expect(metrics.bottom).toBeLessThanOrEqual(height + 1)
 }
 
-async function capture(page: Page, width: number, height: number, theme: 'dark' | 'light'): Promise<void> {
+async function capture(page: Page, width: number, height: number, accent: 'purple' | 'blue'): Promise<void> {
   await expectDialogFits(page, width, height)
   mkdirSync(SCREENSHOT_DIR, { recursive: true })
-  const path = join(SCREENSHOT_DIR, `${width}x${height}-help-${theme}.png`)
+  const path = join(SCREENSHOT_DIR, `${width}x${height}-help-${accent}.png`)
   await page.screenshot({ path, scale: 'css' })
   const png = readFileSync(path)
   expect({ width: png.readUInt32BE(16), height: png.readUInt32BE(20) }).toEqual({ width, height })
@@ -131,7 +131,7 @@ test('Yardım gerçek Electron’da erişilebilir, responsive ve global kısayol
     await expect(close).toBeFocused()
 
     await setViewport(app, page, 1280, 720)
-    await capture(page, 1280, 720, 'dark')
+    await capture(page, 1280, 720, 'purple')
 
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -139,12 +139,12 @@ test('Yardım gerçek Electron’da erişilebilir, responsive ve global kısayol
     await expect(help).toBeFocused()
     await expect(page.locator('.transport-button--primary')).toHaveAttribute('aria-label', 'Duraklat')
 
-    await page.getByLabel('Tema', { exact: true }).selectOption('light')
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+    await page.getByLabel('Renk', { exact: true }).selectOption('blue')
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'blue')
     await setViewport(app, page, 1024, 768)
     await help.click()
     await expect(page.getByRole('dialog', { name: 'NekoMusic Yardımı' })).toBeVisible()
-    await capture(page, 1024, 768, 'light')
+    await capture(page, 1024, 768, 'blue')
     await page.getByRole('button', { name: 'Yardımı kapat', exact: true }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(help).toBeFocused()

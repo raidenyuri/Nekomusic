@@ -2,15 +2,18 @@ import { expect, test, type Page } from '@playwright/test'
 import { _electron, type ElectronApplication } from 'playwright'
 import { join } from 'node:path'
 import { mkdirSync, readFileSync } from 'node:fs'
-import { THEME_COLOR_SCHEMES } from '../src/renderer/src/settings/settings'
+import type { AccentId } from '../src/renderer/src/settings/settings'
 
 const ROOT = join(import.meta.dirname, '..')
 const SCREENSHOT_DIR = join(ROOT, 'test-results', 'screenshots')
-// İlk seçenek varsayılan dark olduğundan farklı bir değerle başla; her
-// selectOption gerçek bir değişiklik ve change olayı üretsin.
-const THEMES = ['midnight', 'light', 'night', 'sakura', 'matcha', 'karamel', 'dark'] as const
-
-type ThemeId = (typeof THEMES)[number]
+const ACCENTS: AccentId[] = ['blue', 'pink', 'red', 'green', 'purple']
+const ACCENT_COLORS: Record<AccentId, string> = {
+  purple: '#b79cff',
+  blue: '#82b7ff',
+  pink: '#ff8fc7',
+  red: '#ff7b72',
+  green: '#5ee6a8'
+}
 
 async function launch(): Promise<ElectronApplication> {
   return _electron.launch({ args: [ROOT] })
@@ -76,7 +79,7 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
 async function capture(
   app: ElectronApplication,
   page: Page,
-  theme: ThemeId,
+  accent: AccentId,
   width: number,
   height: number
 ): Promise<void> {
@@ -86,24 +89,56 @@ async function capture(
   })
   await expectNoHorizontalOverflow(page)
   mkdirSync(SCREENSHOT_DIR, { recursive: true })
-  const screenshot = join(SCREENSHOT_DIR, `${width}x${height}-theme-${theme}.png`)
+  const screenshot = join(SCREENSHOT_DIR, `${width}x${height}-accent-${accent}.png`)
   await page.screenshot({ path: screenshot, scale: 'css' })
   const png = readFileSync(screenshot)
   expect({ width: png.readUInt32BE(16), height: png.readUInt32BE(20) }).toEqual({ width, height })
 }
 
-async function expectTheme(page: Page, theme: ThemeId): Promise<void> {
-  await expect(page.getByLabel('Tema', { exact: true })).toHaveValue(theme)
-  await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
-  const colorScheme = THEME_COLOR_SCHEMES[theme]
-  await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme)
-  await expect.poll(() => page.evaluate(() => {
-    const settings = JSON.parse(window.localStorage.getItem('nekomusic.settings.v1') ?? '{}') as { theme?: string }
-    return settings.theme
-  })).toBe(theme)
+async function expectAccent(page: Page, accent: AccentId, persisted = true): Promise<void> {
+  await expect(page.getByLabel('Renk', { exact: true })).toHaveValue(accent)
+  await expect(page.locator('html')).toHaveAttribute('data-accent', accent)
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)')
+  for (const selector of ['.queue-panel', '.now-playing-panel']) {
+    await expect(page.locator(selector)).toHaveCSS('background-color', 'rgb(0, 0, 0)')
+    await expect(page.locator(selector)).toHaveCSS('background-image', 'none')
+  }
+  const colors = await page.evaluate(() => {
+    const style = getComputedStyle(document.documentElement)
+    const read = (name: string): string => style.getPropertyValue(name).trim()
+    return {
+      accent: read('--accent'),
+      background: read('--bg'),
+      surface: read('--surface'),
+      surfaceRaised: read('--surface-raised'),
+      control: read('--control-bg'),
+      input: read('--input-bg'),
+      item: read('--item-bg'),
+      coverStart: read('--cover-start'),
+      coverEnd: read('--cover-end')
+    }
+  })
+  expect(colors).toEqual({
+    accent: ACCENT_COLORS[accent],
+    background: '#000000',
+    surface: '#000000',
+    surfaceRaised: '#000000',
+    control: '#000000',
+    input: '#000000',
+    item: '#000000',
+    coverStart: '#000000',
+    coverEnd: '#000000'
+  })
+  if (persisted) {
+    await expect.poll(() => page.evaluate(() => {
+      const settings = JSON.parse(window.localStorage.getItem('nekomusic.settings.v1') ?? '{}') as { accent?: string }
+      return settings.accent
+    })).toBe(accent)
+  }
 }
 
-test('yedi tema gerçek Electron’da uygulanır, taşmaz ve process restart sonrası kalır', async () => {
+test('tek AMOLED taban ve beş accent gerçek Electron’da uygulanır, taşmaz ve restart sonrası kalır', async () => {
   test.setTimeout(420_000)
   let app = await launch()
   const pageErrors: string[] = []
@@ -126,21 +161,21 @@ test('yedi tema gerçek Electron’da uygulanır, taşmaz ve process restart son
     })
     await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: 'NekoMusic' })).toBeVisible()
+    await expectAccent(page, 'purple', false)
+    expect(await page.locator('html').getAttribute('data-theme')).toBeNull()
 
-    for (const theme of THEMES) {
-      await page.getByLabel('Tema', { exact: true }).selectOption(theme)
-      await expectTheme(page, theme)
-      await capture(app, page, theme, 1280, 720)
-      await capture(app, page, theme, 1024, 768)
+    for (const accent of ACCENTS) {
+      await page.getByLabel('Renk', { exact: true }).selectOption(accent)
+      await expectAccent(page, accent)
+      await capture(app, page, accent, 1280, 720)
+      await capture(app, page, accent, 1024, 768)
 
-      // Her koyu/açık alternatifin gerçek process restart sonrası da uygulandığını
-      // doğrula; yalnızca renderer state'ine güvenme.
-      if (theme !== 'dark') {
+      if (accent !== 'purple') {
         await app.close()
         app = await launch()
         page = await app.firstWindow()
         attachErrorCollectors(page)
-        await expectTheme(page, theme)
+        await expectAccent(page, accent)
       }
     }
 

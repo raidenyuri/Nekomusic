@@ -16,12 +16,12 @@ describe('Header', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'NekoMusic' })).toBeDefined()
   })
 
-  it('callback verilirse dosya kontrolleri, Tema, Ayarlar ve Yardım etkin olur', () => {
-    render(<Header onOpenFiles={noop} onOpenFolder={noop} onThemeChange={noop} onHelp={noop} onSettings={noop} />)
+  it('callback verilirse dosya kontrolleri, Renk, Ayarlar ve Yardım etkin olur', () => {
+    render(<Header onOpenFiles={noop} onOpenFolder={noop} onAccentChange={noop} onHelp={noop} onSettings={noop} />)
 
     expect((screen.getByRole('button', { name: 'Dosya Aç' }) as HTMLButtonElement).disabled).toBe(false)
     expect((screen.getByRole('button', { name: 'Klasör Aç' }) as HTMLButtonElement).disabled).toBe(false)
-    expect((screen.getByRole('combobox', { name: 'Tema' }) as HTMLSelectElement).disabled).toBe(false)
+    expect((screen.getByRole('combobox', { name: 'Renk' }) as HTMLSelectElement).disabled).toBe(false)
     expect((screen.getByRole('button', { name: 'Ayarlar' }) as HTMLButtonElement).disabled).toBe(false)
     expect((screen.getByRole('button', { name: 'Yardım' }) as HTMLButtonElement).disabled).toBe(false)
   })
@@ -32,29 +32,27 @@ describe('Header', () => {
     for (const label of ['Dosya Aç', 'Klasör Aç', 'Ayarlar', 'Yardım']) {
       expect((screen.getByRole('button', { name: label }) as HTMLButtonElement).disabled).toBe(true)
     }
-    expect((screen.getByRole('combobox', { name: 'Tema' }) as HTMLSelectElement).disabled).toBe(true)
+    expect((screen.getByRole('combobox', { name: 'Renk' }) as HTMLSelectElement).disabled).toBe(true)
   })
 
-  it('yedi gerçek tema seçeneğini listeler ve değişikliği bildirir', () => {
-    const onThemeChange = vi.fn()
-    render(<Header theme="dark" onThemeChange={onThemeChange} />)
+  it('beş gerçek accent seçeneğini listeler ve değişikliği bildirir', () => {
+    const onAccentChange = vi.fn()
+    render(<Header accent="purple" onAccentChange={onAccentChange} />)
 
-    const select = screen.getByRole('combobox', { name: 'Tema' }) as HTMLSelectElement
+    const select = screen.getByRole('combobox', { name: 'Renk' }) as HTMLSelectElement
     expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'Neko Koyu',
-      'Gece Mavisi',
-      'Açık',
-      'Gece',
-      'Sakura',
-      'Matcha',
-      'Karamel'
+      'Mor',
+      'Mavi',
+      'Pembe',
+      'Kırmızı',
+      'Yeşil'
     ])
-    fireEvent.change(select, { target: { value: 'midnight' } })
-    expect(onThemeChange).toHaveBeenCalledWith('midnight')
+    fireEvent.change(select, { target: { value: 'blue' } })
+    expect(onAccentChange).toHaveBeenCalledWith('blue')
   })
 
-  it('busy durumunda dosya, Ayarlar ve Yardım kontrolleri disabled olur; tema bağımsız kalır', () => {
-    render(<Header onOpenFiles={noop} onOpenFolder={noop} onThemeChange={noop} onHelp={noop} onSettings={noop} busy />)
+  it('busy durumunda dosya, Ayarlar ve Yardım kontrolleri disabled olur; accent bağımsız kalır', () => {
+    render(<Header onOpenFiles={noop} onOpenFolder={noop} onAccentChange={noop} onHelp={noop} onSettings={noop} busy />)
 
     for (const label of ['Dosya Aç', 'Klasör Aç']) {
       const button = screen.getByRole('button', { name: label }) as HTMLButtonElement
@@ -63,7 +61,7 @@ describe('Header', () => {
     }
     expect((screen.getByRole('button', { name: 'Ayarlar' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Yardım' }) as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByRole('combobox', { name: 'Tema' }) as HTMLSelectElement).disabled).toBe(false)
+    expect((screen.getByRole('combobox', { name: 'Renk' }) as HTMLSelectElement).disabled).toBe(false)
   })
 
   it('Dosya Aç callback gerçekten çağrılır', () => {

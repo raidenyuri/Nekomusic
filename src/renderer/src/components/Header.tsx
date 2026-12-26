@@ -1,5 +1,5 @@
 import type { JSX, ReactElement } from 'react'
-import { isThemeId, THEME_LABELS, THEME_IDS, type ThemeId } from '../settings/settings'
+import { isAccentId, ACCENT_LABELS, ACCENT_IDS, type AccentId } from '../settings/settings'
 
 function MusicLogo(): JSX.Element {
   return (
@@ -74,8 +74,8 @@ export interface HeaderProps {
   onOpenFiles?: () => void
   onOpenFolder?: () => void
   busy?: boolean
-  theme?: ThemeId
-  onThemeChange?: (theme: ThemeId) => void
+  accent?: AccentId
+  onAccentChange?: (accent: AccentId) => void
   onHelp?: () => void
   helpOpen?: boolean
   onSettings?: () => void
@@ -120,14 +120,14 @@ export default function Header({
   onOpenFiles,
   onOpenFolder,
   busy = false,
-  theme = 'dark',
-  onThemeChange,
+  accent = 'purple',
+  onAccentChange,
   onHelp,
   helpOpen = false,
   onSettings,
   settingsOpen = false
 }: HeaderProps): JSX.Element {
-  const themeDisabled = onThemeChange === undefined
+  const accentDisabled = onAccentChange === undefined
   return (
     <header className="header">
       <div className="header-inner">
@@ -154,23 +154,23 @@ export default function Header({
             ariaBusy={busy}
             onClick={onOpenFolder}
           />
-          <div className="theme-control" data-disabled={themeDisabled} title="Arayüz temasını seç">
+          <div className="accent-control" data-disabled={accentDisabled} title="Vurgu rengini seç">
             <PaletteIcon />
-            <span className="theme-control-label" aria-hidden="true">Tema</span>
+            <span className="accent-control-label" aria-hidden="true">Renk</span>
             <select
-              className="theme-select"
-              aria-label="Tema"
-              value={theme}
-              disabled={themeDisabled}
+              className="accent-select"
+              aria-label="Renk"
+              value={accent}
+              disabled={accentDisabled}
               onChange={(event) => {
-                const nextTheme: unknown = event.target.value
-                if (isThemeId(nextTheme)) {
-                  onThemeChange?.(nextTheme)
+                const nextAccent: unknown = event.target.value
+                if (isAccentId(nextAccent)) {
+                  onAccentChange?.(nextAccent)
                 }
               }}
             >
-              {THEME_IDS.map((id) => (
-                <option key={id} value={id}>{THEME_LABELS[id]}</option>
+              {ACCENT_IDS.map((id) => (
+                <option key={id} value={id}>{ACCENT_LABELS[id]}</option>
               ))}
             </select>
           </div>

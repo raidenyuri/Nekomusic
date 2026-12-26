@@ -118,7 +118,7 @@ export default function HelpDialog({ onClose }: HelpDialogProps): JSX.Element {
           <ul>
             <li><strong>Karışık</strong> düğmesi aktif kuyruğun manuel sırasını değiştirmez; sonraki ve önceki parça ayrı bir karışık sırayı izler. Düğmeyi her açışında sıra yeniden kurulur.</li>
             <li><strong>Tekrar</strong> düğmesi Kapalı, Tümü ve Tek modları arasında döner. Tümü sona gelince başa sarar. Tek yalnızca şarkı kendiliğinden bittiğinde aynı şarkıyı yeniden başlatır; manuel sonraki/önceki ve N/P komutlarında normal kuyruk sınırları geçerlidir.</li>
-            <li>Karışık çalma ve tekrar seçimi diğer ayarlarla birlikte kaydedilir. Cover içindeki mor dalga dekoratiftir, ses frekansı ölçmez ve azaltılmış hareket tercihi açıkken animasyon yapmaz.</li>
+            <li>Karışık çalma ve tekrar seçimi diğer ayarlarla birlikte kaydedilir. Cover içindeki accent renkli dalga dekoratiftir, ses frekansı ölçmez ve azaltılmış hareket tercihi açıkken animasyon yapmaz.</li>
           </ul>
         </section>
 
@@ -150,8 +150,8 @@ export default function HelpDialog({ onClose }: HelpDialogProps): JSX.Element {
             <li>Şimdi Çalınan panelindeki kalp düğmesiyle current şarkıyı favorilere ekle veya çıkar. Favoriler detayındaki <strong>Şarkı ekle</strong> ve <strong>Çıkar</strong> düğmeleri yalnızca favori üyeliğini değiştirir.</li>
             <li>Koleksiyonda bir şarkının <strong>Çal</strong> düğmesi onu aktif kuyruğa alıp hemen çalar. <strong>Tümünü çal</strong> aktif kuyruğu koleksiyonla değiştirir; <strong>Kuyruğa ekle</strong> mevcut çalmayı ve sırayı koruyarak ekler. Hiçbiri ortak kitaplıktaki diğer şarkıları silmez.</li>
             <li><strong>Yeni liste</strong> ile çalma listesi oluştur. Liste detayında şarkı üyeliğini, adı ve onaylı silme işlemini yönet. Listeden şarkı çıkarmak ortak kitaplığı, favorileri ve aktif kuyruğu değiştirmez.</li>
-            <li><strong>Tema</strong> seçicisiyle Neko Koyu, Gece Mavisi, Açık, Gece, Sakura, Matcha ve Karamel temaları arasında geçiş yap.</li>
-            <li><strong>Ayarlar</strong> diyaloğundan temayı, Rahat/Kompakt yoğunluğu, Akışkan/Ortalanmış genişliği ve hareket tercihini değiştirebilirsin. Varsayılan Akışkan yerleşim sağ ve solda 16 px boşluk bırakır; Ortalanmış içeriği 1320 px ile sınırlar.</li>
+            <li><strong>Renk</strong> seçicisiyle AMOLED siyah arayüzün vurgu rengini Mor, Mavi, Pembe, Kırmızı veya Yeşil olarak değiştir.</li>
+            <li><strong>Ayarlar</strong> diyaloğundan vurgu rengini, Rahat/Kompakt yoğunluğu, Akışkan/Ortalanmış genişliği ve hareket tercihini değiştirebilirsin. Varsayılan Akışkan yerleşim sağ ve solda 16 px boşluk bırakır; Ortalanmış içeriği 1320 px ile sınırlar.</li>
             <li>Şimdi Çalınan panelindeki istatistik bölümü gerçek çalma sayısını, dinleme süresini ve son çalma zamanını gösterir. Duraklatma süresi dinleme süresine eklenmez.</li>
           </ul>
         </section>

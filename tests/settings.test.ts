@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  ACCENT_IDS,
   DEFAULT_PLAYBACK_SETTINGS,
   SETTINGS_STORAGE_KEY,
-  THEME_IDS,
   nextRepeatMode,
   readSettings,
   writeSettings,
@@ -28,24 +28,13 @@ function memoryStorage(initial?: string): {
   }
 }
 
-const oldDefaults = {
-  volume: 1,
-  muted: false,
-  theme: 'dark',
-  shuffle: false,
-  repeat: 'off',
-  density: 'comfortable',
-  layout: 'fluid',
-  motion: 'system'
-} as const
-
 describe('playback settings storage', () => {
-  it('varsayılanı ve tüm geçerli ayarların turunu korur', () => {
+  it('varsayılanı ve tüm geçerli ayarların turunu korur, eski theme alanını yazmaz', () => {
     const { storage, values } = memoryStorage()
     const settings: PlaybackSettings = {
       volume: 0.37,
       muted: true,
-      theme: 'midnight',
+      accent: 'blue',
       shuffle: true,
       repeat: 'one',
       density: 'compact',
@@ -55,13 +44,16 @@ describe('playback settings storage', () => {
     expect(readSettings(storage)).toEqual({ settings: DEFAULT_PLAYBACK_SETTINGS, error: null })
     expect(writeSettings(settings, storage)).toBeNull()
     expect(values.has(SETTINGS_STORAGE_KEY)).toBe(true)
+    const stored = JSON.parse(values.get(SETTINGS_STORAGE_KEY) ?? '{}') as Record<string, unknown>
+    expect(stored).toEqual(settings)
+    expect(stored).not.toHaveProperty('theme')
     expect(readSettings(storage)).toEqual({ settings, error: null })
   })
 
-  it('tema, mod ve görünüm alanlarından önceki v1 kaydını geriye dönük okur', () => {
+  it('accent ve diğer yeni alanlardan önceki v1 kaydını geriye dönük okur', () => {
     const { storage } = memoryStorage(JSON.stringify({ volume: 0.42, muted: true }))
     expect(readSettings(storage)).toEqual({
-      settings: { ...oldDefaults, volume: 0.42, muted: true },
+      settings: { ...DEFAULT_PLAYBACK_SETTINGS, volume: 0.42, muted: true },
       error: null
     })
   })
@@ -70,7 +62,7 @@ describe('playback settings storage', () => {
     const { storage } = memoryStorage(JSON.stringify({
       volume: 0.42,
       muted: true,
-      theme: 'sakura',
+      accent: 'pink',
       shuffle: true,
       repeat: 'all'
     }))
@@ -78,7 +70,7 @@ describe('playback settings storage', () => {
       settings: {
         volume: 0.42,
         muted: true,
-        theme: 'sakura',
+        accent: 'pink',
         shuffle: true,
         repeat: 'all',
         density: 'comfortable',
@@ -89,10 +81,39 @@ describe('playback settings storage', () => {
     })
   })
 
-  it.each(THEME_IDS)('%s temasını geçerli kabul eder ve eski varsayılanları korur', (theme) => {
+  it.each([
+    ['dark', 'purple'],
+    ['midnight', 'blue'],
+    ['light', 'purple'],
+    ['night', 'purple'],
+    ['sakura', 'pink'],
+    ['matcha', 'green'],
+    ['karamel', 'red']
+  ] as const)('eski %s temasını %s accent seçeneğine eşler', (theme, accent) => {
     const { storage } = memoryStorage(JSON.stringify({ volume: 1, muted: false, theme }))
     expect(readSettings(storage)).toEqual({
-      settings: { ...oldDefaults, theme },
+      settings: { ...DEFAULT_PLAYBACK_SETTINGS, accent },
+      error: null
+    })
+  })
+
+  it.each(ACCENT_IDS)('%s accent değerini geçerli kabul eder', (accent) => {
+    const { storage } = memoryStorage(JSON.stringify({ volume: 1, muted: false, accent }))
+    expect(readSettings(storage)).toEqual({
+      settings: { ...DEFAULT_PLAYBACK_SETTINGS, accent },
+      error: null
+    })
+  })
+
+  it('geçerli accent varken eski theme alanını yok sayar', () => {
+    const { storage } = memoryStorage(JSON.stringify({
+      volume: 0.5,
+      muted: false,
+      accent: 'green',
+      theme: 'artık-gecersiz'
+    }))
+    expect(readSettings(storage)).toEqual({
+      settings: { ...DEFAULT_PLAYBACK_SETTINGS, volume: 0.5, accent: 'green' },
       error: null
     })
   })
@@ -103,13 +124,14 @@ describe('playback settings storage', () => {
     expect(nextRepeatMode('one')).toBe('off')
   })
 
-  it('bozuk JSON, sınır dışı değerler ve bilinmeyen tema/mod/görünümlerde varsayılana döner ve uyarır', () => {
+  it('bozuk JSON, sınır dışı değerler ve bilinmeyen accent/mod/görünümlerde varsayılana döner ve uyarır', () => {
     const malformed = { getItem: () => '{bozuk' }
     expect(readSettings(malformed).settings).toEqual(DEFAULT_PLAYBACK_SETTINGS)
     expect(readSettings(malformed).error).toContain('varsayılanlar')
 
     for (const value of [
       { volume: 4, muted: 'evet' },
+      { volume: 0.5, muted: false, accent: 'neon' },
       { volume: 0.5, muted: false, theme: 'neon' },
       { volume: 0.5, muted: false, shuffle: 'evet' },
       { volume: 0.5, muted: false, repeat: 'bazen' },
@@ -132,7 +154,7 @@ describe('playback settings storage', () => {
     const valid: PlaybackSettings = {
       volume: 0.5,
       muted: false,
-      theme: 'light',
+      accent: 'red',
       shuffle: false,
       repeat: 'off',
       density: 'comfortable',
@@ -141,7 +163,7 @@ describe('playback settings storage', () => {
     }
     expect(writeSettings(valid, storage)).toContain('yalnızca bu oturumda')
     expect(writeSettings({ ...valid, volume: Number.NaN }, storage)).toContain('geçersiz')
-    expect(writeSettings({ ...valid, theme: 'neon' as never }, storage)).toContain('geçersiz')
+    expect(writeSettings({ ...valid, accent: 'neon' as never }, storage)).toContain('geçersiz')
     expect(writeSettings({ ...valid, repeat: 'bazen' as never }, storage)).toContain('geçersiz')
     expect(writeSettings({ ...valid, density: 'sıkı' as never }, storage)).toContain('geçersiz')
     expect(writeSettings({ ...valid, layout: 'geniş' as never }, storage)).toContain('geçersiz')

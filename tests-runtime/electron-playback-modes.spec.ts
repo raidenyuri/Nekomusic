@@ -198,11 +198,11 @@ test('shuffle ve repeat all gerçek Electron kontrolleriyle çalışır, modlar 
     await expect(page.getByRole('button', { name: 'Tekrar modu: Tek' })).toHaveAttribute('data-repeat', 'one')
 
     await setViewport(app, page, 1280, 720)
-    await capture(page, 1280, 720, '1280x720-playback-modes-dark.png')
-    await page.getByLabel('Tema', { exact: true }).selectOption('light')
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+    await capture(page, 1280, 720, '1280x720-playback-modes-purple.png')
+    await page.getByLabel('Renk', { exact: true }).selectOption('blue')
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'blue')
     await setViewport(app, page, 1024, 768)
-    await capture(page, 1024, 768, '1024x768-playback-modes-light.png')
+    await capture(page, 1024, 768, '1024x768-playback-modes-blue.png')
     await expect.poll(() => readSettingsSummary(page)).toBe('true:one')
 
     expect(errors.pageErrors).toEqual([])
