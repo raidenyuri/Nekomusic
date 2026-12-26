@@ -6,6 +6,8 @@ import CollectionDetail, { type CollectionKind, type CollectionTrack } from './C
 import PlaylistControls from './PlaylistControls'
 
 export interface ListsPanelProps {
+  viewId?: string
+  labelledBy?: string
   libraryItems: readonly QueueItem[]
   favorites: readonly FavoriteTrack[]
   playlists: readonly Playlist[]
@@ -27,6 +29,8 @@ export interface ListsPanelProps {
 }
 
 export default function ListsPanel({
+  viewId = 'lists-view',
+  labelledBy = 'lists-tab',
   libraryItems,
   favorites,
   playlists,
@@ -61,7 +65,7 @@ export default function ListsPanel({
   const showPlaylistTools = openCollection === null || (openCollection === 'playlist' && selectedPlaylist !== null)
 
   return (
-    <div className="lists-view" id="lists-view" role="tabpanel" aria-labelledby="lists-tab">
+    <div className="lists-view" id={viewId} role="tabpanel" aria-labelledby={labelledBy}>
       {showPlaylistTools ? (
         <PlaylistControls
           playlists={playlists}

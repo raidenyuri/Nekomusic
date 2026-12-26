@@ -3,6 +3,7 @@ import type { ListeningStatistic } from '../statistics/statistics'
 
 export interface StatisticsPanelProps {
   records: ListeningStatistic[]
+  compact?: boolean
 }
 
 export function formatListeningDuration(milliseconds: number): string {
@@ -26,7 +27,7 @@ function formatLastPlayed(timestamp: number): string {
   }).format(new Date(timestamp))
 }
 
-export default function StatisticsPanel({ records }: StatisticsPanelProps): JSX.Element {
+export default function StatisticsPanel({ records, compact = false }: StatisticsPanelProps): JSX.Element {
   const totalPlayCount = records.reduce((total, record) => total + record.playCount, 0)
   const totalListenedMs = records.reduce((total, record) => total + record.listenedMs, 0)
   const sortedRecords = [...records].sort((left, right) =>
@@ -35,9 +36,11 @@ export default function StatisticsPanel({ records }: StatisticsPanelProps): JSX.
 
   return (
     <details className="statistics-panel">
-      <summary className="statistics-summary">
-        <span>Dinleme istatistikleri</span>
-        <span className="statistics-summary-value">{formatListeningDuration(totalListenedMs)}</span>
+      <summary className={compact ? 'statistics-summary statistics-summary--compact' : 'statistics-summary'}>
+        <span>{compact ? 'İstatistik' : 'Dinleme istatistikleri'}</span>
+        {compact ? null : (
+          <span className="statistics-summary-value">{formatListeningDuration(totalListenedMs)}</span>
+        )}
       </summary>
       <div className="statistics-content">
         <p className="statistics-total">

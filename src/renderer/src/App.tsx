@@ -1129,25 +1129,6 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
         settingsOpen={settingsOpen}
       />
       <main className="content">
-        <NowPlayingPanel
-          track={currentTrack}
-          playback={engineState}
-          onTogglePlay={engineTogglePlay}
-          onSeek={engineSeek}
-          onVolumeChange={handleVolumeChange}
-          onMuteToggle={handleMuteToggle}
-          onPrevious={handlePrevious}
-          onNext={handleNext}
-          canGoPrevious={panelCanGoPrevious}
-          canGoNext={panelCanGoNext}
-          shuffle={shuffle}
-          onToggleShuffle={handleToggleShuffle}
-          repeat={repeat}
-          onCycleRepeat={handleCycleRepeat}
-          isFavorite={currentIsFavorite}
-          onToggleFavorite={handleToggleCurrentFavorite}
-          statistics={statisticsSnapshot.records}
-        />
         <QueuePanel
           items={queueItems}
           libraryItems={queue.items}
@@ -1184,6 +1165,25 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
           onDrop={handleDrop}
         />
       </main>
+      <NowPlayingPanel
+        track={currentTrack}
+        playback={engineState}
+        onTogglePlay={engineTogglePlay}
+        onSeek={engineSeek}
+        onVolumeChange={handleVolumeChange}
+        onMuteToggle={handleMuteToggle}
+        onPrevious={handlePrevious}
+        onNext={handleNext}
+        canGoPrevious={panelCanGoPrevious}
+        canGoNext={panelCanGoNext}
+        shuffle={shuffle}
+        onToggleShuffle={handleToggleShuffle}
+        repeat={repeat}
+        onCycleRepeat={handleCycleRepeat}
+        isFavorite={currentIsFavorite}
+        onToggleFavorite={handleToggleCurrentFavorite}
+        statistics={statisticsSnapshot.records}
+      />
       {helpOpen ? <HelpDialog onClose={handleCloseHelp} /> : null}
       {settingsOpen ? (
         <SettingsDialog

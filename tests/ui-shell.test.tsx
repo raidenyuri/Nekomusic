@@ -239,11 +239,13 @@ describe('QueuePanel', () => {
     expect(status.querySelector('.queue-feedback-dot')?.getAttribute('aria-hidden')).toBe('true')
   })
 
-  it('sürükle bırak ipucunu Kuyruk ve Listeler sekmelerinin ikisinde de gösterir', () => {
+  it('sürükle bırak ipucunu üç sekmenin hepsinde gösterir', () => {
     render(<QueuePanel {...createQueuePanelProps({ dragActive: true })} />)
 
     expect(screen.getByRole('status').textContent).toContain('ortak kitaplığa ve kuyruğa ekle')
     fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
+    expect(screen.getByRole('status').textContent).toContain('ortak kitaplığa ve kuyruğa ekle')
+    fireEvent.click(screen.getByRole('tab', { name: 'Favoriler' }))
     expect(screen.getByRole('status').textContent).toContain('ortak kitaplığa ve kuyruğa ekle')
   })
 

@@ -139,20 +139,20 @@ export default function HelpDialog({ onClose }: HelpDialogProps): JSX.Element {
             </tbody>
           </table>
           <p>
-            Yazı alanlarında ve Ctrl, Alt, Shift veya Meta basılıyken global kısayollar çalışmaz. Odaklı düğmede Space düğmenin doğal davranışını kullanır. Yardım veya Ayarlar açıkken çalma devam eder, arkadaki global kısayollar geçici olarak kapanır.
+            Yazı alanlarında ve Ctrl, Alt, Shift veya Meta basılıyken global kısayollar çalışmaz. Odaklı düğmede Space düğmenin doğal davranışını kullanır. Kuyruk, Listeler veya Favoriler sekmesi odaklıyken Sol/Sağ, Home ve End tuşları sekme gezinmesi içindir; global sarma komutu tetiklenmez. Yardım veya Ayarlar açıkken çalma devam eder, arkadaki global kısayollar geçici olarak kapanır.
           </p>
         </section>
 
         <section className="help-section" aria-labelledby="help-library">
           <h3 id="help-library">Ortak kitaplık, favoriler, listeler ve görünüm</h3>
           <ul>
-            <li><strong>Listeler</strong> sekmesinde <strong>Tüm şarkılar</strong>, <strong>Favoriler</strong> ve çalma listesi kartları bulunur. Bir kart, koleksiyon detayını yine Listeler içinde açar; Kuyruk sekmesi filtrelenmez.</li>
-            <li>Şimdi Çalınan panelindeki kalp düğmesiyle current şarkıyı favorilere ekle veya çıkar. Favoriler detayındaki <strong>Şarkı ekle</strong> ve <strong>Çıkar</strong> düğmeleri yalnızca favori üyeliğini değiştirir.</li>
+            <li><strong>Kuyruk</strong>, <strong>Listeler</strong> ve <strong>Favoriler</strong> sekmeleri üstte yan yana durur. Listeler’de <strong>Tüm şarkılar</strong>, Favoriler kısayolu ve çalma listesi kartları bulunur; Favoriler sekmesi doğrudan favori detayını açar. Kartlar koleksiyon detayını yine Listeler içinde açar, Kuyruk sekmesi filtrelenmez.</li>
+            <li>Alt çalma çubuğundaki kalp düğmesiyle current şarkıyı favorilere ekle veya çıkar. Favoriler detayındaki <strong>Şarkı ekle</strong> ve <strong>Çıkar</strong> düğmeleri yalnızca favori üyeliğini değiştirir.</li>
             <li>Koleksiyonda bir şarkının <strong>Çal</strong> düğmesi onu aktif kuyruğa alıp hemen çalar. <strong>Tümünü çal</strong> aktif kuyruğu koleksiyonla değiştirir; <strong>Kuyruğa ekle</strong> mevcut çalmayı ve sırayı koruyarak ekler. Hiçbiri ortak kitaplıktaki diğer şarkıları silmez.</li>
             <li><strong>Yeni liste</strong> ile çalma listesi oluştur. Liste detayında şarkı üyeliğini, adı ve onaylı silme işlemini yönet. Listeden şarkı çıkarmak ortak kitaplığı, favorileri ve aktif kuyruğu değiştirmez.</li>
             <li><strong>Renk</strong> seçicisiyle AMOLED siyah arayüzün vurgu rengini Mor, Mavi, Pembe, Kırmızı veya Yeşil olarak değiştir.</li>
             <li><strong>Ayarlar</strong> diyaloğundan vurgu rengini, Rahat/Kompakt yoğunluğu, Akışkan/Ortalanmış genişliği ve hareket tercihini değiştirebilirsin. Varsayılan Akışkan yerleşim sağ ve solda 16 px boşluk bırakır; Ortalanmış içeriği 1320 px ile sınırlar.</li>
-            <li>Şimdi Çalınan panelindeki istatistik bölümü gerçek çalma sayısını, dinleme süresini ve son çalma zamanını gösterir. Duraklatma süresi dinleme süresine eklenmez.</li>
+            <li>Alt çalma çubuğundaki <strong>İstatistik</strong> bölümü gerçek çalma sayısını, dinleme süresini ve son çalma zamanını çubuğun üzerinde açılır. Duraklatma süresi dinleme süresine eklenmez.</li>
           </ul>
         </section>
 
