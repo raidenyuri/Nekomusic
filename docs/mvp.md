@@ -152,6 +152,14 @@ Cover notası ve beş çubuklu dalga yalnız engine durumu `playing` iken hareke
 
 Kabul kriterleri: `tests/queue-feedback.test.ts` üyelik farkını ve mesaj eşlemesini; `tests/app-stage4.test.tsx` anında bildirim, satır kaldırma ve kitaplık korunumunu; `tests/playback-wave.test.tsx` ile `tests/ui-shell.test.tsx` durum ve erişilebilirlik eşlemesini kapsar. `tests-runtime/electron-wave.spec.ts` gerçek Electron'da computed animasyon adlarını ve sürelerini, cover/dalga transform hareketini, pause sonrasında sabit transformu, silmeyen çıkarmayı ve sistem reduce altında bütün animasyonların `none` olmasını ölçer. `tests-runtime/electron-library-cards.spec.ts` panel geçişlerini ve kart ve düğme hover/press transform değerlerini; `tests-runtime/electron-settings.spec.ts` dialog geçişini ve uygulama içi reduce davranışını doğrular. Merge öncesi bütün CI işleri başarılı olmalıdır; merge, tag, release ve workflow dispatch ayrı açık onay gerektirir.
 
+## Kuyruk Çizgisi ve Kitaplık Simge Sadeleştirmesi
+
+Bu odaklı görsel paket UI Motion Paketi'nin animasyon davranışını değiştirmez. Çalma Akışı listesindeki `queue-timeline` sınıfı ile masaüstü ve mobil `::before` dikey çizgisi kaldırılır; tek şarkıda liste yüksekliği boyunca uzayan dekoratif çizgi oluşmaz. Satır işaretleri, manuel sıra, silmeyen çıkarma ve playback davranışı aynı kalır.
+
+`LibraryIcon` açık kitap yerine 20×20, `viewBox="0 0 24 24"` çift nota SVG'si kullanır. Tüm şarkılar kartı, koleksiyon başlığı ve kitaplık satırları aynı simgeyi paylaşır. 44×44 kart ikon çerçevesi ve dekoratif simgenin `aria-hidden="true"` erişilebilirlik davranışı korunur.
+
+Kabul kriterleri: `tests/ui-shell.test.tsx` tek şarkılı listenin yalnız `queue-list` sınıfını taşıdığını; `tests/playlists-panel.test.tsx` çift nota yolunu, iki circle öğesini, viewBox değerini ve `aria-hidden` durumunu doğrular. `tests-runtime/electron-wave.spec.ts` gerçek Electron'da tek şarkılı listede computed `::before.content` değerinin `none` olduğunu ölçer. `tests-runtime/electron-library-cards.spec.ts` 44×44 kart çerçevesini, 20×20 SVG geometrisini, iki circle öğesini ve dekoratif erişilebilirlik işaretini doğrular. Merge öncesi bütün CI işleri başarılı olmalıdır; merge, tag, release ve workflow dispatch ayrı açık onay gerektirir.
+
 ## Geliştirme Süreci Kuralı
 
 Her stage kendi içinde tek odaklı, ayrı bir PR ile ilerler. Bir stage'in kapsamı dışındaki özellikler o PR'a eklenmez. Her özellik için test ve kabul kriteri tanımlanır; CI'daki hiçbir adım bypass edilmez.
