@@ -2,6 +2,7 @@ import type { UpdateInfo } from 'electron-updater'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import unsignedAfterPack from '../scripts/unsigned-after-pack.cjs'
 import {
+  createUpdateController,
   getUpdateConfigMode,
   getUpdatePromptContent,
   hasSecureUpdateConfig,
@@ -10,8 +11,14 @@ import {
   UPDATE_CHECK_INTERVAL_MS,
   UPDATE_INITIAL_DELAY_MS,
   type UpdateControllerUpdater,
+  type UpdateDownloadProgress,
   type UpdateLogger
 } from '../src/main/update-controller'
+
+type InfoListener = (info: UpdateInfo) => void
+type ProgressListener = (progress: UpdateDownloadProgress) => void
+type ErrorListener = (error: Error) => void
+type InfoEvent = 'update-available' | 'update-not-available' | 'update-downloaded'
 
 class FakeUpdater implements UpdateControllerUpdater {
   autoDownload = false
@@ -21,37 +28,79 @@ class FakeUpdater implements UpdateControllerUpdater {
   allowDowngrade = true
   disableDifferentialDownload = false
   disableWebInstaller = false
-  checkForUpdates = vi.fn(() => Promise.resolve(null))
+  checkForUpdates = vi.fn((): Promise<unknown> => Promise.resolve(null))
   quitAndInstall = vi.fn(() => undefined)
-  downloadedListeners = new Set<(info: UpdateInfo) => void>()
-  errorListeners = new Set<(error: Error) => void>()
+  availableListeners = new Set<InfoListener>()
+  notAvailableListeners = new Set<InfoListener>()
+  downloadedListeners = new Set<InfoListener>()
+  progressListeners = new Set<ProgressListener>()
+  errorListeners = new Set<ErrorListener>()
 
-  on(event: 'update-downloaded', listener: (info: UpdateInfo) => void): this
-  on(event: 'error', listener: (error: Error) => void): this
+  on(event: 'update-available', listener: InfoListener): this
+  on(event: 'update-not-available', listener: InfoListener): this
+  on(event: 'update-downloaded', listener: InfoListener): this
+  on(event: 'download-progress', listener: ProgressListener): this
+  on(event: 'error', listener: ErrorListener): this
   on(
-    event: 'update-downloaded' | 'error',
-    listener: ((info: UpdateInfo) => void) | ((error: Error) => void)
+    event: InfoEvent | 'download-progress' | 'error',
+    listener: InfoListener | ProgressListener | ErrorListener
   ): this {
-    if (event === 'update-downloaded') {
-      this.downloadedListeners.add(listener as (info: UpdateInfo) => void)
+    if (event === 'update-available') {
+      this.availableListeners.add(listener as InfoListener)
+    } else if (event === 'update-not-available') {
+      this.notAvailableListeners.add(listener as InfoListener)
+    } else if (event === 'update-downloaded') {
+      this.downloadedListeners.add(listener as InfoListener)
+    } else if (event === 'download-progress') {
+      this.progressListeners.add(listener as ProgressListener)
     } else {
-      this.errorListeners.add(listener as (error: Error) => void)
+      this.errorListeners.add(listener as ErrorListener)
     }
     return this
   }
 
-  removeListener(event: 'update-downloaded', listener: (info: UpdateInfo) => void): this
-  removeListener(event: 'error', listener: (error: Error) => void): this
+  removeListener(event: 'update-available', listener: InfoListener): this
+  removeListener(event: 'update-not-available', listener: InfoListener): this
+  removeListener(event: 'update-downloaded', listener: InfoListener): this
+  removeListener(event: 'download-progress', listener: ProgressListener): this
+  removeListener(event: 'error', listener: ErrorListener): this
   removeListener(
-    event: 'update-downloaded' | 'error',
-    listener: ((info: UpdateInfo) => void) | ((error: Error) => void)
+    event: InfoEvent | 'download-progress' | 'error',
+    listener: InfoListener | ProgressListener | ErrorListener
   ): this {
-    if (event === 'update-downloaded') {
-      this.downloadedListeners.delete(listener as (info: UpdateInfo) => void)
+    if (event === 'update-available') {
+      this.availableListeners.delete(listener as InfoListener)
+    } else if (event === 'update-not-available') {
+      this.notAvailableListeners.delete(listener as InfoListener)
+    } else if (event === 'update-downloaded') {
+      this.downloadedListeners.delete(listener as InfoListener)
+    } else if (event === 'download-progress') {
+      this.progressListeners.delete(listener as ProgressListener)
     } else {
-      this.errorListeners.delete(listener as (error: Error) => void)
+      this.errorListeners.delete(listener as ErrorListener)
     }
     return this
+  }
+
+  emitAvailable(version: string): void {
+    const info = { version } as UpdateInfo
+    for (const listener of this.availableListeners) {
+      listener(info)
+    }
+  }
+
+  emitNotAvailable(): void {
+    const info = { version: '0.3.0' } as UpdateInfo
+    for (const listener of this.notAvailableListeners) {
+      listener(info)
+    }
+  }
+
+  emitProgress(percent: number): void {
+    const progress = { percent, transferred: percent, total: 100, bytesPerSecond: 0 }
+    for (const listener of this.progressListeners) {
+      listener(progress)
+    }
   }
 
   emitDownloaded(version: string): void {
@@ -352,5 +401,138 @@ describe('startUpdateController', () => {
     expect(updater.checkForUpdates).not.toHaveBeenCalled()
     expect(updater.downloadedListeners.size).toBe(0)
     expect(updater.errorListeners.size).toBe(0)
+  })
+})
+
+describe('createUpdateController manuel durum ve komutlar', () => {
+  it('manuel tarama indirme ilerlemesini ve indirilen sürümü yayınlar', async () => {
+    const updater = new FakeUpdater()
+    const onStateChange = vi.fn()
+    const controller = createUpdateController({
+      updater,
+      enabled: true,
+      mode: 'unsigned',
+      currentVersion: '0.3.0',
+      promptForInstall: async () => false,
+      onStateChange,
+      logger: createLogger(),
+      initialDelayMs: 60_000,
+      checkIntervalMs: 60_000
+    })
+
+    const checking = controller.checkForUpdates()
+    expect(controller.getState().status).toBe('checking')
+    updater.emitAvailable('0.4.0')
+    updater.emitProgress(42.4)
+    expect(controller.getState()).toMatchObject({
+      mode: 'unsigned',
+      currentVersion: '0.3.0',
+      status: 'downloading',
+      version: '0.4.0',
+      progress: 42.4
+    })
+
+    updater.emitDownloaded('0.4.0')
+    await checking
+    await Promise.resolve()
+    expect(controller.getState()).toMatchObject({
+      status: 'downloaded',
+      version: '0.4.0',
+      progress: 100
+    })
+    expect(onStateChange).toHaveBeenCalled()
+    controller.stop()
+  })
+
+  it('güncel sonucunu ve tarama hatasını durum olarak döndürür', async () => {
+    const updater = new FakeUpdater()
+    updater.checkForUpdates = vi.fn(() => Promise.resolve({ isUpdateAvailable: false }))
+    const controller = createUpdateController({
+      updater,
+      enabled: true,
+      promptForInstall: async () => false,
+      logger: createLogger(),
+      initialDelayMs: 60_000,
+      checkIntervalMs: 60_000
+    })
+
+    await controller.checkForUpdates()
+    expect(controller.getState()).toMatchObject({ status: 'idle' })
+    expect(controller.getState().message).toContain('güncel')
+
+    updater.checkForUpdates = vi.fn(() => Promise.reject(new Error('network unavailable')))
+    await controller.checkForUpdates()
+    expect(controller.getState().status).toBe('error')
+    expect(controller.getState().message).toContain('network unavailable')
+    controller.stop()
+  })
+
+  it('native onay hatasında indirilen sürümü korur ve yeniden denemeye izin verir', async () => {
+    const updater = new FakeUpdater()
+    const promptForInstall = vi.fn()
+      .mockRejectedValueOnce(new Error('dialog failed'))
+      .mockResolvedValueOnce(false)
+    const controller = createUpdateController({
+      updater,
+      enabled: true,
+      promptForInstall,
+      logger: createLogger(),
+      initialDelayMs: 60_000,
+      checkIntervalMs: 60_000
+    })
+
+    updater.emitDownloaded('0.4.0')
+    await Promise.resolve()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(controller.getState()).toMatchObject({
+      status: 'downloaded',
+      version: '0.4.0',
+      promptOpen: false
+    })
+    expect(controller.getState().message).toContain('dialog failed')
+
+    expect(controller.requestInstall()).toBe(true)
+    expect(promptForInstall).toHaveBeenCalledTimes(2)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(controller.getState().promptOpen).toBe(false)
+    expect(updater.quitAndInstall).not.toHaveBeenCalled()
+    controller.stop()
+  })
+
+  it('manuel kurulum isteği native onayı açar ve açık onay varken çift başlatmaz', async () => {
+    const updater = new FakeUpdater()
+    let firstConfirm: ((install: boolean) => void) | undefined
+    const promptForInstall = vi.fn()
+      .mockImplementationOnce(() => new Promise<boolean>((resolve) => {
+        firstConfirm = resolve
+      }))
+      .mockResolvedValueOnce(true)
+    const controller = createUpdateController({
+      updater,
+      enabled: true,
+      promptForInstall,
+      logger: createLogger(),
+      initialDelayMs: 60_000,
+      checkIntervalMs: 60_000
+    })
+
+    updater.emitDownloaded('0.4.0')
+    await Promise.resolve()
+    expect(controller.getState().promptOpen).toBe(true)
+    expect(controller.requestInstall()).toBe(false)
+
+    firstConfirm?.(false)
+    await Promise.resolve()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(controller.getState().promptOpen).toBe(false)
+    expect(controller.requestInstall()).toBe(true)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(promptForInstall).toHaveBeenCalledTimes(2)
+    expect(updater.quitAndInstall).toHaveBeenCalledTimes(1)
+    controller.stop()
   })
 })

@@ -1,9 +1,21 @@
 import type { UpdateInfo } from 'electron-updater'
+import {
+  createDisabledUpdateState,
+  type UpdateMode,
+  type UpdateStateDto
+} from '../shared/update'
 
 export const UPDATE_INITIAL_DELAY_MS = 10_000
 export const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
 
-export type UpdateConfigMode = 'disabled' | 'signed' | 'unsigned'
+export type UpdateConfigMode = UpdateMode
+
+export interface UpdateDownloadProgress {
+  percent: number
+  transferred: number
+  total: number
+  bytesPerSecond: number
+}
 
 export interface UpdatePromptContent {
   type: 'info' | 'warning'
@@ -23,9 +35,15 @@ export interface UpdateControllerUpdater {
   disableWebInstaller: boolean
   checkForUpdates(): Promise<unknown>
   quitAndInstall(): void
+  on(event: 'update-available', listener: (info: UpdateInfo) => void): unknown
+  on(event: 'update-not-available', listener: (info: UpdateInfo) => void): unknown
   on(event: 'update-downloaded', listener: (info: UpdateInfo) => void): unknown
+  on(event: 'download-progress', listener: (progress: UpdateDownloadProgress) => void): unknown
   on(event: 'error', listener: (error: Error) => void): unknown
+  removeListener(event: 'update-available', listener: (info: UpdateInfo) => void): unknown
+  removeListener(event: 'update-not-available', listener: (info: UpdateInfo) => void): unknown
   removeListener(event: 'update-downloaded', listener: (info: UpdateInfo) => void): unknown
+  removeListener(event: 'download-progress', listener: (progress: UpdateDownloadProgress) => void): unknown
   removeListener(event: 'error', listener: (error: Error) => void): unknown
 }
 
@@ -42,6 +60,16 @@ export interface UpdateControllerOptions {
   logger?: UpdateLogger
   initialDelayMs?: number
   checkIntervalMs?: number
+  mode?: UpdateConfigMode
+  currentVersion?: string
+  onStateChange?: (state: UpdateStateDto) => void
+}
+
+export interface UpdateControllerHandle {
+  stop: () => void
+  checkForUpdates: () => Promise<void>
+  requestInstall: () => boolean
+  getState: () => UpdateStateDto
 }
 
 export function isInstalledNsisApp(
@@ -147,13 +175,44 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-export function startUpdateController(options: UpdateControllerOptions): () => void {
+export function createUpdateController(options: UpdateControllerOptions): UpdateControllerHandle {
   const { updater, enabled, promptForInstall } = options
-  if (!enabled) {
-    return () => undefined
+  const logger = options.logger ?? console
+  const mode = enabled ? options.mode ?? 'signed' : 'disabled'
+  const active = enabled && mode !== 'disabled'
+  let stopped = false
+  let state: UpdateStateDto = active
+    ? {
+        mode,
+        currentVersion: options.currentVersion ?? '',
+        status: 'idle',
+        version: null,
+        progress: null,
+        message: null,
+        promptOpen: false
+      }
+    : createDisabledUpdateState(options.currentVersion ?? '')
+
+  const getState = (): UpdateStateDto => ({ ...state })
+  const patchState = (patch: Partial<UpdateStateDto>): void => {
+    if (stopped) {
+      return
+    }
+    state = { ...state, ...patch }
+    options.onStateChange?.(getState())
   }
 
-  const logger = options.logger ?? console
+  if (!active) {
+    return {
+      stop: () => {
+        stopped = true
+      },
+      checkForUpdates: async () => undefined,
+      requestInstall: () => false,
+      getState
+    }
+  }
+
   const initialDelayMs = options.initialDelayMs ?? UPDATE_INITIAL_DELAY_MS
   const checkIntervalMs = options.checkIntervalMs ?? UPDATE_CHECK_INTERVAL_MS
 
@@ -165,10 +224,11 @@ export function startUpdateController(options: UpdateControllerOptions): () => v
   updater.disableDifferentialDownload = true
   updater.disableWebInstaller = true
 
-  let stopped = false
   let checking = false
+  let downloading = false
   let promptRunning = false
   let pendingVersion: string | null = null
+  let updateEventSeen = false
 
   const promptForPendingUpdate = async (): Promise<void> => {
     if (stopped || promptRunning || pendingVersion === null) {
@@ -176,32 +236,90 @@ export function startUpdateController(options: UpdateControllerOptions): () => v
     }
 
     const version = pendingVersion
+    let install = false
+    let promptFailed = false
     promptRunning = true
+    patchState({
+      promptOpen: true,
+      message: `NekoMusic ${version} indirildi. Kurulum onayını pencereden seç.`
+    })
     try {
-      const install = await promptForInstall(version)
+      install = await promptForInstall(version)
       if (!stopped && install && pendingVersion === version) {
         updater.quitAndInstall()
         pendingVersion = null
       }
     } catch (error) {
+      promptFailed = true
       logger.error(`Güncelleme kurulumu başlatılamadı: ${messageOf(error)}`)
+      patchState({
+        status: 'downloaded',
+        message: `Güncelleme kurulumu başlatılamadı: ${messageOf(error)}`
+      })
     } finally {
       promptRunning = false
-      if (!stopped && pendingVersion !== null && pendingVersion !== version) {
-        void promptForPendingUpdate()
+      if (!stopped) {
+        if (pendingVersion === null) {
+          patchState({ status: 'idle', version: null, progress: null, message: null, promptOpen: false })
+        } else {
+          const delayedMessage = !promptFailed && pendingVersion === version && !install && state.status === 'downloaded'
+            ? 'Kurulum ertelendi. Hazır olduğunda kurulum onayını yeniden açabilirsin.'
+            : state.message
+          patchState({ promptOpen: false, message: delayedMessage })
+        }
+        if (pendingVersion !== null && pendingVersion !== version) {
+          void promptForPendingUpdate()
+        }
       }
     }
   }
 
   const checkForUpdates = async (): Promise<void> => {
-    if (stopped || checking || pendingVersion !== null) {
+    if (stopped || checking || downloading || pendingVersion !== null) {
       return
     }
     checking = true
+    updateEventSeen = false
+    patchState({
+      status: 'checking',
+      version: null,
+      progress: null,
+      message: 'Güncellemeler kontrol ediliyor…',
+      promptOpen: false
+    })
     try {
-      await updater.checkForUpdates()
+      const result = await updater.checkForUpdates()
+      const updateResult = typeof result === 'object' && result !== null
+        ? result as { isUpdateAvailable?: unknown; updateInfo?: { version?: unknown } }
+        : null
+      const noUpdate = result === null || result === undefined || updateResult?.isUpdateAvailable === false
+      if (!updateEventSeen && state.status === 'checking') {
+        if (noUpdate) {
+          patchState({ status: 'idle', message: 'NekoMusic güncel. Yeni sürüm bulunamadı.' })
+        } else if (updateResult !== null && updateResult.isUpdateAvailable === true) {
+          // Event tabanlı updater'lar normal yolu izler. Bu fallback, sonucu
+          // dönen ama event yayınlamayan bir implementasyonda checking'de kalmayı önler.
+          const updateVersion = updateResult.updateInfo?.version
+          const version = typeof updateVersion === 'string' ? updateVersion : null
+          downloading = true
+          patchState({
+            status: 'downloading',
+            version,
+            progress: 0,
+            message: version ? `NekoMusic ${version} indiriliyor…` : 'Güncelleme indiriliyor…'
+          })
+        }
+      }
     } catch (error) {
+      downloading = false
       logger.warn(`Güncelleme kontrolü başarısız: ${messageOf(error)}`)
+      if (pendingVersion === null) {
+        patchState({
+          status: 'error',
+          progress: null,
+          message: `Güncelleme kontrolü başarısız: ${messageOf(error)}`
+        })
+      }
     } finally {
       checking = false
     }
@@ -215,36 +333,124 @@ export function startUpdateController(options: UpdateControllerOptions): () => v
     void checkForUpdates()
   }
 
+  const onUpdateAvailable = (info: UpdateInfo): void => {
+    if (stopped || pendingVersion !== null) {
+      return
+    }
+    updateEventSeen = true
+    downloading = true
+    patchState({
+      status: 'downloading',
+      version: info.version,
+      progress: 0,
+      message: `NekoMusic ${info.version} indiriliyor…`
+    })
+  }
+
+  const onUpdateNotAvailable = (): void => {
+    if (stopped) {
+      return
+    }
+    updateEventSeen = true
+    if (pendingVersion === null) {
+      downloading = false
+      patchState({
+        status: 'idle',
+        version: null,
+        progress: null,
+        message: 'NekoMusic güncel. Yeni sürüm bulunamadı.'
+      })
+    }
+  }
+
+  const onDownloadProgress = (progress: UpdateDownloadProgress): void => {
+    if (stopped || pendingVersion !== null) {
+      return
+    }
+    updateEventSeen = true
+    downloading = true
+    const percent = Number.isFinite(progress.percent)
+      ? Math.min(100, Math.max(0, progress.percent))
+      : 0
+    patchState({
+      status: 'downloading',
+      progress: percent,
+      message: state.version
+        ? `NekoMusic ${state.version} indiriliyor…`
+        : 'Güncelleme indiriliyor…'
+    })
+  }
+
   const onUpdateDownloaded = (info: UpdateInfo): void => {
     if (stopped) {
       return
     }
+    updateEventSeen = true
+    downloading = false
     pendingVersion = info.version
+    patchState({
+      status: 'downloaded',
+      version: info.version,
+      progress: 100,
+      message: `NekoMusic ${info.version} indirildi. Kurulum onayı bekleniyor.`
+    })
     logger.info(`NekoMusic ${info.version} indirildi; kurulum onayı beklenecek.`)
     void promptForPendingUpdate()
   }
 
   const onError = (error: Error): void => {
-    if (!stopped) {
-      logger.warn(`Güncelleme hatası: ${messageOf(error)}`)
+    if (stopped) {
+      return
+    }
+    downloading = false
+    logger.warn(`Güncelleme hatası: ${messageOf(error)}`)
+    if (pendingVersion === null) {
+      patchState({
+        status: 'error',
+        progress: null,
+        message: `Güncelleme hatası: ${messageOf(error)}`
+      })
     }
   }
 
+  const requestInstall = (): boolean => {
+    if (stopped || pendingVersion === null || promptRunning) {
+      return false
+    }
+    void promptForPendingUpdate()
+    return true
+  }
+
+  updater.on('update-available', onUpdateAvailable)
+  updater.on('update-not-available', onUpdateNotAvailable)
+  updater.on('download-progress', onDownloadProgress)
   updater.on('update-downloaded', onUpdateDownloaded)
   updater.on('error', onError)
 
   const initialTimer = setTimeout(runScheduled, initialDelayMs)
   const intervalTimer = setInterval(runScheduled, checkIntervalMs)
 
-  return () => {
+  const stop = (): void => {
     if (stopped) {
       return
     }
     stopped = true
+    checking = false
+    downloading = false
+    promptRunning = false
     pendingVersion = null
     clearTimeout(initialTimer)
     clearInterval(intervalTimer)
+    updater.removeListener('update-available', onUpdateAvailable)
+    updater.removeListener('update-not-available', onUpdateNotAvailable)
+    updater.removeListener('download-progress', onDownloadProgress)
     updater.removeListener('update-downloaded', onUpdateDownloaded)
     updater.removeListener('error', onError)
   }
+
+  return { stop, checkForUpdates, requestInstall, getState }
+}
+
+export function startUpdateController(options: UpdateControllerOptions): () => void {
+  return createUpdateController(options).stop
 }

@@ -410,6 +410,10 @@ test('Windows NSIS setup kalıcı kurulum, kısayollar, çalma ve kaldırma akı
     await expect(page.getByRole('heading', { level: 1, name: 'NekoMusic' })).toBeVisible()
     await expect(page.getByText('Çalan şarkı yok')).toBeVisible()
     expect(await page.evaluate(() => window.neko.version)).toBe('stage-5')
+    // CI guard gerçek feed çağrısını kapatır; preload yine güvenli disabled DTO döndürür.
+    const rendererUpdateState = await page.evaluate(() => window.neko.update?.getState())
+    expect(rendererUpdateState?.mode).toBe('disabled')
+    expect(rendererUpdateState?.status).toBe('disabled')
 
     await dropFile(page)
     await expect(queueItem(page)).toBeVisible()

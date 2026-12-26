@@ -157,6 +157,11 @@ test('Ayarlar gerçek Electron’da erişilebilir, responsive, kalıcı ve gör�
     const close = page.getByRole('button', { name: 'Ayarları kapat', exact: true })
     await expect(close).toBeFocused()
 
+    const updateState = await page.evaluate(() => window.neko.update?.getState())
+    expect(updateState?.mode).toBe('disabled')
+    await expect(page.getByRole('button', { name: 'Güncellemeleri kontrol et', exact: true })).toBeDisabled()
+    await expect(page.getByText(/Bu paket otomatik güncellemeyi desteklemiyor/)).toBeVisible()
+
     await page.getByRole('combobox', { name: 'Vurgu rengi', exact: true }).selectOption('blue')
     await page.getByRole('combobox', { name: 'Yoğunluk', exact: true }).selectOption('compact')
     await page.getByRole('combobox', { name: 'Yerleşim genişliği', exact: true }).selectOption('centered')
