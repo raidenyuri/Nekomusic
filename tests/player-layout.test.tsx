@@ -37,7 +37,7 @@ describe('Üç sekmeli kütüphane ve alt çalma çubuğu', () => {
     const panel = screen.getByRole('tabpanel', { name: 'Favoriler' })
     expect(panel.id).toBe('favorites-view')
     expect(within(panel).getByRole('heading', { level: 3, name: 'Favoriler' })).toBeDefined()
-    expect(within(panel).getByRole('button', { name: 'Şarkı A parçasını çal', exact: true })).toBeDefined()
+    expect(within(panel).getByRole('button', { name: 'Şarkı A parçasını çal' })).toBeDefined()
     expect(screen.queryByRole('list', { name: 'Kuyruktaki şarkılar' })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Listelere dön' }))
