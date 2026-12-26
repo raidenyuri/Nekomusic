@@ -31,39 +31,44 @@ export function useUpdateSettings(api: NekoUpdateApi | undefined): UpdateSetting
     let active = true
     let receivedEvent = false
     let unsubscribe: (() => void) | undefined
-    setError(null)
 
-    if (!api) {
-      setState(createDisabledUpdateState())
-      return () => {
-        active = false
+    // IPC kurulumu ve ilk durum yüklemesi async boundary içinde başlar;
+    // effect gövdesi senkron bir render zinciri oluşturmaz.
+    void Promise.resolve().then(() => {
+      if (!active || !mountedRef.current) {
+        return
       }
-    }
+      setError(null)
+      if (!api) {
+        setState(createDisabledUpdateState())
+        return
+      }
 
-    setState(null)
-    try {
-      unsubscribe = api.subscribe((next) => {
-        receivedEvent = true
-        if (active && mountedRef.current) {
-          setState(next)
-        }
-      })
-      void api.getState().then((next) => {
-        if (!receivedEvent && active && mountedRef.current) {
-          setState(next)
-        }
-      }).catch(() => {
+      setState(null)
+      try {
+        unsubscribe = api.subscribe((next) => {
+          receivedEvent = true
+          if (active && mountedRef.current) {
+            setState(next)
+          }
+        })
+        void api.getState().then((next) => {
+          if (!receivedEvent && active && mountedRef.current) {
+            setState(next)
+          }
+        }).catch(() => {
+          if (active && mountedRef.current) {
+            setState(createDisabledUpdateState())
+            setError('Güncelleme durumu alınamadı. Tekrar denemek için kontrol düğmesini kullanabilirsin.')
+          }
+        })
+      } catch {
         if (active && mountedRef.current) {
           setState(createDisabledUpdateState())
           setError('Güncelleme durumu alınamadı. Tekrar denemek için kontrol düğmesini kullanabilirsin.')
         }
-      })
-    } catch {
-      if (active && mountedRef.current) {
-        setState(createDisabledUpdateState())
-        setError('Güncelleme durumu alınamadı. Tekrar denemek için kontrol düğmesini kullanabilirsin.')
       }
-    }
+    })
 
     return () => {
       active = false
