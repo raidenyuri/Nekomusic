@@ -8,6 +8,8 @@ NekoMusic, kullanıcıların bilgisayarlarındaki MP3 dosyalarını basit ve hı
 
 ## Mevcut Durum
 
+**v0.4.1 ile kullanıcı tarafından sağlanan neko ve müzik notası görseli uygulama logosu, pencere ikonu ve Windows masaüstü/kısayol ikonu olarak eklendi. Logo ve ikon varlıkları derleme öncesinde doğrulanır; mevcut playback, kitaplık, kuyruk, ayarlar ve native güncelleme onayı korunur.**
+
 **v0.4.0 ile AMOLED siyah taban ve beş accent renk, Kuyruk/Listeler/Favoriler üç sekmesi ile alt çalma çubuğu ve Ayarlar içinden manuel güncelleme kontrolü eklendi. Mevcut ortak kitaplık, aktif kuyruk, favori/liste üyelikleri, MP3 kalıcılığı ve native kurulum onayı korunur.**
 
 **v0.3.0 ile Kuyruk yeniden tasarlandı: önceki arama, sıralama, favori/liste filtreleri ve satır koleksiyon düğmeleri kaldırıldı. Çalma Akışı yalnızca aktif parçaları önceki/şimdi/sıradaki etiketleriyle gösterir; ok düğmeleri manuel sırayı değiştirir ve kuyruktan çıkarma kaydı silmez.**
@@ -73,7 +75,7 @@ NekoMusic, kullanıcıların bilgisayarlarındaki MP3 dosyalarını basit ve hı
 - CSP: production `index.html` ve development CSP'de yalnızca `media-src`'ye `blob:` eklendi; `script-src`, `style-src`, `connect-src` gevşetilmedi. `blob:` medya kaynağı gerçek playback ile CI'da doğrulanır.
 - Favoriler, çalma listeleri, dinleme istatistikleri, kuyruk/ayar kalıcılığı, tek AMOLED taban ve beş accent renk, klavye kısayolları, Türkçe Yardım, accent dalga göstergesi ve ek oynatma modları uygulanmıştır. Dokuz aşamalık planın tüm maddeleri PR #15 ile tamamlanmıştır; Windows portable exe derlemesi de gerçek paketlenmiş uygulama testinden geçmiştir.
 
-**Kanıt notları:** v0.4.0 kabul kriterleri birim, App, gerçek Electron ve tam process restart testlerinde tanımlıdır; merge öncesi `check`, `runtime-smoke`, `portable` ve `installer` CI işlerinin başarılı olması zorunludur. Testler sentetik MP3 fixture'ları ve gerçek HTMLAudioElement kullanır. **Duyulabilir speaker çıktısı doğrulanmadı**, bu doğrulama laptop kabul testine aittir. Native dosya dialog'ları da gerçek Windows laptop'ta manuel kabul testiyle ayrıca doğrulanacaktır; CI'da native dialog otomasyonu çalıştırılmaz. Önceki sürümlerin ayarlar, klavye, Yardım, dalga, oynatma modu, portable ve installer kanıtları ilgili bölümlerde korunur.
+**Kanıt notları:** v0.4.1 kabul kriterleri birim, App, gerçek Electron ve tam process restart testlerinde tanımlıdır; merge öncesi `check`, `runtime-smoke`, `portable` ve `installer` CI işlerinin başarılı olması zorunludur. Testler sentetik MP3 fixture'ları ve gerçek HTMLAudioElement kullanır. **Duyulabilir speaker çıktısı doğrulanmadı**, bu doğrulama laptop kabul testine aittir. Native dosya dialog'ları da gerçek Windows laptop'ta manuel kabul testiyle ayrıca doğrulanacaktır; CI'da native dialog otomasyonu çalıştırılmaz. Önceki sürümlerin ayarlar, klavye, Yardım, dalga, oynatma modu, portable ve installer kanıtları ilgili bölümlerde korunur.
 
 **AMOLED accent kabul kriterleri:** beş accent’in root dataset, hesaplanan CSS rengi, siyah `body` arka planı, kalıcılığı ve process restart davranışı birim, App ve Electron testlerinde tanımlıdır; 1280×720 ve 1024×768 taşma kontrolleri ile eski tema kaydı eşlemeleri de kapsamdadır. Merge öncesi ilgili CI işlerinin başarılı olması gerekir.
 
