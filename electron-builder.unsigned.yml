@@ -1,3 +1,4 @@
+
 appId: com.raidenyuri.nekomusic
 productName: NekoMusic
 asar: true
@@ -10,11 +11,16 @@ files:
   - out/**/*
   - package.json
 
+extraResources:
+  - from: build/branding/nekomusic-icon.png
+    to: nekomusic-icon.png
+
 # Yalnızca bu ayrılmış config tarafından kullanılır. Normal CI ve imzalı
 # release config'leri bu hook'u çalıştırmaz.
 afterPack: ./scripts/unsigned-after-pack.cjs
 
 win:
+  icon: build/branding/nekomusic-icon.ico
   executableName: NekoMusic
   requestedExecutionLevel: asInvoker
   verifyUpdateCodeSignature: false

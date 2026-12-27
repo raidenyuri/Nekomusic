@@ -1,3 +1,4 @@
+
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Header from '@renderer/components/Header'
@@ -14,6 +15,19 @@ describe('Header', () => {
   it('marka adını gösterir', () => {
     render(<Header />)
     expect(screen.getByRole('heading', { level: 1, name: 'NekoMusic' })).toBeDefined()
+  })
+
+  it('marka logosunu gömülü Neko görseliyle gösterir', () => {
+    const { container } = render(<Header />)
+    const logo = container.querySelector('img.header-logo')
+    expect(logo).toBeInstanceOf(HTMLImageElement)
+    if (!(logo instanceof HTMLImageElement)) {
+      throw new Error('NekoMusic marka logosu img elementi değil')
+    }
+    expect(logo.getAttribute('src')?.startsWith('data:image/png;base64,')).toBe(true)
+    expect(logo.getAttribute('width')).toBe('40')
+    expect(logo.getAttribute('height')).toBe('40')
+    expect(logo.getAttribute('alt')).toBe('')
   })
 
   it('callback verilirse dosya kontrolleri, Renk, Ayarlar ve Yardım etkin olur', () => {

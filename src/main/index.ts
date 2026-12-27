@@ -1,3 +1,4 @@
+
 import { app, BrowserWindow, dialog } from 'electron'
 import electronUpdater from 'electron-updater'
 import { readFileSync } from 'node:fs'
@@ -41,6 +42,12 @@ function getAutoUpdaterMode(): UpdateConfigMode {
   }
 }
 
+function getWindowIconPath(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, 'nekomusic-icon.png')
+    : join(__dirname, '../../build/branding/nekomusic-icon.png')
+}
+
 function createWindow(): void {
   const win = new BrowserWindow({
     width: 1280,
@@ -50,6 +57,7 @@ function createWindow(): void {
     show: false,
     autoHideMenuBar: true,
     title: 'NekoMusic',
+    icon: getWindowIconPath(),
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
       sandbox: true,
