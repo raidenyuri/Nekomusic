@@ -1,4 +1,3 @@
-
 import { app, BrowserWindow, dialog } from 'electron'
 import electronUpdater from 'electron-updater'
 import { readFileSync } from 'node:fs'

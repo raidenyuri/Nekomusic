@@ -1,4 +1,3 @@
-
 import { expect, test, type Page } from '@playwright/test'
 import { _electron, type ElectronApplication } from 'playwright'
 import { execFileSync, spawnSync } from 'node:child_process'

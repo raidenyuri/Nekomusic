@@ -1,4 +1,3 @@
-
 import type { JSX, ReactElement } from 'react'
 import { isAccentId, ACCENT_LABELS, ACCENT_IDS, type AccentId } from '../settings/settings'
 import nekoMusicLogoBase64 from '../../../../branding/nekomusic-logo.png.base64?raw'
