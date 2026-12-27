@@ -1,26 +1,8 @@
 import type { JSX, ReactElement } from 'react'
 import { isAccentId, ACCENT_LABELS, ACCENT_IDS, type AccentId } from '../settings/settings'
+import nekoMusicLogoBase64 from '../../../../branding/nekomusic-logo.png.base64?raw'
 
-function MusicLogo(): JSX.Element {
-  return (
-    <svg
-      className="header-logo"
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M9 18V5l12-2v13" />
-      <circle cx="6" cy="18" r="3" />
-      <circle cx="18" cy="16" r="3" />
-    </svg>
-  )
-}
+const NEKOMUSIC_LOGO_SRC = `data:image/png;base64,${nekoMusicLogoBase64.replace(/\s/g, '')}`
 
 function FolderIcon(): JSX.Element {
   return (
@@ -133,7 +115,14 @@ export default function Header({
       <div className="header-inner">
         <div className="header-brand">
           <span className="header-logo-badge">
-            <MusicLogo />
+            <img
+              className="header-logo"
+              src={NEKOMUSIC_LOGO_SRC}
+              alt=""
+              width="40"
+              height="40"
+              aria-hidden="true"
+            />
           </span>
           <h1 className="header-title">NekoMusic</h1>
         </div>

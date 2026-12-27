@@ -336,6 +336,14 @@ test('Windows NSIS setup kalıcı kurulum, kısayollar, çalma ve kaldırma akı
       portableDir: process.env.PORTABLE_EXECUTABLE_DIR ?? null
     }))
 
+    const windowIconPath = join(facts.resourcesPath, 'nekomusic-icon.png')
+    const windowIconPresent = existsSync(windowIconPath)
+    expect(windowIconPresent, 'Paketlenmiş NekoMusic pencere ikonu bulunamadı').toBe(true)
+    const windowIcon = readFileSync(windowIconPath)
+    expect(windowIcon.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
+    expect(windowIcon.readUInt32BE(16)).toBe(256)
+    expect(windowIcon.readUInt32BE(20)).toBe(256)
+
     const updateConfigPath = join(facts.resourcesPath, 'app-update.yml')
     const updateConfigPresent = existsSync(updateConfigPath)
     const updateConfigContent = updateConfigPresent ? readFileSync(updateConfigPath, 'utf8') : ''
@@ -378,6 +386,8 @@ test('Windows NSIS setup kalıcı kurulum, kısayollar, çalma ve kaldırma akı
       installedExecutable: facts.execPath,
       isPackaged: facts.isPackaged,
       appPath: facts.appPath,
+      windowIconPath,
+      windowIconPresent,
       updateConfigPath,
       updateConfigPresent,
       updateConfigMode,

@@ -10,7 +10,12 @@ files:
   - out/**/*
   - package.json
 
+extraResources:
+  - from: build/branding/nekomusic-icon.png
+    to: nekomusic-icon.png
+
 win:
+  icon: build/branding/nekomusic-icon.ico
   executableName: NekoMusic
   requestedExecutionLevel: asInvoker
   verifyUpdateCodeSignature: true

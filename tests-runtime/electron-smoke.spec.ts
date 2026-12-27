@@ -327,6 +327,15 @@ test('built uygulama başlar, arayüz kabuğu ve preload API görünür', async 
     await expect(page.getByText('Çalan şarkı yok')).toBeVisible()
     await expect(page.getByText('Müziklerini buraya bırak')).toBeVisible()
 
+    const brandLogo = page.locator('img.header-logo')
+    await expect(brandLogo).toBeVisible()
+    await expect(brandLogo).toHaveAttribute('width', '40')
+    await expect(brandLogo).toHaveAttribute('height', '40')
+    await expect.poll(() => brandLogo.evaluate((element) => {
+      const image = element as HTMLImageElement
+      return image.complete && image.naturalWidth === 256 && image.naturalHeight === 256
+    })).toBe(true)
+
     const version = await page.evaluate(() => {
       return (window as unknown as NekoGlobal).neko?.version
     })
