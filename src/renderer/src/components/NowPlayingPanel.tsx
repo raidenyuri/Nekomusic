@@ -1,10 +1,32 @@
-import type { CSSProperties, JSX } from 'react'
+import { useEffect, useRef, type CSSProperties, type JSX, type MouseEvent as ReactMouseEvent } from 'react'
 import { canSeekPlayback, type PlaybackState, type Track } from '../playback/engine'
 import type { ListeningStatistic } from '../statistics/statistics'
 import { REPEAT_LABELS, type RepeatMode } from '../settings/settings'
 import StatisticsPanel from './StatisticsPanel'
 import PlaybackWave from './PlaybackWave'
 import TrackCover from './TrackCover'
+
+const FOCUSABLE_SELECTOR = [
+  'button:not([disabled])',
+  'a[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  'summary',
+  '[tabindex]:not([tabindex="-1"])'
+].join(', ')
+
+const PLAYER_SURFACE_IGNORE_SELECTOR = [
+  'button',
+  'input',
+  'select',
+  'textarea',
+  'a[href]',
+  'summary',
+  '[role="button"]',
+  '[contenteditable]:not([contenteditable="false"])',
+  '[data-player-no-toggle]'
+].join(', ')
 
 function SkipBackIcon(): JSX.Element {
   return (
@@ -98,6 +120,28 @@ function HeartIcon({ filled }: { filled: boolean }): JSX.Element {
   )
 }
 
+function ExpandIcon({ expanded }: { expanded: boolean }): JSX.Element {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {expanded ? (
+        <>
+          <path d="M9 3v6H3" />
+          <path d="M15 3v6h6" />
+          <path d="M9 21v-6H3" />
+          <path d="M15 21v-6h6" />
+        </>
+      ) : (
+        <>
+          <path d="M3 9V3h6" />
+          <path d="M15 3h6v6" />
+          <path d="M3 15v6h6" />
+          <path d="M15 21h6v-6" />
+        </>
+      )}
+    </svg>
+  )
+}
+
 export interface NowPlayingPanelProps {
   /** Panel id/title/coverUrl kullanır; src playback state içinde kalır. */
   track?: Pick<Track, 'id' | 'title' | 'coverUrl'> | null
@@ -117,6 +161,9 @@ export interface NowPlayingPanelProps {
   isFavorite?: boolean
   onToggleFavorite?: () => void
   statistics?: ListeningStatistic[]
+  /** Aynı player'ın uygulama içi tam ekran modu; OS fullscreen veya yeni pencere değildir. */
+  expanded?: boolean
+  onExpandedChange?: (expanded: boolean) => void
 }
 
 function formatTime(seconds: number): string {
@@ -165,7 +212,9 @@ export default function NowPlayingPanel({
   onCycleRepeat,
   isFavorite = false,
   onToggleFavorite,
-  statistics = []
+  statistics = [],
+  expanded = false,
+  onExpandedChange
 }: NowPlayingPanelProps): JSX.Element {
   const hasTrack = track !== null
   const status = playback?.status ?? 'idle'
@@ -195,9 +244,94 @@ export default function NowPlayingPanel({
   const canMute = hasTrack && onMuteToggle !== undefined
   const canShuffle = hasTrack && onToggleShuffle !== undefined
   const canRepeat = hasTrack && onCycleRepeat !== undefined
+  const canExpand = hasTrack && onExpandedChange !== undefined
+  const panelRef = useRef<HTMLElement>(null)
+  const expandButtonRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!expanded) {
+      return undefined
+    }
+    const previousFocus = document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+      ? document.activeElement
+      : null
+    const expandButton = expandButtonRef.current
+    const initialFocus = expandButton?.disabled ? panelRef.current : expandButton
+    initialFocus?.focus()
+
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        onExpandedChange?.(false)
+        return
+      }
+      if (event.key !== 'Tab') {
+        return
+      }
+
+      const panel = panelRef.current
+      if (!panel) {
+        return
+      }
+      const focusable = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+        .filter((element) => !element.hidden && !element.closest('[hidden]') && element.getAttribute('aria-hidden') !== 'true')
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (!first || !last) {
+        event.preventDefault()
+        panel.focus()
+        return
+      }
+
+      const active = document.activeElement
+      if (!panel.contains(active)) {
+        event.preventDefault()
+        first.focus()
+      } else if (event.shiftKey && active === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown, true)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown, true)
+      if (previousFocus?.isConnected) {
+        previousFocus.focus()
+      } else if (expandButton && !expandButton.disabled) {
+        expandButton.focus()
+      }
+    }
+  }, [expanded, onExpandedChange])
+
+  const handleSurfaceClick = (event: ReactMouseEvent<HTMLElement>): void => {
+    if (!hasTrack || !onExpandedChange) {
+      return
+    }
+    const target = event.target
+    if (!(target instanceof Element) || target.closest(PLAYER_SURFACE_IGNORE_SELECTOR)) {
+      return
+    }
+    onExpandedChange(!expanded)
+  }
 
   return (
-    <section className="panel now-playing-panel player-bar" aria-labelledby="now-playing-heading">
+    <section
+      ref={panelRef}
+      id="now-playing-panel"
+      className={expanded ? 'panel now-playing-panel player-bar player-bar--fullscreen' : 'panel now-playing-panel player-bar'}
+      role={expanded ? 'dialog' : undefined}
+      aria-modal={expanded ? true : undefined}
+      aria-labelledby="now-playing-heading"
+      data-expanded={expanded ? 'true' : 'false'}
+      data-can-expand={canExpand ? 'true' : 'false'}
+      tabIndex={expanded ? -1 : undefined}
+      onClick={handleSurfaceClick}
+    >
       <h2 className="panel-heading now-playing-heading sr-only" id="now-playing-heading">
         Şimdi Çalınan
       </h2>
@@ -224,6 +358,25 @@ export default function NowPlayingPanel({
             <p className="empty-hint">Dosya aç, klasör seç veya MP3 dosyalarını sürükleyip bırak.</p>
           )}
         </div>
+
+        <button
+          ref={expandButtonRef}
+          type="button"
+          className="icon-button player-expand-button"
+          disabled={!canExpand}
+          aria-expanded={expanded}
+          aria-controls="now-playing-panel"
+          aria-label={expanded ? 'Tam ekran görünümünü kapat' : 'Tam ekran görünümü aç'}
+          title={canExpand ? (expanded ? 'Kompakt çalma çubuğuna dön (Escape)' : 'Tam ekran Şimdi Çalınıyor görünümünü aç') : 'Tam ekran için şarkı gerekli'}
+          onClick={() => {
+            if (hasTrack && onExpandedChange) {
+              onExpandedChange(!expanded)
+            }
+          }}
+        >
+          <ExpandIcon expanded={expanded} />
+          <span aria-hidden="true">{expanded ? 'Kapat' : ''}</span>
+        </button>
 
         {hasTrack ? (
           <button
@@ -252,7 +405,7 @@ export default function NowPlayingPanel({
           </p>
         ) : null}
 
-        <div className="transport-row">
+        <div className="transport-row" data-player-no-toggle>
           <button
             type="button"
             className={shuffle ? 'transport-button transport-button--mode transport-button--mode-active' : 'transport-button transport-button--mode'}
@@ -327,7 +480,7 @@ export default function NowPlayingPanel({
           </button>
         </div>
 
-        <div className="progress-row">
+        <div className="progress-row" data-player-no-toggle>
           <label className="sr-only" htmlFor="seek">
             İlerleme
           </label>
@@ -356,7 +509,7 @@ export default function NowPlayingPanel({
       </div>
 
       <div className="player-actions">
-        <div className="volume-row">
+        <div className="volume-row" data-player-no-toggle>
           <button
             type="button"
             className="icon-button volume-button"
@@ -394,7 +547,7 @@ export default function NowPlayingPanel({
           </span>
         </div>
 
-        <div className="player-statistics">
+        <div className="player-statistics" data-player-no-toggle>
           <StatisticsPanel records={statistics} compact />
         </div>
       </div>

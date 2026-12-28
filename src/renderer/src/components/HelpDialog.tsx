@@ -136,6 +136,7 @@ export default function HelpDialog({ onClose }: HelpDialogProps): JSX.Element {
               <tr><td><kbd>M</kbd></td><td>Sessize al / sesi aç</td></tr>
               <tr><td><kbd>F</kbd></td><td>Current şarkıyı favorilere ekle / çıkar</td></tr>
               <tr><td><kbd>N</kbd> / <kbd>P</kbd></td><td>Sonraki / önceki parça</td></tr>
+              <tr><td><kbd>Escape</kbd></td><td>Tam ekran oynatıcıyı, Yardımı veya Ayarları kapat</td></tr>
             </tbody>
           </table>
           <p>
@@ -148,6 +149,7 @@ export default function HelpDialog({ onClose }: HelpDialogProps): JSX.Element {
           <ul>
             <li><strong>Kuyruk</strong>, <strong>Listeler</strong> ve <strong>Favoriler</strong> sekmeleri üstte yan yana durur. Listeler’de <strong>Tüm şarkılar</strong>, Favoriler kısayolu ve çalma listesi kartları bulunur; Favoriler sekmesi doğrudan favori detayını açar. Kartlar koleksiyon detayını yine Listeler içinde açar, Kuyruk sekmesi filtrelenmez.</li>
             <li>Alt çalma çubuğundaki kalp düğmesiyle current şarkıyı favorilere ekle veya çıkar. Favoriler detayındaki <strong>Şarkı ekle</strong> ve <strong>Çıkar</strong> düğmeleri yalnızca favori üyeliğini değiştirir.</li>
+            <li>Alt çubuktaki şarkı bilgisine, kapağa veya büyült düğmesine tıklayarak uygulama içi tam ekran <strong>Şimdi Çalınıyor</strong> görünümünü aç. Büyük kapak ve aynı çalma kontrolleri görünür; oynat, seek, ses, favori ve İstatistik kontrolleri görünümü değiştirmez. Yüzeye ikinci kez tıkla, <strong>Kapat</strong> düğmesini kullan veya <kbd>Escape</kbd> tuşuna basarak kompakt çubuğa dön. Odak genişletilmiş player içinde kalır ve kapatınca önceki kontrole döner; azaltılmış hareket tercihi animasyonu kapatır.</li>
             <li>Koleksiyonda bir şarkının <strong>Çal</strong> düğmesi onu aktif kuyruğa alıp hemen çalar. <strong>Tümünü çal</strong> aktif kuyruğu koleksiyonla değiştirir; <strong>Kuyruğa ekle</strong> mevcut çalmayı ve sırayı koruyarak ekler. Hiçbiri ortak kitaplıktaki diğer şarkıları silmez.</li>
             <li><strong>Yeni liste</strong> ile çalma listesi oluştur. Liste detayında şarkı üyeliğini, adı ve onaylı silme işlemini yönet. Listeden şarkı çıkarmak ortak kitaplığı, favorileri ve aktif kuyruğu değiştirmez.</li>
             <li><strong>Renk</strong> seçicisiyle AMOLED siyah arayüzün vurgu rengini Mor, Mavi, Pembe, Kırmızı veya Yeşil olarak değiştir.</li>

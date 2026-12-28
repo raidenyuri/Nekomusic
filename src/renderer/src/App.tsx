@@ -148,6 +148,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const [busy, setBusy] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [playerExpanded, setPlayerExpanded] = useState(false)
   const [dragActive, setDragActive] = useState(false)
   const [initialFavorites] = useState(() => readFavorites())
   const [favorites, setFavorites] = useState<FavoriteTrack[]>(initialFavorites.favorites)
@@ -164,6 +165,9 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     statisticsStore.getSnapshot,
     statisticsStore.getSnapshot
   )
+  const handlePlayerExpandedChange = useCallback((next: boolean): void => {
+    setPlayerExpanded(next)
+  }, [])
 
   const registry = useMemo(() => new ObjectUrlRegistry(), [])
   const coverRegistry = useMemo(() => new CoverUrlRegistry(), [])
@@ -319,6 +323,10 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     }
     if (feedback) {
       showQueueFeedback(feedback)
+    }
+    const nextCurrentTrack = next.items.find((item) => item.id === next.currentId && item.inQueue !== false) ?? null
+    if (nextCurrentTrack === null) {
+      setPlayerExpanded(false)
     }
     setQueueState(next)
     void persistQueue(next)
@@ -1233,6 +1241,8 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
         isFavorite={currentIsFavorite}
         onToggleFavorite={handleToggleCurrentFavorite}
         statistics={statisticsSnapshot.records}
+        expanded={playerExpanded && currentTrack !== null}
+        onExpandedChange={handlePlayerExpandedChange}
       />
       {helpOpen ? <HelpDialog onClose={handleCloseHelp} /> : null}
       {settingsOpen ? (
