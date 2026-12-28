@@ -4,6 +4,7 @@ import type { Playlist } from '../playlists/playlists'
 import type { QueueItem } from '../queue/queue'
 import type { QueueFeedbackContent } from '../queue/queue-feedback'
 import ListsPanel from './ListsPanel'
+import TrackCover from './TrackCover'
 import type { CollectionKind } from './CollectionDetail'
 
 const LIBRARY_VIEWS = ['queue', 'lists', 'favorites'] as const
@@ -263,9 +264,9 @@ export default function QueuePanel({
                     : 'Sıradaki'
               return (
                 <li key={item.id} className={isCurrent ? 'queue-item queue-item--current' : 'queue-item'}>
-                  <span className="queue-item-marker" aria-hidden="true">
+                  <TrackCover coverUrl={item.coverUrl} className="queue-item-marker">
                     {isCurrent ? <MusicNoteIcon /> : <span className="queue-item-index">{index + 1}</span>}
-                  </span>
+                  </TrackCover>
                   <button
                     type="button"
                     className="queue-item-title"

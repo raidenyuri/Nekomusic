@@ -9,6 +9,8 @@ export interface QueueItem {
   title: string
   /** Dosya içeriğinden türetilen kalıcı kimlik; favoriler ve çalma listeleri bunu kullanır. */
   libraryId?: string
+  /** Yalnız bu oturumun blob URL'si; persistQueue DTO temizliğinde çıkarılır. */
+  coverUrl?: string
   addedAt: number
   /** false ise kayıt ortak kitaplıkta kalır fakat aktif çalma kuyruğunda değildir. */
   inQueue?: boolean

@@ -35,6 +35,8 @@ import {
   type QueueState
 } from './queue/queue'
 import { ObjectUrlRegistry } from './queue/object-urls'
+import { CoverUrlRegistry } from './cover/cover-url-registry'
+import { extractCoverArt } from './cover/id3-cover'
 import { describeQueueChange, type QueueFeedbackContent } from './queue/queue-feedback'
 import { captureDataTransfer, collectDroppedFiles, readDroppedFile, titleFromFileName, type CapturedDropData } from './queue/drop-utils'
 import { createTrackIdentity } from './library/track-identity'
@@ -109,6 +111,16 @@ function resolveLibraryItems(items: readonly QueueItem[], libraryIds: readonly s
   return { items: resolved, missing }
 }
 
+function createCoverUrl(registry: CoverUrlRegistry, itemId: string, bytes: Uint8Array): string | null {
+  try {
+    const cover = extractCoverArt(bytes)
+    return cover ? registry.create(itemId, cover) : null
+  } catch {
+    // Kapak hatası ses eklemeyi veya restore'u asla engellemez.
+    return null
+  }
+}
+
 export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Element {
   const {
     state: engineState,
@@ -154,6 +166,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   )
 
   const registry = useMemo(() => new ObjectUrlRegistry(), [])
+  const coverRegistry = useMemo(() => new CoverUrlRegistry(), [])
   const shuffleOrder = useMemo(() => new ShuffleOrder(), [])
   const favoritesRef = useRef(favorites)
   const playlistsRef = useRef(playlists)
@@ -239,7 +252,13 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
       return Promise.resolve(false)
     }
 
-    const nextIds = new Set(next.items.map((item) => item.id))
+    // Runtime coverUrl alanını IPC'ya göndermeden strict DTO'ya indirge.
+    const persisted = parseQueueStateDto(next)
+    if (!persisted) {
+      setQueueSaveError('Kuyruk kalıcı olarak kaydedilemedi; değişiklikler yeniden açıldığında geri gelmeyebilir.')
+      return Promise.resolve(false)
+    }
+    const nextIds = new Set(persisted.items.map((item) => item.id))
     for (const id of [...pendingQueueBytesRef.current.keys()]) {
       if (!nextIds.has(id)) {
         pendingQueueBytesRef.current.delete(id)
@@ -249,7 +268,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
       .filter(([id]) => nextIds.has(id))
       .map(([id, bytes]) => ({ id, bytes }))
 
-    const operation = persistenceChainRef.current.then(() => api.sync(next, files))
+    const operation = persistenceChainRef.current.then(() => api.sync(persisted, files))
     const tracked = operation.then((saved) => {
       if (!saved) {
         throw new Error('Kuyruk kaydedilemedi')
@@ -370,7 +389,12 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
       if (!url) {
         return
       }
-      const track: Track = { id: item.id, title: item.title, src: url }
+      const track: Track = {
+        id: item.id,
+        title: item.title,
+        src: url,
+        ...(item.coverUrl ? { coverUrl: item.coverUrl } : {})
+      }
       engineLoad(track, { autoplay })
     },
     [engineLoad, registry]
@@ -386,12 +410,17 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     const generation = ++restoreGenerationRef.current
     let cancelled = false
     const createdIds = new Set<string>()
+    const createdCoverIds = new Set<string>()
     const isCurrent = (): boolean => !cancelled && mountedRef.current && restoreGenerationRef.current === generation
     const revokeCreated = (): void => {
       for (const id of createdIds) {
         registry.revoke(id)
       }
+      for (const id of createdCoverIds) {
+        coverRegistry.revoke(id)
+      }
       createdIds.clear()
+      createdCoverIds.clear()
     }
     const stopIfStale = (): boolean => {
       if (isCurrent()) {
@@ -435,9 +464,18 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
             skipped = true
             continue
           }
+          // Ses URL sırası korunur; kapak URL'si her zaman ondan sonra oluşur.
           registry.create(candidate.id, bytes)
           createdIds.add(candidate.id)
-          items.push({ ...candidate, libraryId: actualLibraryId })
+          const coverUrl = createCoverUrl(coverRegistry, candidate.id, bytes)
+          if (coverUrl) {
+            createdCoverIds.add(candidate.id)
+          }
+          items.push({
+            ...candidate,
+            libraryId: actualLibraryId,
+            ...(coverUrl ? { coverUrl } : {})
+          })
         }
         if (stopIfStale()) {
           return
@@ -494,7 +532,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
       cancelled = true
       revokeCreated()
     }
-  }, [enqueueAdd, loadQueueItem, persistQueue, registry, shuffleOrder])
+  }, [coverRegistry, enqueueAdd, loadQueueItem, persistQueue, registry, shuffleOrder])
 
   const buildSummaryError = useCallback((rejectedFormats: string[], unreadable: string[]): string | null => {
     const parts: string[] = []
@@ -523,14 +561,25 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
       const id = createQueueItemId()
       const result = addItem(queueRef.current, id, title, libraryId)
       pendingQueueBytesRef.current.set(id, bytes)
+      // Mevcut ses URL sırası değişmez; kapak ikinci object URL'dir.
       registry.create(id, bytes)
-      setQueue(result.state)
+      const coverUrl = createCoverUrl(coverRegistry, id, bytes)
+      const next = coverUrl
+        ? {
+            ...result.state,
+            items: result.state.items.map((item) => item.id === id ? { ...item, coverUrl } : item)
+          }
+        : result.state
+      setQueue(next)
       if (result.becameCurrent) {
         // İlk ekleme: otomatik çalmadan yüklenir.
-        loadQueueItem(result.becameCurrent, false)
+        const current = next.items.find((item) => item.id === id)
+        if (current) {
+          loadQueueItem(current, false)
+        }
       }
     },
-    [loadQueueItem, registry, setQueue]
+    [coverRegistry, loadQueueItem, registry, setQueue]
   )
 
   const addFromSelection = useCallback(
@@ -776,7 +825,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     }
   }, [engineState.status, loadQueueItem, setQueue, shuffleOrder])
 
-  // Unmount: önce engine temizlenir, sonra kalan tüm object URL'ler
+  // Unmount: önce engine temizlenir, sonra ses ve kapak object URL'leri
   // (exactly-once) revoke edilir. Injected engine doğrudan temizlenir;
   // owned engine hook'un kendi cleanup'ında destroy edilir.
   useEffect(() => {
@@ -787,8 +836,9 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
         engineClear()
       }
       registry.revokeAll()
+      coverRegistry.revokeAll()
     }
-  }, [engineClear, injectedEngine, registry])
+  }, [coverRegistry, engineClear, injectedEngine, registry])
 
   const selectedPlaylist = useMemo(
     () => playlists.find((playlist) => playlist.id === selectedPlaylistId) ?? null,

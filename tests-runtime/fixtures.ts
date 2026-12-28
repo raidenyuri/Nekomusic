@@ -1,3 +1,5 @@
+import { PNG_BYTES, concatBytes, makeApicBody, makeFrame, makeTag } from '../tests/helpers/id3-fixtures'
+
 /**
  * Sentetik MP3 fixture üretimi.
  *
@@ -22,6 +24,18 @@ export function generateSilentMp3(frameCount: number): Uint8Array {
     // Geri kalan baytlar sıfır (sessizlik).
   }
   return out
+}
+
+/** ID3v2.4 APIC içinde gerçek 16×16 PNG bulunan sentetik MP3 üretir. */
+export function generateCoveredMp3(frameCount: number, image: Uint8Array = PNG_BYTES): Uint8Array {
+  const tag = makeTag(4, [
+    makeFrame(4, 'APIC', makeApicBody(image, {
+      encoding: 3,
+      mimeType: 'image/png',
+      description: new Uint8Array([0])
+    }))
+  ])
+  return concatBytes(tag, generateSilentMp3(frameCount))
 }
 
 export function toBase64(bytes: Uint8Array): string {

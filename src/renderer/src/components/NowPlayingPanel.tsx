@@ -4,6 +4,7 @@ import type { ListeningStatistic } from '../statistics/statistics'
 import { REPEAT_LABELS, type RepeatMode } from '../settings/settings'
 import StatisticsPanel from './StatisticsPanel'
 import PlaybackWave from './PlaybackWave'
+import TrackCover from './TrackCover'
 
 function SkipBackIcon(): JSX.Element {
   return (
@@ -98,8 +99,8 @@ function HeartIcon({ filled }: { filled: boolean }): JSX.Element {
 }
 
 export interface NowPlayingPanelProps {
-  /** Panel yalnızca id/title kullanır; src playback state içinde kalır. */
-  track?: Pick<Track, 'id' | 'title'> | null
+  /** Panel id/title/coverUrl kullanır; src playback state içinde kalır. */
+  track?: Pick<Track, 'id' | 'title' | 'coverUrl'> | null
   playback?: PlaybackState | null
   onTogglePlay?: () => void
   onSeek?: (seconds: number) => void
@@ -202,14 +203,14 @@ export default function NowPlayingPanel({
       </h2>
 
       <div className="player-track">
-        <div
+        <TrackCover
+          coverUrl={track?.coverUrl}
           className={isPlaying ? 'cover-placeholder player-cover cover-placeholder--playing' : 'cover-placeholder player-cover'}
-          data-playing={isPlaying ? 'true' : 'false'}
-          aria-hidden="true"
+          playing={isPlaying}
+          overlay={hasTrack ? <PlaybackWave active={isPlaying} /> : null}
         >
           <MusicNoteIcon />
-          {hasTrack ? <PlaybackWave active={isPlaying} /> : null}
-        </div>
+        </TrackCover>
 
         <div className="track-meta">
           {hasTrack ? (
