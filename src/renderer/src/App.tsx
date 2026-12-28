@@ -324,6 +324,10 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     if (feedback) {
       showQueueFeedback(feedback)
     }
+    const nextCurrentTrack = next.items.find((item) => item.id === next.currentId && item.inQueue !== false) ?? null
+    if (nextCurrentTrack === null) {
+      setPlayerExpanded(false)
+    }
     setQueueState(next)
     void persistQueue(next)
   }, [persistQueue, showQueueFeedback, shuffleOrder])
@@ -993,11 +997,6 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     () => queue.items.find((item) => item.id === queue.currentId && item.inQueue !== false) ?? null,
     [queue]
   )
-  useEffect(() => {
-    if (playerExpanded && currentTrack === null) {
-      setPlayerExpanded(false)
-    }
-  }, [currentTrack, playerExpanded])
   const currentIsFavorite = currentTrack ? isFavorite(favorites, currentTrack) : false
   // Panel hesabı render sırasında ref okumaz veya shuffle durumunu değiştirmez.
   // Sıra; setQueue, restore ve shuffle toggle olaylarında önceden senkronlanır.
