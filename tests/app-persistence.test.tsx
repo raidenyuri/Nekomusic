@@ -6,8 +6,9 @@ import { createTrackIdentity } from '@renderer/library/track-identity'
 import { SETTINGS_STORAGE_KEY } from '@renderer/settings/settings'
 import type { NekoFilesApi } from '@renderer/env'
 import type { QueueStateDto } from '../src/shared/queue-persistence'
-import { createObjectUrlStub, restoreObjectUrl } from './helpers/object-url-stub'
+import { createObjectUrlStub, getObjectUrlSpies, restoreObjectUrl } from './helpers/object-url-stub'
 import { createQueueApiMock, type QueueApiMock } from './helpers/queue-api-mock'
+import { PNG_BYTES, concatBytes, makeApicBody, makeFrame, makeTag } from './helpers/id3-fixtures'
 
 class FakeAudioAdapter implements AudioAdapter {
   readonly element = document.createElement('audio')
@@ -37,6 +38,17 @@ class FakeAudioAdapter implements AudioAdapter {
 function makeEngine(): { engine: PlaybackEngine; adapter: FakeAudioAdapter } {
   const adapter = new FakeAudioAdapter()
   return { engine: createPlaybackEngine(() => adapter), adapter }
+}
+
+function coveredMp3(marker: number): Uint8Array {
+  const tag = makeTag(4, [
+    makeFrame(4, 'APIC', makeApicBody(PNG_BYTES, {
+      encoding: 3,
+      mimeType: 'image/png',
+      description: new Uint8Array([0])
+    }))
+  ])
+  return concatBytes(tag, new Uint8Array([0xff, 0xfb, 0x90, 0x64, marker]))
 }
 
 function installNeko(queue: QueueApiMock, files?: Partial<NekoFilesApi>): void {
@@ -214,5 +226,78 @@ describe('App queue and settings persistence', () => {
     })
     expect(queueItem('yeni')).toBeDefined()
     expect(queue.getState().items).toEqual([])
+  })
+
+  it('kapaklar runtime blob ile gösterilir, sync DTO temiz kalır ve restartta yeniden oluşur', async () => {
+    const queue = createQueueApiMock()
+    const covered = coveredMp3(1)
+    const plain = new TextEncoder().encode('plain-mp3')
+    const seed: QueueStateDto = {
+      items: [
+        { id: 'q-cover', title: 'Kapaklı', libraryId: await createTrackIdentity(covered), addedAt: 1 },
+        { id: 'q-plain', title: 'Düz', libraryId: await createTrackIdentity(plain), addedAt: 2 }
+      ],
+      currentId: 'q-cover',
+      sort: 'added',
+      nextAddedAt: 3
+    }
+    await queue.api.sync(seed, [
+      { id: 'q-cover', bytes: covered },
+      { id: 'q-plain', bytes: plain }
+    ])
+    installNeko(queue)
+
+    const first = makeEngine()
+    const firstView = render(<App engine={first.engine} />)
+    await waitForQueueItem('Kapaklı')
+    await waitFor(() => {
+      expect(document.querySelector('.player-cover .track-cover-image')?.getAttribute('src')).toBe('blob:app-test-2')
+    })
+    expect(first.engine.state.track?.coverUrl).toBe('blob:app-test-2')
+    expect(document.querySelectorAll('.queue-item .track-cover-image')).toHaveLength(1)
+
+    const syncCalls = queue.sync.mock.calls.length
+    fireEvent.click(queueItem('Düz'))
+    await waitFor(() => {
+      expect(queue.sync.mock.calls.length).toBeGreaterThan(syncCalls)
+    })
+    await waitFor(() => {
+      expect(document.querySelector('.player-cover .track-cover-image')).toBeNull()
+    })
+    const rawSyncedState = queue.sync.mock.calls[queue.sync.mock.calls.length - 1]?.[0]
+    const serializedSync = JSON.stringify(rawSyncedState) ?? ''
+    expect(serializedSync).not.toContain('coverUrl')
+    expect(serializedSync).not.toContain('blob:')
+
+    fireEvent.click(queueItem('Kapaklı'))
+    await waitFor(() => {
+      expect(document.querySelector('.player-cover .track-cover-image')?.getAttribute('src')).toBe('blob:app-test-2')
+      expect(queue.getState().currentId).toBe('q-cover')
+    })
+    firstView.unmount()
+    first.engine.destroy()
+    const spies = getObjectUrlSpies()
+    // Kapaklı ses + kapak ve düz ses: üç URL, cleanup katmanlarına rağmen birer kez.
+    expect(spies?.revokeSpy).toHaveBeenCalledTimes(3)
+
+    const second = makeEngine()
+    const secondView = render(<App engine={second.engine} />)
+    await waitForQueueItem('Kapaklı')
+    await waitFor(() => {
+      expect(document.querySelector('.player-cover .track-cover-image')?.getAttribute('src')).toBe('blob:app-test-5')
+    })
+    expect(second.engine.state.track?.coverUrl).toBe('blob:app-test-5')
+    expect(JSON.stringify(queue.getState())).not.toContain('coverUrl')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Listeler' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tüm şarkılar, 2 şarkı' }))
+    const collection = screen.getByRole('list', { name: 'Tüm şarkılar şarkıları' })
+    const collectionImages = collection.querySelectorAll('.track-cover-image')
+    expect(collectionImages).toHaveLength(1)
+    expect(collectionImages[0]?.getAttribute('src')).toBe('blob:app-test-5')
+
+    secondView.unmount()
+    second.engine.destroy()
+    expect(spies?.revokeSpy).toHaveBeenCalledTimes(6)
   })
 })

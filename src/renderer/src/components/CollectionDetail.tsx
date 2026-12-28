@@ -2,6 +2,7 @@ import { useMemo, useState, type JSX } from 'react'
 import { getTrackLibraryId } from '../favorites/favorites'
 import type { QueueItem } from '../queue/queue'
 import { HeartIcon, LibraryIcon, PlaylistIcon, PlusIcon } from './LibraryIcons'
+import TrackCover from './TrackCover'
 
 export type CollectionKind = 'library' | 'favorites' | 'playlist'
 
@@ -175,9 +176,9 @@ export default function CollectionDetail({
         <ul className="collection-list" aria-label={`${collectionName} şarkıları`}>
           {rows.map((row) => (
             <li key={row.libraryId} className="collection-item">
-              <span className="collection-item-marker" aria-hidden="true">
+              <TrackCover coverUrl={row.item?.coverUrl} className="collection-item-marker">
                 {kind === 'favorites' ? <HeartIcon filled /> : kind === 'library' ? <LibraryIcon /> : <PlaylistIcon active />}
-              </span>
+              </TrackCover>
               <div className="collection-item-copy">
                 {row.item ? (
                   <button

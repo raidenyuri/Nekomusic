@@ -2,6 +2,8 @@ export interface Track {
   id: string
   title: string
   src: string
+  /** Yalnız runtime blob URL; kalıcı playback state'e yazılmaz. */
+  coverUrl?: string
 }
 
 export type PlaybackStatus =
