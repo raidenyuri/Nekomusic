@@ -118,8 +118,8 @@ test('alt player yüzeyi uygulama içi tam ekranı açar, kontroller ve kapatma 
     const surface = page.locator('.player-track .track-meta')
     const dialog = page.getByRole('dialog', { name: 'Şimdi Çalınan' })
     const region = page.getByRole('region', { name: 'Şimdi Çalınan' })
-    const openButton = page.getByRole('button', { name: 'Tam ekran oynatıcıyı aç' })
-    const closeButton = page.getByRole('button', { name: 'Tam ekran oynatıcıyı kapat' })
+    const openButton = page.getByRole('button', { name: 'Tam ekran görünümü aç' })
+    const closeButton = page.getByRole('button', { name: 'Tam ekran görünümünü kapat' })
 
     await surface.click()
     await expect(dialog).toBeVisible()

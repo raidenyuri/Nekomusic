@@ -80,7 +80,7 @@ describe('Tam ekran Şimdi Çalınıyor player', () => {
     fireEvent.click(container.querySelector('.statistics-summary')!)
     expect(onExpandedChange).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Tam ekran oynatıcıyı aç' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tam ekran görünümü aç' }))
     expect(onExpandedChange).toHaveBeenCalledTimes(1)
     expect(onExpandedChange).toHaveBeenCalledWith(true)
   })
@@ -88,19 +88,19 @@ describe('Tam ekran Şimdi Çalınıyor player', () => {
   it('ikinci tık, Escape ve Kapat daraltır; büyük kapak ve odak dönüşü korunur', () => {
     const { container } = render(<StatefulPlayer />)
     const surface = container.querySelector('.track-meta')!
-    const openButton = screen.getByRole('button', { name: 'Tam ekran oynatıcıyı aç' })
+    const openButton = screen.getByRole('button', { name: 'Tam ekran görünümü aç' })
 
     fireEvent.click(surface)
     const dialog = screen.getByRole('dialog', { name: 'Şimdi Çalınan' })
     expect(dialog.classList.contains('player-bar--fullscreen')).toBe(true)
     expect(dialog.getAttribute('aria-modal')).toBe('true')
     expect(dialog.querySelector('.track-cover-image')?.getAttribute('src')).toBe('blob:cover-fullscreen')
-    const closeButton = screen.getByRole('button', { name: 'Tam ekran oynatıcıyı kapat' })
+    const closeButton = screen.getByRole('button', { name: 'Tam ekran görünümünü kapat' })
     expect(document.activeElement).toBe(closeButton)
 
     fireEvent.click(surface)
     expect(screen.getByRole('region', { name: 'Şimdi Çalınan' })).toBe(dialog)
-    expect(screen.getByRole('button', { name: 'Tam ekran oynatıcıyı aç' })).toBe(closeButton)
+    expect(screen.getByRole('button', { name: 'Tam ekran görünümü aç' })).toBe(closeButton)
     expect(document.activeElement).toBe(closeButton)
 
     fireEvent.click(closeButton)
@@ -111,7 +111,7 @@ describe('Tam ekran Şimdi Çalınıyor player', () => {
 
     fireEvent.click(closeButton)
     expect(screen.getByRole('dialog', { name: 'Şimdi Çalınan' })).toBeDefined()
-    fireEvent.click(screen.getByRole('button', { name: 'Tam ekran oynatıcıyı kapat' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tam ekran görünümünü kapat' }))
     expect(screen.getByRole('region', { name: 'Şimdi Çalınan' })).toBe(dialog)
     expect(document.activeElement).toBe(closeButton)
     expect(openButton.isConnected).toBe(true)
@@ -128,7 +128,7 @@ describe('Tam ekran Şimdi Çalınıyor player', () => {
         onExpandedChange={onExpandedChange}
       />
     )
-    const closeButton = screen.getByRole('button', { name: 'Tam ekran oynatıcıyı kapat' })
+    const closeButton = screen.getByRole('button', { name: 'Tam ekran görünümünü kapat' })
     expect(document.activeElement).toBe(closeButton)
 
     const outside = document.createElement('button')
@@ -140,7 +140,7 @@ describe('Tam ekran Şimdi Çalınıyor player', () => {
     unmount()
 
     const empty = render(<NowPlayingPanel onExpandedChange={onExpandedChange} />)
-    const disabled = screen.getByRole('button', { name: 'Tam ekran oynatıcıyı aç' }) as HTMLButtonElement
+    const disabled = screen.getByRole('button', { name: 'Tam ekran görünümü aç' }) as HTMLButtonElement
     expect(disabled.disabled).toBe(true)
     fireEvent.click(empty.container.querySelector('.player-track')!)
     expect(onExpandedChange).not.toHaveBeenCalled()

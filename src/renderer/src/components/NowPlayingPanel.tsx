@@ -366,7 +366,7 @@ export default function NowPlayingPanel({
           disabled={!canExpand}
           aria-expanded={expanded}
           aria-controls="now-playing-panel"
-          aria-label={expanded ? 'Tam ekran oynatıcıyı kapat' : 'Tam ekran oynatıcıyı aç'}
+          aria-label={expanded ? 'Tam ekran görünümünü kapat' : 'Tam ekran görünümü aç'}
           title={canExpand ? (expanded ? 'Kompakt çalma çubuğuna dön (Escape)' : 'Tam ekran Şimdi Çalınıyor görünümünü aç') : 'Tam ekran için şarkı gerekli'}
           onClick={() => {
             if (hasTrack && onExpandedChange) {
