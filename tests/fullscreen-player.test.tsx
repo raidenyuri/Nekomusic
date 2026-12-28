@@ -119,7 +119,7 @@ describe('Tam ekran Şimdi Çalınıyor player', () => {
 
   it('odak dialog dışından içeri alınır ve track yokken genişletme kapalıdır', () => {
     const onExpandedChange = vi.fn()
-    const { container, unmount } = render(
+    const { unmount } = render(
       <NowPlayingPanel
         track={TRACK}
         playback={makeState()}

@@ -255,7 +255,8 @@ export default function NowPlayingPanel({
     const previousFocus = document.activeElement instanceof HTMLElement && document.activeElement !== document.body
       ? document.activeElement
       : null
-    const initialFocus = expandButtonRef.current?.disabled ? panelRef.current : expandButtonRef.current
+    const expandButton = expandButtonRef.current
+    const initialFocus = expandButton?.disabled ? panelRef.current : expandButton
     initialFocus?.focus()
 
     const handleKeyDown = (event: KeyboardEvent): void => {
@@ -301,8 +302,8 @@ export default function NowPlayingPanel({
       document.removeEventListener('keydown', handleKeyDown, true)
       if (previousFocus?.isConnected) {
         previousFocus.focus()
-      } else if (expandButtonRef.current && !expandButtonRef.current.disabled) {
-        expandButtonRef.current.focus()
+      } else if (expandButton && !expandButton.disabled) {
+        expandButton.focus()
       }
     }
   }, [expanded, onExpandedChange])
