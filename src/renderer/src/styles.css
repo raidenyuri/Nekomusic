@@ -2816,6 +2816,261 @@ button.collection-item-title:active:not(:disabled) {
   }
 }
 
+/* Uygulama içi tam ekran Şimdi Çalınıyor: aynı player, yeni pencere veya OS fullscreen değil. */
+
+.player-bar .player-expand-button {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  align-self: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.player-bar .player-expand-button span {
+  display: none;
+}
+
+.now-playing-panel.player-bar[data-expanded='false'][data-can-expand='true'] .player-track {
+  cursor: pointer;
+}
+
+.now-playing-panel.player-bar[data-expanded='false'][data-can-expand='true'] .player-track:hover .track-title {
+  color: var(--accent);
+}
+
+.now-playing-panel.player-bar--fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  grid-template-columns: minmax(0, 1.12fr) minmax(320px, 0.88fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 20px clamp(28px, 4vw, 64px);
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  padding: clamp(20px, 4vh, 40px) clamp(22px, 4vw, 64px);
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  background: radial-gradient(circle at 18% 18%, var(--accent-soft), transparent 42%), var(--bg-deep);
+  box-shadow: none;
+  animation: neko-fullscreen-in var(--motion-panel) var(--motion-ease);
+}
+
+.player-bar--fullscreen .player-track {
+  grid-column: 1;
+  grid-row: 1 / -1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  min-height: 0;
+  text-align: center;
+  cursor: pointer;
+}
+
+.player-bar--fullscreen .player-cover {
+  width: min(52vh, 40vw, 460px);
+  margin: 0;
+  border-radius: clamp(20px, 2vw, 30px);
+}
+
+.player-bar--fullscreen .player-cover > svg {
+  width: 38%;
+  height: 38%;
+}
+
+.player-bar--fullscreen .player-cover .playback-wave {
+  bottom: 24px;
+  gap: 7px;
+  width: 110px;
+  height: 42px;
+}
+
+.player-bar--fullscreen .player-cover .playback-wave-bar {
+  width: 8px;
+  height: 36px;
+}
+
+.player-bar--fullscreen .track-meta {
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 8px;
+  max-width: min(560px, 100%);
+}
+
+.player-bar--fullscreen .track-title {
+  max-width: 100%;
+  font-size: clamp(1.35rem, 3vh, 2.1rem);
+  text-align: center;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.player-bar--fullscreen .track-status {
+  font-size: 0.85rem;
+}
+
+.player-bar--fullscreen .favorite-button {
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+}
+
+.player-bar--fullscreen .player-expand-button {
+  position: fixed;
+  z-index: 110;
+  top: clamp(18px, 3vh, 32px);
+  right: clamp(18px, 3vw, 40px);
+  width: auto;
+  min-width: 44px;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+}
+
+.player-bar--fullscreen .player-expand-button span {
+  display: inline;
+}
+
+.player-bar--fullscreen .player-center {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: center;
+  justify-self: center;
+  gap: 16px;
+  width: min(100%, 560px);
+}
+
+.player-bar--fullscreen .player-actions {
+  grid-column: 2;
+  grid-row: 3;
+  flex-wrap: wrap;
+  align-self: end;
+  justify-content: center;
+  gap: 10px;
+}
+
+.player-bar--fullscreen .transport-row {
+  gap: 14px;
+}
+
+.player-bar--fullscreen .transport-button,
+.player-bar--fullscreen .transport-button--mode {
+  width: 48px;
+  height: 48px;
+}
+
+.player-bar--fullscreen .transport-button--primary {
+  width: 64px;
+  height: 64px;
+}
+
+.player-bar--fullscreen .progress-row {
+  gap: 8px;
+}
+
+.player-bar--fullscreen .progress-times {
+  font-size: 0.78rem;
+}
+
+.player-bar--fullscreen .volume-row {
+  justify-content: center;
+  width: min(260px, 100%);
+  max-width: 260px;
+  margin: 0;
+}
+
+.player-bar--fullscreen .playback-error {
+  position: static;
+  width: 100%;
+  max-width: none;
+  transform: none;
+  box-shadow: none;
+}
+
+.player-bar--fullscreen .player-statistics .statistics-content {
+  position: fixed;
+  right: 24px;
+  bottom: 96px;
+  max-height: calc(100dvh - 140px);
+}
+
+@keyframes neko-fullscreen-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.99);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 800px) {
+  .now-playing-panel.player-bar--fullscreen {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    gap: 22px;
+  }
+
+  .player-bar--fullscreen .player-track {
+    grid-column: 1;
+    grid-row: 1;
+    padding-top: 48px;
+  }
+
+  .player-bar--fullscreen .player-cover {
+    width: min(38vh, 70vw, 320px);
+  }
+
+  .player-bar--fullscreen .player-center {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .player-bar--fullscreen .player-actions {
+    grid-column: 1;
+    grid-row: 3;
+  }
+}
+
+@media (max-height: 640px) and (min-width: 801px) {
+  .now-playing-panel.player-bar--fullscreen {
+    gap: 12px 32px;
+    padding: 16px 32px;
+  }
+
+  .player-bar--fullscreen .player-track {
+    gap: 10px;
+  }
+
+  .player-bar--fullscreen .player-cover {
+    width: min(42vh, 34vw, 320px);
+  }
+
+  .player-bar--fullscreen .player-center {
+    gap: 10px;
+  }
+
+  .player-bar--fullscreen .transport-button,
+  .player-bar--fullscreen .transport-button--mode {
+    width: 42px;
+    height: 42px;
+  }
+
+  .player-bar--fullscreen .transport-button--primary {
+    width: 54px;
+    height: 54px;
+  }
+}
+
 /* Uygulama ve sistem tercihi bütün keyframe ve geçişleri birlikte kapatır. */
 :root[data-motion='reduce'],
 :root[data-motion='reduce'] *,

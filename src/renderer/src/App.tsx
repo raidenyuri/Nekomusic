@@ -148,6 +148,7 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
   const [busy, setBusy] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [playerExpanded, setPlayerExpanded] = useState(false)
   const [dragActive, setDragActive] = useState(false)
   const [initialFavorites] = useState(() => readFavorites())
   const [favorites, setFavorites] = useState<FavoriteTrack[]>(initialFavorites.favorites)
@@ -164,6 +165,9 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     statisticsStore.getSnapshot,
     statisticsStore.getSnapshot
   )
+  const handlePlayerExpandedChange = useCallback((next: boolean): void => {
+    setPlayerExpanded(next)
+  }, [])
 
   const registry = useMemo(() => new ObjectUrlRegistry(), [])
   const coverRegistry = useMemo(() => new CoverUrlRegistry(), [])
@@ -989,6 +993,11 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
     () => queue.items.find((item) => item.id === queue.currentId && item.inQueue !== false) ?? null,
     [queue]
   )
+  useEffect(() => {
+    if (playerExpanded && currentTrack === null) {
+      setPlayerExpanded(false)
+    }
+  }, [currentTrack, playerExpanded])
   const currentIsFavorite = currentTrack ? isFavorite(favorites, currentTrack) : false
   // Panel hesabı render sırasında ref okumaz veya shuffle durumunu değiştirmez.
   // Sıra; setQueue, restore ve shuffle toggle olaylarında önceden senkronlanır.
@@ -1233,6 +1242,8 @@ export default function App({ engine: injectedEngine }: AppProps = {}): JSX.Elem
         isFavorite={currentIsFavorite}
         onToggleFavorite={handleToggleCurrentFavorite}
         statistics={statisticsSnapshot.records}
+        expanded={playerExpanded && currentTrack !== null}
+        onExpandedChange={handlePlayerExpandedChange}
       />
       {helpOpen ? <HelpDialog onClose={handleCloseHelp} /> : null}
       {settingsOpen ? (
